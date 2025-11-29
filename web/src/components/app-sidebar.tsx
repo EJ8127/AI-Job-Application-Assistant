@@ -27,6 +27,11 @@ export function SideBar() {
       icon: Home,
     },
     {
+      title: 'Interview Analytics',
+      url: `/interview-analytics`,
+      icon: Home,
+    },
+    {
       title: "Jobs",
       url: `/jobs/${user?.uid}`,
       icon: Briefcase,
