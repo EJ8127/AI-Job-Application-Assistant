@@ -42,6 +42,7 @@ import {
   Activity,
   Minus
 } from 'lucide-react';
+import { apiClient } from '@/lib/api';
 
 // Type definitions for analytics data
 interface ConversionFunnel {
@@ -67,6 +68,7 @@ interface AnalyticsOverview {
   conversionRates: ConversionRates;
   averageTimeToOffer: number;
   activeInterviews: number;
+  totalInterviews: number;
 }
 
 interface TimeSeriesDataPoint {
@@ -137,96 +139,79 @@ interface InterviewAnalyticsDashboardProps {
   onClose?: () => void;
 }
 
+const fetchAnalyticsOverview = async () => {
+  console.log('🔵 Fetching overview...');
+  const response = await apiClient.fetch<{ success: boolean; data: AnalyticsOverview }>('/ai/interview-analytics/overview');
+  console.log('✅ Overview response:', response);
+  return response.data;
+};
+
+const fetchAnalyticsTrends = async (timeframe: string) => {
+  console.log('🔵 Fetching trends...');
+  const response = await apiClient.fetch<{ success: boolean; data: TrendsData }>(`/ai/interview-analytics/trends?timeframe=${timeframe}`);
+  console.log('✅ Trends response:', response);
+  return response.data;
+};
+
+const fetchFormatAnalysis = async () => {
+  console.log('🔵 Fetching format analysis...');
+  const response = await apiClient.fetch<{ success: boolean; data: FormatAnalysis }>('/ai/interview-analytics/format-analysis');
+  console.log('✅ Format analysis response:', response);
+  return response.data;
+};
+
+const fetchInsights = async () => {
+  console.log('🔵 Fetching insights...');
+  const response = await apiClient.fetch<{ success: boolean; data: InsightsData }>('/ai/interview-analytics/insights');
+  console.log('✅ Insights response:', response);
+  return response.data;
+};
+
 export default function InterviewAnalyticsDashboard({ userId, onClose }: InterviewAnalyticsDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState<'3m' | '6m' | '1y' | 'all'>('6m');
-  
-  // Mock data for demonstration
-  const [overview, setOverview] = useState<AnalyticsOverview>({
-    totalJobs: 25,
-    conversionFunnel: {
-      interested: 25,
-      applied: 20,
-      phoneScreen: 12,
-      interview: 8,
-      offer: 3,
-      rejected: 5
-    },
-    conversionRates: {
-      interestedToApplied: 80,
-      appliedToPhoneScreen: 60,
-      phoneScreenToInterview: 66.7,
-      interviewToOffer: 37.5,
-      overallSuccess: 12
-    },
-    averageTimeToOffer: 28,
-    activeInterviews: 3
-  });
+  const [overview, setOverview] = useState<AnalyticsOverview>();
 
-  const [trends, setTrends] = useState<TrendsData>({
-    timeSeriesData: [
-      { period: '2024-07', applied: 3, interviews: 1, offers: 0, successRate: 0 },
-      { period: '2024-08', applied: 5, interviews: 2, offers: 1, successRate: 50 },
-      { period: '2024-09', applied: 4, interviews: 2, offers: 0, successRate: 0 },
-      { period: '2024-10', applied: 4, interviews: 2, offers: 1, successRate: 50 },
-      { period: '2024-11', applied: 4, interviews: 1, offers: 1, successRate: 100 }
-    ],
-    industryPerformance: [
-      { industry: 'Technology', interviews: 5, offers: 2, successRate: 40 },
-      { industry: 'Finance', interviews: 2, offers: 1, successRate: 50 },
-      { industry: 'Healthcare', interviews: 1, offers: 0, successRate: 0 }
-    ],
-    improvementTrend: 'improving'
-  });
+  const [trends, setTrends] = useState<TrendsData>();
 
-  const [formatAnalysis, setFormatAnalysis] = useState<FormatAnalysis>({
-    formatBreakdown: [
-      { format: 'phone', total: 4, successful: 2, successRate: 50, avgTimeToDecision: 7 },
-      { format: 'video', total: 3, successful: 1, successRate: 33.3, avgTimeToDecision: 10 },
-      { format: 'onsite', total: 1, successful: 0, successRate: 0, avgTimeToDecision: 14 }
-    ],
-    companyTypeAnalysis: [
-      { companyType: 'Startup', interviews: 3, offers: 2, successRate: 66.7 },
-      { companyType: 'Mid-size', interviews: 3, offers: 1, successRate: 33.3 },
-      { companyType: 'Enterprise', interviews: 2, offers: 0, successRate: 0 }
-    ]
-  });
+  const [formatAnalysis, setFormatAnalysis] = useState<FormatAnalysis>();
 
-  const [insights, setInsights] = useState<InsightsData>({
-    strengths: [
-      { area: 'Phone Interviews', evidence: 'You have a 50% success rate in phone interviews, which is above the industry average of 35%.' },
-      { area: 'Application Quality', evidence: 'Your application-to-interview conversion rate of 40% is strong.' }
-    ],
-    improvements: [
-      { area: 'Onsite Interview Preparation', suggestion: 'Consider practicing more technical deep-dives and whiteboard exercises for onsite rounds.', priority: 'high' },
-      { area: 'Follow-up Strategy', suggestion: 'Send thank-you notes within 24 hours - data shows this improves offer rates by 15%.', priority: 'medium' }
-    ],
-    optimalStrategies: [
-      { strategy: 'Focus on startups and mid-size companies', reasoning: 'Your success rate is significantly higher with these company sizes (67% vs 0% for enterprise).' },
-      { strategy: 'Prioritize phone-first interview processes', reasoning: 'You perform best in phone interviews with a 50% success rate.' }
-    ],
-    benchmarks: {
-      yourSuccessRate: 37.5,
-      industryAverage: 25,
-      topPerformers: 60
-    }
-  });
+  const [insights, setInsights] = useState<InsightsData>();
 
   useEffect(() => {
-    // Simulate loading data
-    setTimeout(() => {
-      setLoading(false);
-    }, 1000);
-  }, [timeframe]);
+  loadAllData();
+}, [timeframe]);
+
+const loadAllData = async () => {
+  setLoading(true);
+  try {
+    const [overviewData, trendsData, formatData, insightsData] = await Promise.all([
+      fetchAnalyticsOverview(),
+      fetchAnalyticsTrends(timeframe),
+      fetchFormatAnalysis(),
+      fetchInsights()
+    ]);
+    
+    console.log('Overview data structure:', overviewData);
+    console.log('Trends data structure:', trendsData);
+    console.log('Format data structure:', formatData);
+    console.log('Insights data structure:', insightsData);
+    
+    setOverview(overviewData || null);
+    setTrends(trendsData || null);
+    setFormatAnalysis(formatData || null);
+    setInsights(insightsData || null);
+  } catch (error) {
+    console.error('[Analytics] Failed to load data:', error);
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleRefresh = () => {
-    setLoading(true);
-    // Simulate refresh
-    setTimeout(() => {
-      setLoading(false);
-    }, 1000);
-  };
+  loadAllData();
+};
 
   // Chart colors
   const COLORS = {
@@ -342,7 +327,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Total Interviews</p>
-                    <p className="text-3xl font-bold text-gray-900">{overview.conversionFunnel.interview}</p>
+                    <p className="text-3xl font-bold text-gray-900">{overview?.totalInterviews}</p>
                   </div>
                   <Target className="text-blue-600" size={32} />
                 </div>
@@ -354,7 +339,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Offer Rate</p>
-                    <p className="text-3xl font-bold text-green-600">{overview.conversionRates.interviewToOffer}%</p>
+                    <p className="text-3xl font-bold text-green-600">{((overview?.conversionFunnel.offer / (overview?.totalJobs - overview?.conversionFunnel.interested)) * 100).toFixed(2)}%</p>
                   </div>
                   <Award className="text-green-600" size={32} />
                 </div>
@@ -369,7 +354,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Avg. Time to Offer</p>
-                    <p className="text-3xl font-bold text-purple-600">{overview.averageTimeToOffer}</p>
+                    <p className="text-3xl font-bold text-purple-600">{overview?.averageTimeToOffer}</p>
                     <p className="text-xs text-gray-500">days</p>
                   </div>
                   <Clock className="text-purple-600" size={32} />
@@ -382,7 +367,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Active Interviews</p>
-                    <p className="text-3xl font-bold text-orange-600">{overview.activeInterviews}</p>
+                    <p className="text-3xl font-bold text-orange-600">{overview?.activeInterviews}</p>
                   </div>
                   <Activity className="text-orange-600" size={32} />
                 </div>
@@ -402,10 +387,11 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
               <div className="space-y-4">
                 {[
                   { label: 'Interested', value: overview.conversionFunnel.interested, color: 'bg-blue-500', rate: null },
-                  { label: 'Applied', value: overview.conversionFunnel.applied, color: 'bg-blue-600', rate: overview.conversionRates.interestedToApplied },
-                  { label: 'Phone Screen', value: overview.conversionFunnel.phoneScreen, color: 'bg-purple-500', rate: overview.conversionRates.appliedToPhoneScreen },
-                  { label: 'Interview', value: overview.conversionFunnel.interview, color: 'bg-purple-600', rate: overview.conversionRates.phoneScreenToInterview },
-                  { label: 'Offer', value: overview.conversionFunnel.offer, color: 'bg-green-500', rate: overview.conversionRates.interviewToOffer }
+                  { label: 'Applied', value: overview.conversionFunnel.applied, color: 'bg-blue-600' },
+                  { label: 'Phone Screen', value: overview.conversionFunnel.phoneScreen, color: 'bg-purple-500'},
+                  { label: 'Interview', value: overview.conversionFunnel.interview, color: 'bg-purple-600'},
+                  { label: 'Offer', value: overview.conversionFunnel.offer, color: 'bg-green-500'},
+                  { label: 'Rejected', value: overview.conversionFunnel.rejected, color: 'bg-red-500'}
                 ].map((stage, index) => (
                   <div key={index} className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -414,33 +400,28 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                         <div className="flex-1 h-8 bg-gray-200 rounded-full overflow-hidden" style={{ width: '400px' }}>
                           <div 
                             className={`h-full ${stage.color} flex items-center justify-end px-3 text-white text-sm font-medium transition-all duration-500`}
-                            style={{ width: `${(stage.value / overview.conversionFunnel.interested) * 100}%` }}
+                            style={{ width: `${(stage.value / overview?.totalJobs) * 100}%` }}
                           >
                             {stage.value}
                           </div>
                         </div>
                       </div>
-                      {stage.rate !== null && (
-                        <Badge className={stage.rate >= 50 ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}>
-                          {stage.rate}% conversion
-                        </Badge>
-                      )}
+                      
                     </div>
                   </div>
                 ))}
               </div>
-
               <div className="mt-6 pt-6 border-t">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center p-4 bg-green-50 rounded-lg">
                     <CheckCircle2 className="mx-auto mb-2 text-green-600" size={24} />
-                    <p className="text-sm text-gray-600">Overall Success Rate</p>
-                    <p className="text-2xl font-bold text-green-600">{overview.conversionRates.overallSuccess}%</p>
+                    <p className="text-sm text-gray-600">Overall Interview Success Rate</p>
+                    <p className="text-2xl font-bold text-green-600">{((overview?.conversionFunnel.offer / (overview?.totalInterviews)) * 100).toFixed(2)}%</p>
                   </div>
                   <div className="text-center p-4 bg-red-50 rounded-lg">
                     <XCircle className="mx-auto mb-2 text-red-600" size={24} />
-                    <p className="text-sm text-gray-600">Rejected</p>
-                    <p className="text-2xl font-bold text-red-600">{overview.conversionFunnel.rejected}</p>
+                    <p className="text-sm text-gray-600">Overall Job Rejection Rate</p>
+                    <p className="text-2xl font-bold text-red-600">{((overview?.conversionFunnel.rejected / (overview?.totalJobs - overview?.conversionFunnel.interested)) * 100).toFixed(2)}%</p>
                   </div>
                 </div>
               </div>
@@ -457,7 +438,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
                 {getTrendIcon(trends.improvementTrend)}
                 <div>
                   <p className="text-sm text-gray-600">Performance Trend</p>
-                  <p className="text-lg font-semibold capitalize">{trends.improvementTrend}</p>
+                  <p className="text-lg font-semibold capitalize">{trends?.improvementTrend}</p>
                 </div>
               </div>
             </CardContent>
@@ -509,7 +490,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={trends.industryPerformance}>
+                <BarChart data={trends?.industryPerformance}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="industry" />
                   <YAxis />

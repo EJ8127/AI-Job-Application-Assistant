@@ -11,6 +11,8 @@ import {
   JobMatchPreferences as JobMatchPreferencesType,
   SkillsGapInput,
   ReferralTemplateInput,
+  AnalyticsContext,
+  AnalyticsInsights,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -3100,6 +3102,632 @@ export const generateNetworkingCampaign = async (
       500,
       "INTERNAL_ERROR",
       error.message || "Failed to generate networking campaign"
+    );
+  }
+};
+
+export const getInterviewAnalyticsInsights = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Fetch user's interview data
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { userId },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+
+    // Calculate key metrics
+    const totalInterviews = jobs.filter(job => 
+      job.applicationHistory.some(h => 
+          h.status === 'interview' 
+      )
+    ).length;
+    console.log(`[Interview Analytics] Total Interviews: ${totalInterviews}`);
+
+    const totalOffers = jobs.filter(job => job.currentStatus === 'offer').length;
+    const successRate = totalInterviews > 0 
+      ? Math.round((totalOffers / totalInterviews) * 100 * 10) / 10 
+      : 0;
+
+    // Build context for AI analysis
+    const analyticsContext = {
+      totalJobs: jobs.length,
+      totalInterviews,
+      totalOffers,
+      successRate,
+      industries: [...new Set(jobs.map(j => j.industry).filter(Boolean))],
+      jobTypes: [...new Set(jobs.map(j => j.jobType).filter(Boolean))],
+      recentTrend: jobs.length > 0 ? 'improving' : 'stable'
+    };
+
+    // Try AI service, fall back to rule-based insights on error
+    let aiInsights: AnalyticsInsights;
+    try {
+      aiInsights = await aiService.generateInterviewAnalyticsInsights(analyticsContext);
+    } catch (error) {
+      console.error("[Interview Analytics] AI generation failed, using fallback:", error);
+      aiInsights = generateFallbackInsights(analyticsContext);
+    }
+
+    // Calculate industry average (simulated - in production, this would be from aggregated data)
+    const industryAverage = 25; // Placeholder
+    const topPerformers = 60; // Placeholder
+
+    res.status(200).json({
+      success: true,
+      data: {
+        strengths: aiInsights.strengths || [],
+        improvements: aiInsights.improvements || [],
+        optimalStrategies: aiInsights.optimalStrategies || [],
+        benchmarks: {
+          yourSuccessRate: successRate,
+          industryAverage,
+          topPerformers
+        }
+      }
+    });
+  } catch (error) {
+    console.error("[Interview Analytics Insights Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview analytics insights"
+    );
+  }
+};
+
+// Helper function at the bottom of ai.controller.ts
+const generateFallbackInsights = (context: AnalyticsContext): AnalyticsInsights => {
+  const strengths: Array<{ area: string; evidence: string }> = [];
+  const improvements: Array<{ area: string; suggestion: string; priority: 'high' | 'medium' | 'low' }> = [];
+  const optimalStrategies: Array<{ strategy: string; reasoning: string }> = [];
+
+  // Analyze success rate
+  if (context.successRate >= 40) {
+    strengths.push({
+      area: 'Strong Interview Performance',
+      evidence: `Your ${context.successRate}% interview-to-offer conversion rate is above the industry average of 25%.`
+    });
+  } else if (context.successRate < 25 && context.totalInterviews >= 3) {
+    improvements.push({
+      area: 'Interview Conversion Rate',
+      suggestion: 'Focus on improving interview performance through mock interviews and behavioral question practice.',
+      priority: 'high'
+    });
+  }
+
+  // Application volume
+  if (context.totalJobs >= 20) {
+    strengths.push({
+      area: 'Application Volume',
+      evidence: `You've tracked ${context.totalJobs} opportunities, showing strong dedication to your job search.`
+    });
+  } else if (context.totalJobs < 10) {
+    improvements.push({
+      area: 'Application Volume',
+      suggestion: 'Consider increasing your application volume to create more interview opportunities.',
+      priority: 'medium'
+    });
+  }
+
+  // Industry focus
+  if (context.industries.length === 1) {
+    optimalStrategies.push({
+      strategy: 'Maintain focused industry targeting',
+      reasoning: `Focusing on ${context.industries[0]} allows you to develop deep industry knowledge and tailor your approach.`
+    });
+  } else if (context.industries.length > 5) {
+    improvements.push({
+      area: 'Industry Focus',
+      suggestion: 'Consider narrowing your focus to 2-3 target industries for more tailored applications.',
+      priority: 'medium'
+    });
+  }
+
+  // Interview practice
+  if (context.totalInterviews < 5) {
+    improvements.push({
+      area: 'Interview Experience',
+      suggestion: 'Gain more interview experience by applying to practice roles and conducting mock interviews.',
+      priority: 'low'
+    });
+  }
+
+  // Strategy based on trend
+  if (context.recentTrend === 'improving') {
+    optimalStrategies.push({
+      strategy: 'Continue current approach',
+      reasoning: 'Your recent trend shows improvement. Maintain your current preparation strategies and application methods.'
+    });
+  }
+
+  // Default strategies if none added
+  if (optimalStrategies.length === 0) {
+    optimalStrategies.push({
+      strategy: 'Focus on quality over quantity',
+      reasoning: 'Tailor each application carefully to increase interview conversion rates rather than mass applying.'
+    });
+  }
+
+  // Default improvements if none added
+  if (improvements.length === 0) {
+    improvements.push({
+      area: 'Interview Preparation',
+      suggestion: 'Practice common interview questions and research companies thoroughly before interviews.',
+      priority: 'medium'
+    });
+  }
+
+  // Default strengths if none added
+  if (strengths.length === 0) {
+    strengths.push({
+      area: 'Active Job Search',
+      evidence: `You're actively tracking ${context.totalJobs} opportunities and ${context.totalInterviews} interviews.`
+    });
+  }
+
+  return {
+    strengths,
+    improvements,
+    optimalStrategies
+  };
+};
+
+/**
+ * Get interview analytics overview
+ * GET /api/ai/interview-analytics/overview
+ */
+export const getInterviewAnalyticsOverview = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Fetch all jobs for the user with application history
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { userId },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+    // Initialize counters
+    const funnel = {
+      interested: 0,
+      applied: 0,
+      phoneScreen: 0,
+      interview: 0,
+      offer: 0,
+      rejected: 0
+    };
+
+    let totalTimeToOffer = 0;
+    let offerCount = 0;
+    let activeInterviews = 0;
+    const totalInterviews = jobs.filter(job => 
+      job.applicationHistory.some(h => 
+          h.status === 'interview' 
+      )
+    ).length;
+
+    // Process each job
+    jobs.forEach(job => {
+      const currentStatus = job.currentStatus;
+      
+      // Count stages reached
+      if (currentStatus === 'interested') {
+        funnel.interested++;
+      }
+      if (currentStatus === 'applied' ) {
+        funnel.applied++;
+      }
+      if (currentStatus === 'phone_screen') {
+        funnel.phoneScreen++;
+      }
+      if (currentStatus === 'interview') {
+        funnel.interview++;
+      }
+      if (currentStatus === 'offer') {
+        funnel.offer++;
+        
+        // Calculate time to offer
+        const interestedEntry = job.applicationHistory.find(h => h.status === 'interested');
+        const offerEntry = job.applicationHistory.find(h => h.status === 'offer');
+        if (interestedEntry && offerEntry) {
+          const daysDiff = Math.floor(
+            (new Date(offerEntry.timestamp).getTime() - new Date(interestedEntry.timestamp).getTime()) 
+            / (1000 * 60 * 60 * 24)
+          );
+          totalTimeToOffer += daysDiff;
+          offerCount++;
+        }
+      }
+      if (currentStatus === 'rejected') {
+        funnel.rejected++;
+      }
+
+      // Count active interviews
+      if (currentStatus === 'interview' || currentStatus === 'phone_screen') {
+        activeInterviews++;
+      }
+    });
+
+    const averageTimeToOffer = offerCount > 0 
+      ? Math.round(totalTimeToOffer / offerCount) 
+      : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalJobs: jobs.length,
+        conversionFunnel: funnel,
+        averageTimeToOffer,
+        activeInterviews,
+        totalInterviews
+      }
+    });
+  } catch (error) {
+    console.error("[Interview Analytics Overview Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview analytics overview"
+    );
+  }
+};
+
+/**
+ * Get interview analytics trends
+ * GET /api/ai/interview-analytics/trends?timeframe=6m
+ */
+export const getInterviewAnalyticsTrends = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    const timeframe = (req.query.timeframe as string) || '6m';
+    
+    // Calculate date range
+    const now = new Date();
+    let startDate = new Date();
+    switch (timeframe) {
+      case '3m':
+        startDate.setMonth(now.getMonth() - 3);
+        break;
+      case '6m':
+        startDate.setMonth(now.getMonth() - 6);
+        break;
+      case '1y':
+        startDate.setFullYear(now.getFullYear() - 1);
+        break;
+      case 'all':
+        startDate = new Date('2000-01-01');
+        break;
+    }
+
+    // Fetch jobs within timeframe
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: {
+        userId,
+        createdAt: {
+          gte: startDate
+        }
+      },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+    // Group by month
+    const monthlyData = new Map<string, {
+      applied: number;
+      interviews: number;
+      offers: number;
+    }>();
+
+    jobs.forEach(job => {
+      const month = new Date(job.createdAt).toISOString().slice(0, 7); // YYYY-MM
+      
+      if (!monthlyData.has(month)) {
+        monthlyData.set(month, { applied: 0, interviews: 0, offers: 0 });
+      }
+      
+      const data = monthlyData.get(month)!;
+      
+      // Count applied
+      if (job.applicationHistory.some(h => 
+        ['applied', 'phone_screen', 'interview', 'offer'].includes(h.status)
+      )) {
+        data.applied++;
+      }
+      
+      // Count interviews
+      if (job.applicationHistory.some(h => 
+        ['interview', 'offer'].includes(h.status)
+      )) {
+        data.interviews++;
+      }
+      
+      // Count offers
+      if (job.currentStatus === 'offer') {
+        data.offers++;
+      }
+    });
+
+    // Convert to array and calculate success rates
+    const timeSeriesData = Array.from(monthlyData.entries())
+      .map(([period, data]) => ({
+        period,
+        applied: data.applied,
+        interviews: data.interviews,
+        offers: data.offers,
+        successRate: data.interviews > 0 
+          ? Math.round((data.offers / data.interviews) * 100) 
+          : 0
+      }))
+      .sort((a, b) => a.period.localeCompare(b.period));
+
+    // Industry performance
+    const industryMap = new Map<string, {
+      interviews: number;
+      offers: number;
+    }>();
+
+    jobs.forEach(job => {
+      const industry = job.industry || 'Other';
+      
+      if (!industryMap.has(industry)) {
+        industryMap.set(industry, { interviews: 0, offers: 0 });
+      }
+      
+      const data = industryMap.get(industry)!;
+      
+      if (job.applicationHistory.some(h => 
+        ['interview', 'offer'].includes(h.status)
+      )) {
+        data.interviews++;
+      }
+      
+      if (job.currentStatus === 'offer') {
+        data.offers++;
+      }
+    });
+
+    const industryPerformance = Array.from(industryMap.entries())
+      .map(([industry, data]) => ({
+        industry,
+        interviews: data.interviews,
+        offers: data.offers,
+        successRate: data.interviews > 0 
+          ? Math.round((data.offers / data.interviews) * 100) 
+          : 0
+      }))
+      .filter(item => item.interviews > 0)
+      .sort((a, b) => b.successRate - a.successRate);
+
+    // Calculate improvement trend
+    let improvementTrend: 'improving' | 'stable' | 'declining' = 'stable';
+    if (timeSeriesData.length >= 2) {
+      const recentRates = timeSeriesData.slice(-3).map(d => d.successRate);
+      const earlierRates = timeSeriesData.slice(0, 3).map(d => d.successRate);
+      
+      const recentAvg = recentRates.reduce((a, b) => a + b, 0) / recentRates.length;
+      const earlierAvg = earlierRates.reduce((a, b) => a + b, 0) / earlierRates.length;
+      
+      if (recentAvg > earlierAvg + 10) {
+        improvementTrend = 'improving';
+      } else if (recentAvg < earlierAvg - 10) {
+        improvementTrend = 'declining';
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        timeSeriesData,
+        industryPerformance,
+        improvementTrend
+      }
+    });
+  } catch (error) {
+    console.error("[Interview Analytics Trends Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview analytics trends"
+    );
+  }
+};
+
+/**
+ * Get interview format analysis
+ * GET /api/ai/interview-analytics/format-analysis
+ */
+export const getInterviewFormatAnalysis = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Fetch jobs with interview insights
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { userId },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+    // Get interview insights for jobs that have them
+    const jobIds = jobs.map(j => j.id);
+    const insights = await prisma.interviews.findMany({
+      where: {
+        job_id: { in: jobIds }
+      }
+    });
+
+    console.log('insights:', insights);
+
+    // Map insights to jobs
+    const insightsMap = new Map(insights.map(i => [i.job_id, i]));
+
+    // Analyze by format
+    const formatMap = new Map<string, {
+      total: number;
+      successful: number;
+      totalDaysToDecision: number;
+      decisionCount: number;
+    }>();
+
+    jobs.forEach(job => {
+      const insight = insightsMap.get(job.id);
+      
+      // Determine format from insights or default
+    
+      // Use most common format or first one
+      const format = insight?.interview_type || 'unknown';
+      console.log(`Job ${job.id} format:`, format);
+      
+      // Only count jobs that reached interview stage
+      const hasInterview = job.applicationHistory.some(h => 
+        ['interview', 'offer', 'rejected'].includes(h.status)
+      );
+      
+      if (!hasInterview) return;
+
+      if (!formatMap.has(format)) {
+        formatMap.set(format, {
+          total: 0,
+          successful: 0,
+          totalDaysToDecision: 0,
+          decisionCount: 0
+        });
+      }
+
+      const data = formatMap.get(format)!;
+      data.total++;
+
+      if (job.currentStatus === 'offer') {
+        data.successful++;
+      }
+
+      // Calculate time to decision (from interview to final status)
+      const interviewEntry = job.applicationHistory.find(h => h.status === 'interview');
+      const finalEntry = job.applicationHistory[job.applicationHistory.length - 1];
+      
+      if (interviewEntry && finalEntry && ['offer', 'rejected'].includes(finalEntry.status)) {
+        const daysDiff = Math.floor(
+          (new Date(finalEntry.timestamp).getTime() - new Date(interviewEntry.timestamp).getTime()) 
+          / (1000 * 60 * 60 * 24)
+        );
+        data.totalDaysToDecision += daysDiff;
+        data.decisionCount++;
+      }
+    });
+
+    const formatBreakdown = Array.from(formatMap.entries())
+      .map(([format, data]) => ({
+        format: format as 'phone' | 'in-person' | 'onsite' | 'hybrid',
+        total: data.total,
+        successful: data.successful,
+        successRate: data.total > 0 
+          ? Math.round((data.successful / data.total) * 100 * 10) / 10 
+          : 0,
+        avgTimeToDecision: data.decisionCount > 0 
+          ? Math.round(data.totalDaysToDecision / data.decisionCount) 
+          : 0
+      }))
+      .filter(item => item.format !== 'unknown' && item.total > 0);
+
+    // Analyze by company type (derived from industry or estimated from company name)
+    const companyTypeMap = new Map<string, {
+      interviews: number;
+      offers: number;
+    }>();
+
+    jobs.forEach(job => {
+      const hasInterview = job.applicationHistory.some(h => 
+        ['interview', 'offer'].includes(h.status)
+      );
+      
+      if (!hasInterview) return;
+
+      const companyType = job.industry?.toLowerCase() || '';
+
+
+      if (!companyTypeMap.has(companyType)) {
+        companyTypeMap.set(companyType, { interviews: 0, offers: 0 });
+      }
+
+      const data = companyTypeMap.get(companyType)!;
+      data.interviews++;
+
+      if (job.currentStatus === 'offer') {
+        data.offers++;
+      }
+    });
+
+    const companyTypeAnalysis = Array.from(companyTypeMap.entries())
+      .map(([companyType, data]) => ({
+        companyType,
+        interviews: data.interviews,
+        offers: data.offers,
+        successRate: data.interviews > 0 
+          ? Math.round((data.offers / data.interviews) * 100 * 10) / 10 
+          : 0
+      }))
+      .sort((a, b) => b.successRate - a.successRate);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        formatBreakdown,
+        companyTypeAnalysis
+      }
+    });
+  } catch (error) {
+    console.error("[Interview Format Analysis Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview format analysis"
     );
   }
 };

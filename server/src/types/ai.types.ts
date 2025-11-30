@@ -403,3 +403,70 @@ export interface InterviewInsightsOutput {
   researchDate: string; // ISO date format (YYYY-MM-DD)
   confidence: "high" | "medium" | "low";
 }
+
+export interface AnalyticsContext {
+  totalJobs: number;
+  totalInterviews: number;
+  totalOffers: number;
+  successRate: number;
+  industries: string[];
+  jobTypes: string[];
+  recentTrend: string;
+}
+
+export interface AnalyticsInsights {
+  strengths: Array<{
+    area: string;
+    evidence: string;
+  }>;
+  improvements: Array<{
+    area: string;
+    suggestion: string;
+    priority: 'high' | 'medium' | 'low';
+  }>;
+  optimalStrategies: Array<{
+    strategy: string;
+    reasoning: string;
+  }>;
+}
+
+export const interviewAnalyticsSchema = {
+  type: "object",
+  properties: {
+    strengths: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          area: { type: "string" },
+          evidence: { type: "string" }
+        },
+        required: ["area", "evidence"]
+      }
+    },
+    improvements: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          area: { type: "string" },
+          suggestion: { type: "string" },
+          priority: { type: "string", enum: ["high", "medium", "low"] }
+        },
+        required: ["area", "suggestion", "priority"]
+      }
+    },
+    optimalStrategies: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          strategy: { type: "string" },
+          reasoning: { type: "string" }
+        },
+        required: ["strategy", "reasoning"]
+      }
+    }
+  },
+  required: ["strengths", "improvements", "optimalStrategies"]
+};

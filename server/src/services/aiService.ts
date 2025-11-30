@@ -5,6 +5,9 @@ import {
   CoverLetterInput,
   TailoredResume,
   GeneratedCoverLetter,
+  AnalyticsContext,
+  AnalyticsInsights,
+  interviewAnalyticsSchema,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -87,6 +90,7 @@ import {
 } from "./llm/prompts/skillsGap.prompts";
 import { skillsGapSchema } from "./llm/schemas/skillsGap.schema";
 import {
+  buildInterviewAnalyticsPrompt,
   buildInterviewInsightsPrompt,
   interviewInsightsSystemPrompt,
 } from "./llm/prompts/interviewInsights.prompts";
@@ -1129,6 +1133,28 @@ FEEDBACK RECEIVED:
     }
   }
 
+   /**
+   * Generate Interview Analytics Insights
+   */
+  async generateInterviewAnalyticsInsights(
+    context: AnalyticsContext
+  ): Promise<AnalyticsInsights> {
+    try {
+      const prompt = buildInterviewAnalyticsPrompt(context);
+
+      const response = await this.llmProvider.generate<AnalyticsInsights>({
+        prompt,
+        jsonSchema: interviewAnalyticsSchema,
+        temperature: 0.7,
+        maxTokens: 2500,
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error("[AI Service] Error generating interview analytics insights:", error);
+      throw new Error("Failed to generate interview analytics insights");
+    }
+  }
 }
 
 export const aiService = new AIService();

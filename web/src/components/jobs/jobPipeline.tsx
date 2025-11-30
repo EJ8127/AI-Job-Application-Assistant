@@ -164,8 +164,8 @@ export default function JobApplicationPipeline() {
     try {
         // Call API to create new application history entry
         await createApplicationHistory({ 
-        jobId: draggedJob.id, 
-        status: targetStatus 
+          jobId: draggedJob.id, 
+          status: targetStatus 
         });
 
         // Reload jobs to get updated history
