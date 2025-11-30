@@ -52,6 +52,7 @@ model UserProfile {
   professionalContacts        ProfessionalContact[]
   referralRequests            ReferralRequest[]
   networkingEvents            NetworkingEvent[]
+  informationalInterviews     InformationalInterview[]
   ownedTeams                  Team[]                        @relation("TeamOwner")
   teamMemberships             TeamMember[]
   sentInvitations             TeamInvitation[]              @relation("InvitationSender")
@@ -528,6 +529,7 @@ model ProfessionalContact {
   userProfile          UserProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
   referralRequests     ReferralRequest[]
   eventConnections     NetworkingEventConnection[]
+  informationalInterviews InformationalInterview[]
 
   @@index([userId], map: "idx_professional_contacts_user_id")
   @@index([email], map: "idx_professional_contacts_email")
@@ -657,6 +659,50 @@ model NetworkingEventConnection {
   @@map("networking_event_connections")
 }
 
+model InformationalInterview {
+  id                      String                            @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                  String                            @map("user_id")
+  contactId               String                            @map("contact_id")
+  status                  informational_interview_status   @default(requested)
+  requestedDate           DateTime?                         @map("requested_date") @db.Timestamp(6)
+  scheduledDate           DateTime?                         @map("scheduled_date") @db.Timestamp(6)
+  completedDate           DateTime?                         @map("completed_date") @db.Timestamp(6)
+  interviewType           informational_interview_type?     @map("interview_type")
+  durationMinutes         Int?                              @default(30) @map("duration_minutes")
+  location                String?                           @db.VarChar(255)
+  meetingLink             String?                           @map("meeting_link") @db.VarChar(500)
+  phoneNumber             String?                           @map("phone_number") @db.VarChar(20)
+  outreachTemplate        String?                           @map("outreach_template")
+  outreachSentDate        DateTime?                         @map("outreach_sent_date") @db.Timestamp(6)
+  preparationFramework    String?                           @map("preparation_framework")
+  preparationNotes        String?                           @map("preparation_notes")
+  questionsToAsk          String[]                          @map("questions_to_ask")
+  topicsToDiscuss         String[]                          @map("topics_to_discuss")
+  interviewNotes          String?                           @map("interview_notes")
+  keyInsights             String?                           @map("key_insights")
+  industryIntelligence     String?                           @map("industry_intelligence")
+  followUpTemplate        String?                           @map("follow_up_template")
+  followUpSentDate        DateTime?                         @map("follow_up_sent_date") @db.Timestamp(6)
+  nextFollowUpDate        DateTime?                         @map("next_follow_up_date") @db.Date
+  relationshipOutcome     String?                           @map("relationship_outcome") @db.VarChar(255)
+  relationshipImpact      Int?                              @default(0) @map("relationship_impact")
+  linkedJobIds            String[]                          @map("linked_job_ids")
+  outcome                 String?                           @db.VarChar(255)
+  success                 Boolean?                          @default(false)
+  createdAt               DateTime?                          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt               DateTime?                          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  contact                 ProfessionalContact               @relation(fields: [contactId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userProfile             UserProfile                       @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "idx_informational_interviews_user_id")
+  @@index([contactId], map: "idx_informational_interviews_contact_id")
+  @@index([status], map: "idx_informational_interviews_status")
+  @@index([scheduledDate], map: "idx_informational_interviews_scheduled_date")
+  @@index([completedDate], map: "idx_informational_interviews_completed_date")
+  @@index([nextFollowUpDate], map: "idx_informational_interviews_follow_up")
+  @@map("informational_interviews")
+}
+
 enum application_status {
   interested
   applied
@@ -693,6 +739,24 @@ enum networking_event_status {
   attended
   cancelled
   completed
+}
+
+enum informational_interview_status {
+  requested
+  scheduled
+  completed
+  cancelled
+  declined
+  no_response
+}
+
+enum informational_interview_type {
+  phone
+  video
+  in_person
+  coffee_chat
+  lunch
+  virtual
 }
 
 enum team_role {

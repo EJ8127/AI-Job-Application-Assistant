@@ -61,6 +61,11 @@ router.put(
 router.post("/interview/analyze", analyzeInterviewResponse);
 router.post("/referral-template/generate", authMiddleware, aiController.generateReferralTemplate);
 
+// Informational interview AI routes
+router.post("/informational-interview/outreach-template", authMiddleware, aiController.generateInformationalInterviewOutreach);
+router.post("/informational-interview/preparation-framework", authMiddleware, aiController.generateInformationalInterviewPreparation);
+router.post("/informational-interview/follow-up-template", authMiddleware, aiController.generateInformationalInterviewFollowUp);
+
 router.post(
   "/mock-interview/generate-questions",
   aiController.generateMockInterviewQuestions

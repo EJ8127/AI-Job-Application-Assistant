@@ -43,6 +43,7 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
     const isEditing = !!contact;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
     const [formData, setFormData] = useState<ContactFormState>({
         firstName: '',
@@ -167,18 +168,41 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
         e.preventDefault();
         setLoading(true);
         setError('');
+        setFieldErrors({});
 
-        // Validate email is required
-        if (!formData.email || formData.email.trim() === '') {
-            setError('Email is required');
-            setLoading(false);
-            return;
+        // Validate required fields
+        const errors: Record<string, string> = {};
+
+        if (!formData.firstName || formData.firstName.trim() === '') {
+            errors.firstName = 'First name is required';
         }
 
-        // Validate email format
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(formData.email)) {
-            setError('Please enter a valid email address');
+        if (!formData.lastName || formData.lastName.trim() === '') {
+            errors.lastName = 'Last name is required';
+        }
+
+        if (!formData.email || formData.email.trim() === '') {
+            errors.email = 'Email is required';
+        } else {
+            // Validate email format
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(formData.email)) {
+                errors.email = 'Please enter a valid email address (e.g., name@example.com)';
+            }
+        }
+
+        // Validate URL formats if provided
+        if (formData.linkedinUrl && !formData.linkedinUrl.match(/^https?:\/\//i)) {
+            errors.linkedinUrl = 'LinkedIn URL must start with http:// or https://';
+        }
+
+        if (formData.websiteUrl && !formData.websiteUrl.match(/^https?:\/\//i)) {
+            errors.websiteUrl = 'Website URL must start with http:// or https://';
+        }
+
+        if (Object.keys(errors).length > 0) {
+            setFieldErrors(errors);
+            setError('Please fix the errors below before submitting');
             setLoading(false);
             return;
         }
@@ -212,7 +236,16 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
 
             onSave();
         } catch (error: any) {
-            setError(error.message || 'Failed to save contact');
+            console.error('Failed to save contact:', error);
+
+            // Handle validation errors from backend
+            if (error.errors && Array.isArray(error.errors)) {
+                setError(`Validation errors: ${error.errors.join(', ')}`);
+            } else if (error.message) {
+                setError(error.message);
+            } else {
+                setError('Failed to save contact. Please check all required fields.');
+            }
         } finally {
             setLoading(false);
         }
@@ -262,7 +295,7 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                     <p className="text-muted-foreground mt-1">
                         {isEditing
                             ? 'Update contact information'
-                            : 'Create a new professional contact'}
+                            : 'Create a new professional contact. Fields marked with * are required.'}
                     </p>
                 </div>
                 <Button variant="outline" onClick={onCancel}>
@@ -270,6 +303,19 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                     Cancel
                 </Button>
             </div>
+
+            {!isEditing && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <h3 className="font-semibold text-blue-900 mb-2">Required Fields:</h3>
+                    <ul className="text-sm text-blue-800 space-y-1">
+                        <li>• <strong>First Name</strong> and <strong>Last Name</strong> - Contact's full name</li>
+                        <li>• <strong>Email</strong> - Valid email address (e.g., name@example.com)</li>
+                    </ul>
+                    <p className="text-xs text-blue-700 mt-2">
+                        All other fields are optional but help you manage your professional network better.
+                    </p>
+                </div>
+            )}
 
             <Card>
                 <CardContent className="pt-6">
@@ -287,8 +333,17 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                     <Input
                                         id="firstName"
                                         value={formData.firstName || ''}
-                                        onChange={(e) => handleChange('firstName', e.target.value)}
+                                        onChange={(e) => {
+                                            handleChange('firstName', e.target.value);
+                                            if (fieldErrors.firstName) {
+                                                setFieldErrors(prev => ({ ...prev, firstName: '' }));
+                                            }
+                                        }}
+                                        className={fieldErrors.firstName ? 'border-red-500' : ''}
                                     />
+                                    {fieldErrors.firstName && (
+                                        <p className="text-sm text-red-500 mt-1">{fieldErrors.firstName}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <Label htmlFor="lastName">
@@ -297,8 +352,17 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                     <Input
                                         id="lastName"
                                         value={formData.lastName || ''}
-                                        onChange={(e) => handleChange('lastName', e.target.value)}
+                                        onChange={(e) => {
+                                            handleChange('lastName', e.target.value);
+                                            if (fieldErrors.lastName) {
+                                                setFieldErrors(prev => ({ ...prev, lastName: '' }));
+                                            }
+                                        }}
+                                        className={fieldErrors.lastName ? 'border-red-500' : ''}
                                     />
+                                    {fieldErrors.lastName && (
+                                        <p className="text-sm text-red-500 mt-1">{fieldErrors.lastName}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <Label htmlFor="email">
@@ -308,10 +372,19 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                         id="email"
                                         type="email"
                                         value={formData.email || ''}
-                                        onChange={(e) => handleChange('email', e.target.value)}
+                                        onChange={(e) => {
+                                            handleChange('email', e.target.value);
+                                            if (fieldErrors.email) {
+                                                setFieldErrors(prev => ({ ...prev, email: '' }));
+                                            }
+                                        }}
                                         placeholder="contact@example.com"
+                                        className={fieldErrors.email ? 'border-red-500' : ''}
                                         required
                                     />
+                                    {fieldErrors.email && (
+                                        <p className="text-sm text-red-500 mt-1">{fieldErrors.email}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <Label htmlFor="phone">Phone</Label>
@@ -324,7 +397,10 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                     />
                                 </div>
                                 <div>
-                                    <Label htmlFor="linkedinUrl">LinkedIn URL</Label>
+                                    <Label htmlFor="linkedinUrl">
+                                        LinkedIn URL
+                                        <span className="text-muted-foreground text-xs ml-2">(will auto-add https://)</span>
+                                    </Label>
                                     <Input
                                         id="linkedinUrl"
                                         type="text"
@@ -335,12 +411,22 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                                 value = 'https://' + value;
                                             }
                                             handleChange('linkedinUrl', value);
+                                            if (fieldErrors.linkedinUrl) {
+                                                setFieldErrors(prev => ({ ...prev, linkedinUrl: '' }));
+                                            }
                                         }}
                                         placeholder="linkedin.com/in/username"
+                                        className={fieldErrors.linkedinUrl ? 'border-red-500' : ''}
                                     />
+                                    {fieldErrors.linkedinUrl && (
+                                        <p className="text-sm text-red-500 mt-1">{fieldErrors.linkedinUrl}</p>
+                                    )}
                                 </div>
                                 <div>
-                                    <Label htmlFor="websiteUrl">Website URL</Label>
+                                    <Label htmlFor="websiteUrl">
+                                        Website URL
+                                        <span className="text-muted-foreground text-xs ml-2">(will auto-add https://)</span>
+                                    </Label>
                                     <Input
                                         id="websiteUrl"
                                         type="text"
@@ -351,9 +437,16 @@ export default function ContactForm({ contact, onSave, onCancel }: ContactFormPr
                                                 value = 'https://' + value;
                                             }
                                             handleChange('websiteUrl', value);
+                                            if (fieldErrors.websiteUrl) {
+                                                setFieldErrors(prev => ({ ...prev, websiteUrl: '' }));
+                                            }
                                         }}
                                         placeholder="example.com"
+                                        className={fieldErrors.websiteUrl ? 'border-red-500' : ''}
                                     />
+                                    {fieldErrors.websiteUrl && (
+                                        <p className="text-sm text-red-500 mt-1">{fieldErrors.websiteUrl}</p>
+                                    )}
                                 </div>
                             </div>
                         </div>

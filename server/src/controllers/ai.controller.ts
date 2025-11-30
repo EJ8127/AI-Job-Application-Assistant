@@ -176,10 +176,10 @@ const sortWeightsForComparison = (weights: JobMatchWeights) => ({
   requirements: Math.round(weights.requirements * 10000) / 10000,
   customCriteria: weights.customCriteria
     ? Object.fromEntries(
-        Object.entries(weights.customCriteria)
-          .map(([key, value]) => [String(key), Math.round(value * 10000) / 10000])
-          .sort(([a], [b]) => String(a).localeCompare(String(b)))
-      )
+      Object.entries(weights.customCriteria)
+        .map(([key, value]) => [String(key), Math.round(value * 10000) / 10000])
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
+    )
     : undefined,
 });
 
@@ -305,9 +305,8 @@ export const generateTailoredResume = async (
         lastName: userProfile.lastName || "",
         email: userProfile.email || "",
         phone: userProfile.phone_number || "",
-        location: `${userProfile.locationCity || ""}, ${
-          userProfile.locationState || ""
-        }`.trim(),
+        location: `${userProfile.locationCity || ""}, ${userProfile.locationState || ""
+          }`.trim(),
         headline: userProfile.headline || undefined,
         bio: userProfile.bio || undefined,
       },
@@ -571,9 +570,8 @@ Job Type: ${job.jobType}
         lastName: userProfile.lastName || "",
         email: userProfile.email || "",
         phone: userProfile.phone_number || "",
-        location: `${userProfile.locationCity || ""}, ${
-          userProfile.locationState || ""
-        }`.trim(),
+        location: `${userProfile.locationCity || ""}, ${userProfile.locationState || ""
+          }`.trim(),
         headline: userProfile.headline || undefined,
         bio: userProfile.bio || undefined,
       },
@@ -583,48 +581,48 @@ Job Type: ${job.jobType}
         : undefined,
       workExperiences: useResumeContent
         ? (currentResumeContent.workExperience || []).map((exp: any) => ({
-            companyName: exp.company,
-            positionTitle: exp.title,
-            startDate: exp.startDate,
-            endDate: exp.endDate,
-            description: (exp.bullets || []).join("\n"),
-          }))
+          companyName: exp.company,
+          positionTitle: exp.title,
+          startDate: exp.startDate,
+          endDate: exp.endDate,
+          description: (exp.bullets || []).join("\n"),
+        }))
         : userProfile.workExperiences.map((exp) => ({
-            companyName: exp.companyName,
-            positionTitle: exp.positionTitle,
-            startDate: exp.startDate.toISOString(),
-            endDate: exp.endDate?.toISOString(),
-            description: exp.description || "",
-          })),
+          companyName: exp.companyName,
+          positionTitle: exp.positionTitle,
+          startDate: exp.startDate.toISOString(),
+          endDate: exp.endDate?.toISOString(),
+          description: exp.description || "",
+        })),
       education:
         useResumeContent && currentResumeContent.education?.length > 0
           ? currentResumeContent.education.map((edu: any) => ({
-              institutionName: edu.school || edu.institutionName,
-              degreeType: edu.degree || edu.degreeType || "",
-              major: edu.major || "",
-              graduationDate: edu.graduationDate,
-            }))
+            institutionName: edu.school || edu.institutionName,
+            degreeType: edu.degree || edu.degreeType || "",
+            major: edu.major || "",
+            graduationDate: edu.graduationDate,
+          }))
           : userProfile.education.map((edu) => ({
-              institutionName: edu.institutionName,
-              degreeType: edu.degreeType || "",
-              major: edu.major || "",
-              graduationDate: edu.graduationDate?.toISOString(),
-            })),
+            institutionName: edu.institutionName,
+            degreeType: edu.degreeType || "",
+            major: edu.major || "",
+            graduationDate: edu.graduationDate?.toISOString(),
+          })),
       // Skills: Use resume skills if available, otherwise profile
       skills:
         useResumeContent && currentResumeContent.skillsList?.length > 0
           ? currentResumeContent.skillsList.map((skillName: string) => ({
-              skillName,
-              proficiencyLevel: undefined,
-            }))
+            skillName,
+            proficiencyLevel: undefined,
+          }))
           : selectedSkills && selectedSkills.length > 0
-          ? userProfile.skills
+            ? userProfile.skills
               .filter((skill) => selectedSkills.includes(skill.skillName))
               .map((skill) => ({
                 skillName: skill.skillName,
                 proficiencyLevel: skill.proficiencyLevel || undefined,
               }))
-          : userProfile.skills.map((skill) => ({
+            : userProfile.skills.map((skill) => ({
               skillName: skill.skillName,
               proficiencyLevel: skill.proficiencyLevel || undefined,
             })),
@@ -632,21 +630,21 @@ Job Type: ${job.jobType}
         useResumeContent && currentResumeContent.certifications?.length > 0
           ? currentResumeContent.certifications
           : userProfile.certifications.map((cert) => ({
-              name: cert.name,
-              issuingOrganization: cert.issuingOrganization,
-              issueDate: cert.issueDate.toISOString(),
-              expirationDate: cert.expirationDate?.toISOString(),
-            })),
+            name: cert.name,
+            issuingOrganization: cert.issuingOrganization,
+            issueDate: cert.issueDate.toISOString(),
+            expirationDate: cert.expirationDate?.toISOString(),
+          })),
       projects:
         useResumeContent && currentResumeContent.projects?.length > 0
           ? currentResumeContent.projects
           : userProfile.specialProjects.map((proj) => ({
-              projectName: proj.projectName,
-              description: proj.description,
-              technologies: proj.skillsDemonstrated || [],
-              startDate: proj.startDate?.toISOString(),
-              endDate: proj.endDate?.toISOString(),
-            })),
+            projectName: proj.projectName,
+            description: proj.description,
+            technologies: proj.skillsDemonstrated || [],
+            startDate: proj.startDate?.toISOString(),
+            endDate: proj.endDate?.toISOString(),
+          })),
       templateType: resumeWithTemplate?.template?.type || "chronological",
       templateName: resumeWithTemplate?.template?.name || "",
       userSelectedSkills: selectedSkills || [], // Pass to AI so it knows these are user-selected
@@ -699,7 +697,7 @@ export const parseResumeFromFile = async (
     // Extract text based on file type (DOCX/DOC/TXT only)
     if (
       file.mimetype ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
       file.mimetype === "application/msword"
     ) {
       const result = await mammoth.extractRawText({ buffer: file.buffer });
@@ -1402,14 +1400,14 @@ export const getJobMatchComparison = async (
           (b as any).latestScore - (a as any).latestScore
       )
       .slice(0, limit) as Array<{
-      jobId: string;
-      title: string;
-      company: string;
-      status: string | null;
-      latestScore: number;
-      analysisDate: Date | null;
-      weightsUsed?: JobMatchPreferencesType;
-    }>;
+        jobId: string;
+        title: string;
+        company: string;
+        status: string | null;
+        latestScore: number;
+        analysisDate: Date | null;
+        weightsUsed?: JobMatchPreferencesType;
+      }>;
 
     res.status(200).json({
       success: true,
@@ -1972,7 +1970,7 @@ export const updateChecklistItem = async (
 
     // Update the specific checklist item
     const prepRecs = insights.preparation_recommendations as any;
-    
+
     if (!prepRecs?.preparationChecklist || !Array.isArray(prepRecs.preparationChecklist)) {
       sendErrorResponse(
         res,
@@ -2093,7 +2091,7 @@ export const updateChecklistBulk = async (
 
     // Update multiple checklist items
     const prepRecs = insights.preparation_recommendations as any;
-    
+
     if (!prepRecs?.preparationChecklist || !Array.isArray(prepRecs.preparationChecklist)) {
       sendErrorResponse(
         res,
@@ -2107,9 +2105,9 @@ export const updateChecklistBulk = async (
     // Apply all updates
     for (const update of updates) {
       const { taskIndex, completed } = update;
-      
+
       if (
-        taskIndex >= 0 && 
+        taskIndex >= 0 &&
         taskIndex < prepRecs.preparationChecklist.length &&
         typeof completed === "boolean"
       ) {
@@ -2217,18 +2215,18 @@ export const getSkillsGapProgress = async (
       companyName: job.company,
       currentAnalysis: currentAnalysis
         ? {
-            overallGapScore: currentAnalysis.overall_gap_score,
-            analysisDate: currentAnalysis.analysis_date,
-            matchedSkillsCount: Array.isArray(currentAnalysis.matched_skills)
-              ? (currentAnalysis.matched_skills as any[]).length
-              : 0,
-            missingSkillsCount: Array.isArray(currentAnalysis.missing_skills)
-              ? (currentAnalysis.missing_skills as any[]).length
-              : 0,
-            weakSkillsCount: Array.isArray(currentAnalysis.weak_skills)
-              ? (currentAnalysis.weak_skills as any[]).length
-              : 0,
-          }
+          overallGapScore: currentAnalysis.overall_gap_score,
+          analysisDate: currentAnalysis.analysis_date,
+          matchedSkillsCount: Array.isArray(currentAnalysis.matched_skills)
+            ? (currentAnalysis.matched_skills as any[]).length
+            : 0,
+          missingSkillsCount: Array.isArray(currentAnalysis.missing_skills)
+            ? (currentAnalysis.missing_skills as any[]).length
+            : 0,
+          weakSkillsCount: Array.isArray(currentAnalysis.weak_skills)
+            ? (currentAnalysis.weak_skills as any[]).length
+            : 0,
+        }
         : null,
       history: history.map((h) => ({
         id: h.id,
@@ -2244,21 +2242,21 @@ export const getSkillsGapProgress = async (
       })),
       progressMetrics: history.length > 0
         ? {
-            firstScore: history[history.length - 1]?.overall_gap_score || 0,
-            latestScore: history[0]?.overall_gap_score || 0,
-            scoreImprovement:
-              (history[0]?.overall_gap_score || 0) -
-              (history[history.length - 1]?.overall_gap_score || 0),
-            totalSnapshots: history.length,
-            timeSpanDays:
-              history.length > 1
-                ? Math.floor(
-                    (history[0].snapshot_date.getTime() -
-                      history[history.length - 1].snapshot_date.getTime()) /
-                      (1000 * 60 * 60 * 24)
-                  )
-                : 0,
-          }
+          firstScore: history[history.length - 1]?.overall_gap_score || 0,
+          latestScore: history[0]?.overall_gap_score || 0,
+          scoreImprovement:
+            (history[0]?.overall_gap_score || 0) -
+            (history[history.length - 1]?.overall_gap_score || 0),
+          totalSnapshots: history.length,
+          timeSpanDays:
+            history.length > 1
+              ? Math.floor(
+                (history[0].snapshot_date.getTime() -
+                  history[history.length - 1].snapshot_date.getTime()) /
+                (1000 * 60 * 60 * 24)
+              )
+              : 0,
+        }
         : null,
     };
 
@@ -2327,7 +2325,7 @@ export const getSkillsGapTrends = async (
     // Calculate average gap score
     const averageGapScore = Math.round(
       analyses.reduce((sum, a) => sum + a.overall_gap_score, 0) /
-        analyses.length
+      analyses.length
     );
 
     // Extract all missing skills and count frequency
@@ -2548,13 +2546,14 @@ export const generateReferralTemplate = async (
       return;
     }
 
+    const fullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || undefined;
     const templateInput: ReferralTemplateInput = {
       ...input,
       userProfile: {
-        fullName: userProfile.fullName || undefined,
+        fullName,
         firstName: userProfile.firstName || undefined,
         lastName: userProfile.lastName || undefined,
-        name: userProfile.fullName || undefined,
+        name: fullName,
         bio: userProfile.bio || undefined,
         headline: userProfile.headline || undefined,
         locationCity: userProfile.locationCity || undefined,
@@ -2878,11 +2877,13 @@ export const generateLinkedInOptimization = async (
         skills: userProfile.skills.map(s => ({
           skillName: s.skillName,
         })),
-        education: userProfile.education.map(edu => ({
-          institutionName: edu.institutionName,
-          degreeType: edu.degreeType,
-          major: edu.major || undefined,
-        })),
+        education: userProfile.education
+          .filter(edu => edu.degreeType !== null)
+          .map(edu => ({
+            institutionName: edu.institutionName,
+            degreeType: edu.degreeType!,
+            major: edu.major || undefined,
+          })),
       },
     };
 
@@ -3100,6 +3101,203 @@ export const generateNetworkingCampaign = async (
       500,
       "INTERNAL_ERROR",
       error.message || "Failed to generate networking campaign"
+    );
+  }
+};
+
+/**
+ * Generate informational interview outreach template
+ * POST /api/ai/informational-interview/outreach-template
+ */
+export const generateInformationalInterviewOutreach = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, contactCompany, contactJobTitle, relationshipStrength, userGoals } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
+
+    const result = await aiService.generateInformationalInterviewOutreach({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry: req.body.contactIndustry,
+      userFullName,
+      userHeadline: userProfile.headline || undefined,
+      userGoals,
+      relationshipStrength,
+    });
+
+    const template = result.message;
+
+    res.status(200).json({
+      success: true,
+      data: { template },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Outreach Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate outreach template"
+    );
+  }
+};
+
+/**
+ * Generate informational interview preparation framework
+ * POST /api/ai/informational-interview/preparation-framework
+ */
+export const generateInformationalInterviewPreparation = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, contactCompany, contactJobTitle, contactIndustry, userGoals, topicsToDiscuss } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+      include: {
+        skills: true,
+        workExperiences: true,
+      },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const result = await aiService.generateInformationalInterviewPreparation({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      userGoals,
+      userBackground: userProfile.headline || undefined,
+      topicsToDiscuss,
+    });
+
+    const framework = result.framework;
+
+    res.status(200).json({
+      success: true,
+      data: { framework },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Preparation Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate preparation framework"
+    );
+  }
+};
+
+/**
+ * Generate informational interview follow-up template
+ * POST /api/ai/informational-interview/follow-up-template
+ */
+export const generateInformationalInterviewFollowUp = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, interviewDate, keyInsights, nextSteps } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
+
+    const result = await aiService.generateInformationalInterviewFollowUp({
+      contactName,
+      interviewDate,
+      keyInsights,
+      nextSteps,
+      userFullName,
+      specificMention: keyInsights,
+    });
+
+    const template = result.message;
+
+    res.status(200).json({
+      success: true,
+      data: { template },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Follow-Up Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate follow-up template"
     );
   }
 };
