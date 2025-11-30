@@ -5,6 +5,12 @@ import {
   CoverLetterInput,
   TailoredResume,
   GeneratedCoverLetter,
+  AnalyticsContext,
+  AnalyticsInsights,
+  interviewAnalyticsSchema,
+  FollowUpEmailType,
+  FollowUpEmailOutput,
+  FollowUpEmailInput,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -100,6 +106,7 @@ import {
 } from "./llm/prompts/skillsGap.prompts";
 import { skillsGapSchema } from "./llm/schemas/skillsGap.schema";
 import {
+  buildInterviewAnalyticsPrompt,
   buildInterviewInsightsPrompt,
   interviewInsightsSystemPrompt,
 } from "./llm/prompts/interviewInsights.prompts";
@@ -114,6 +121,7 @@ import {
   ReferralTemplateInput,
   ReferralTemplateOutput,
 } from "../types/ai.types";
+import { prisma } from "../db";
 
 interface GenerateQuestionsInput {
   jobTitle: string;
@@ -1142,6 +1150,363 @@ FEEDBACK RECEIVED:
     }
   }
 
+   /**
+   * Generate Interview Analytics Insights
+   */
+  async generateInterviewAnalyticsInsights(
+    context: AnalyticsContext
+  ): Promise<AnalyticsInsights> {
+    try {
+      const prompt = buildInterviewAnalyticsPrompt(context);
+
+      const response = await this.llmProvider.generate<AnalyticsInsights>({
+        prompt,
+        jsonSchema: interviewAnalyticsSchema,
+        temperature: 0.7,
+        maxTokens: 2500,
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error("[AI Service] Error generating interview analytics insights:", error);
+      throw new Error("Failed to generate interview analytics insights");
+    }
+  }
+
+async generateFollowUpEmail(input: FollowUpEmailInput): Promise<FollowUpEmailOutput> {
+  try {
+    // Fetch job details
+    const job = await prisma.jobOpportunity.findUnique({
+      where: { id: input.jobId },
+      select: {
+        title: true,
+        company: true,
+        description: true,
+        userId: true,
+      },
+    });
+
+    if (!job) {
+      throw new Error('Job opportunity not found');
+    }
+
+    // Fetch user profile for personalization
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId: job.userId },
+      select: {
+        firstName: true,
+        lastName: true,
+        email: true,
+      },
+    });
+
+    // Build the prompt based on email type
+    const prompt = this.buildFollowUpEmailPrompt(input, job, userProfile);
+
+    console.log('[AI Service] Generating follow-up email with prompt length:', prompt.length);
+
+    // Define the JSON schema for the response
+    const responseSchema = {
+      type: "object",
+      properties: {
+        subject: {
+          type: "string",
+          description: "The email subject line"
+        },
+        body: {
+          type: "string",
+          description: "The complete email body with proper formatting"
+        }
+      },
+      required: ["subject", "body"]
+    };
+
+    // Call LLM provider with proper format
+    const result = await this.llmProvider.generate<{ subject: string; body: string }>({
+      prompt: prompt,
+      temperature: 0.7, // Slightly creative but still professional
+      maxTokens: 1000, // Enough for a professional email
+      jsonSchema: responseSchema, // Request JSON response
+    });
+
+    console.log('[AI Service] Received response content:', result.content);
+
+    if (!result || !result.content) {
+      throw new Error('Empty response from AI service');
+    }
+
+    // The content is already typed as { subject: string; body: string }
+    const emailContent = result.content;
+    
+    // Validate the response has required fields
+    if (!emailContent.subject || !emailContent.body) {
+      console.error('[AI Service] Invalid response structure:', emailContent);
+      throw new Error('Invalid response structure - missing subject or body');
+    }
+
+    console.log('[AI Service] Parsed email - Subject:', emailContent.subject);
+
+    // Get suggested timing and tips based on email type
+    let suggestedTiming = '';
+    let tips: string[] = [];
+
+    switch (input.type) {
+      case 'thank_you':
+        suggestedTiming = 'Send within 24 hours of the interview';
+        tips = [
+          'Send within 24 hours while the interview is still fresh',
+          'Keep it concise - aim for 3-4 short paragraphs',
+          'Mention specific conversation points to show you were engaged',
+          'Proofread carefully before sending',
+          'If you met multiple interviewers, send personalized emails to each',
+        ];
+        break;
+      case 'status_inquiry':
+        suggestedTiming = 'Send 1-2 weeks after the expected timeline or last contact';
+        tips = [
+          'Wait at least 1-2 weeks past the expected timeline before following up',
+          'Keep the tone professional and patient',
+          'Reiterate your interest without seeming desperate',
+          'Make it easy for them to respond with a simple update',
+          'If no response after 1 week, consider one more gentle follow-up',
+        ];
+        break;
+      case 'feedback_request':
+        suggestedTiming = 'Send within a few days after receiving a rejection';
+        tips = [
+          'Only request feedback after receiving a rejection',
+          'Keep expectations low - many companies have policies against providing detailed feedback',
+          'Express genuine interest in professional growth',
+          'Thank them for their time regardless of whether they provide feedback',
+          'Use any feedback constructively for future interviews',
+        ];
+        break;
+    }
+
+    return {
+      subject: emailContent.subject.trim(),
+      body: emailContent.body.trim(),
+      suggestedTiming,
+      tips,
+    };
+  } catch (error) {
+    console.error('[AI Service] Generate Follow-Up Email Error:', error);
+    
+    // Provide more specific error message
+    if (error instanceof Error) {
+      throw new Error(`Failed to generate follow-up email: ${error.message}`);
+    }
+    throw new Error('Failed to generate follow-up email');
+  }
+}
+
+private buildFollowUpEmailPrompt(
+  input: FollowUpEmailInput,
+  job: { title: string; company: string; description: string | null },
+  userProfile: { firstName: string | null; lastName: string | null; email: string | null } | null
+): string {
+  const userName = userProfile?.firstName && userProfile?.lastName
+    ? `${userProfile.firstName} ${userProfile.lastName}`
+    : '[Your Name]';
+
+  const baseContext = `
+You are a professional career coach helping a job seeker write a follow-up email after an interview.
+
+Job Details:
+- Position: ${job.title}
+- Company: ${job.company}
+${input.interviewerName ? `- Interviewer: ${input.interviewerName}${input.interviewerTitle ? ` (${input.interviewerTitle})` : ''}` : ''}
+${input.interviewDate ? `- Interview Date: ${input.interviewDate}` : ''}
+
+Interview Context:
+${input.conversationReferences}
+${input.specificTopics ? `\nSpecific Topics Discussed: ${input.specificTopics}` : ''}
+${input.nextSteps ? `\nMentioned Next Steps: ${input.nextSteps}` : ''}
+
+User's Name: ${userName}
+`;
+
+  let specificInstructions = '';
+
+  switch (input.type) {
+    case 'thank_you':
+      specificInstructions = `
+Generate a professional thank-you email with the following requirements:
+
+1. **Subject Line**: Create a clear, professional subject line (e.g., "Thank You - ${job.title} Interview")
+
+2. **Email Body Structure**:
+   - Opening: Express sincere gratitude for the interviewer's time
+   - Body Paragraph 1: Reference specific conversation points from the interview context provided
+   - Body Paragraph 2: Reiterate your enthusiasm and how your skills align with the role
+   - Body Paragraph 3 (if applicable): Mention next steps if they were discussed
+   - Closing: Professional sign-off with continued interest
+
+3. **Tone**: Warm, professional, enthusiastic but not desperate
+
+4. **Length**: 200-300 words total
+
+5. **Personalization**: 
+   - Use the interviewer's name if provided (${input.interviewerName || 'Hiring Manager'})
+   - Reference specific topics discussed
+   - Connect your background to what was discussed
+
+IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdown, no code blocks, no extra text):
+{
+  "subject": "the subject line here",
+  "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
+}
+`;
+      break;
+
+    case 'status_inquiry':
+      specificInstructions = `
+Generate a professional status inquiry email with the following requirements:
+
+1. **Subject Line**: Create a polite subject line (e.g., "Following Up: ${job.title} Application")
+
+2. **Email Body Structure**:
+   - Opening: Polite greeting to ${input.interviewerName || 'the hiring team'}
+   - Context: Briefly mention when you interviewed
+   - Purpose: Respectfully inquire about the application status
+   - Reiteration: Express continued interest
+   - Closing: Thank them and offer to provide additional information
+
+3. **Tone**: Professional, patient, respectful - avoid sounding pushy or desperate
+
+4. **Length**: 150-200 words total
+
+5. **Key Points**:
+   - Acknowledge that hiring decisions take time
+   - Show continued enthusiasm for the opportunity
+   - Make it easy for them to respond
+
+IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdown, no code blocks, no extra text):
+{
+  "subject": "the subject line here",
+  "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
+}
+`;
+      break;
+
+    case 'feedback_request':
+      specificInstructions = `
+Generate a professional feedback request email with the following requirements:
+
+1. **Subject Line**: Create a respectful subject line (e.g., "Request for Feedback - ${job.title} Position")
+
+2. **Email Body Structure**:
+   - Opening: Thank them for considering you
+   - Acknowledgment: Gracefully acknowledge the rejection
+   - Request: Politely request feedback for professional development
+   - Value Statement: Explain how the feedback would help you grow
+   - Closing: Express gratitude and wish them well
+
+3. **Tone**: Gracious, humble, growth-oriented - no bitterness or disappointment
+
+4. **Length**: 150-200 words total
+
+5. **Key Points**:
+   - Frame feedback as valuable for professional growth
+   - Don't sound entitled to feedback
+   - Keep the door open for future opportunities
+   - End on a positive note
+
+IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdown, no code blocks, no extra text):
+{
+  "subject": "the subject line here",
+  "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
+}
+`;
+      break;
+  }
+
+  return `${baseContext}\n\n${specificInstructions}`;
+}
+
+private parseFollowUpEmailResponse(
+  text: string,
+  emailType: FollowUpEmailType
+): FollowUpEmailOutput {
+  try {
+    // Remove markdown code blocks if present
+    let cleanText = text.trim();
+    
+    // Remove various markdown formats
+    cleanText = cleanText.replace(/```json\s*/g, '');
+    cleanText = cleanText.replace(/```\s*/g, '');
+    cleanText = cleanText.replace(/^```/g, '');
+    cleanText = cleanText.replace(/```$/g, '');
+    
+    // Try to find JSON object if there's extra text
+    const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      cleanText = jsonMatch[0];
+    }
+
+    console.log('[AI Service] Attempting to parse JSON (first 200 chars):', cleanText.substring(0, 200));
+
+    const parsed = JSON.parse(cleanText);
+
+    // Validate parsed response
+    if (!parsed.subject || !parsed.body) {
+      throw new Error('Invalid response structure - missing subject or body');
+    }
+
+    // Get suggested timing and tips based on email type
+    let suggestedTiming = '';
+    let tips: string[] = [];
+
+    switch (emailType) {
+      case 'thank_you':
+        suggestedTiming = 'Send within 24 hours of the interview';
+        tips = [
+          'Send within 24 hours while the interview is still fresh',
+          'Keep it concise - aim for 3-4 short paragraphs',
+          'Mention specific conversation points to show you were engaged',
+          'Proofread carefully before sending',
+          'If you met multiple interviewers, send personalized emails to each',
+        ];
+        break;
+      case 'status_inquiry':
+        suggestedTiming = 'Send 1-2 weeks after the expected timeline or last contact';
+        tips = [
+          'Wait at least 1-2 weeks past the expected timeline before following up',
+          'Keep the tone professional and patient',
+          'Reiterate your interest without seeming desperate',
+          'Make it easy for them to respond with a simple update',
+          'If no response after 1 week, consider one more gentle follow-up',
+        ];
+        break;
+      case 'feedback_request':
+        suggestedTiming = 'Send within a few days after receiving a rejection';
+        tips = [
+          'Only request feedback after receiving a rejection',
+          'Keep expectations low - many companies have policies against providing detailed feedback',
+          'Express genuine interest in professional growth',
+          'Thank them for their time regardless of whether they provide feedback',
+          'Use any feedback constructively for future interviews',
+        ];
+        break;
+    }
+
+    return {
+      subject: parsed.subject.trim(),
+      body: parsed.body.trim(),
+      suggestedTiming,
+      tips,
+    };
+  } catch (error) {
+    console.error('[AI Service] Error parsing follow-up email response:', error);
+    console.error('[AI Service] Raw text (first 500 chars):', text.substring(0, 500));
+    
+    if (error instanceof SyntaxError) {
+      throw new Error('Failed to parse AI response as JSON. The AI may have returned invalid JSON.');
+    }
+    
+    throw new Error('Failed to parse AI response for follow-up email');
+  }
+}
   /**
    * Generate informational interview outreach message
    */

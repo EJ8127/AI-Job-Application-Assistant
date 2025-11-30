@@ -81,6 +81,32 @@ router.post(
   aiController.generateMockInterviewSummary
 );
 
+router.get(
+  '/interview-analytics/overview',
+  authMiddleware,
+  aiController.getInterviewAnalyticsOverview
+);
+
+router.get(
+  '/interview-analytics/trends',
+  authMiddleware,
+  aiController.getInterviewAnalyticsTrends
+);
+
+router.get(
+  '/interview-analytics/format-analysis',
+  authMiddleware,
+  aiController.getInterviewFormatAnalysis
+);
+
+router.get(
+  '/interview-analytics/insights',
+  authMiddleware,
+  aiController.getInterviewAnalyticsInsights
+);
+
+router.post('/follow-up/generate', authMiddleware, aiController.generateFollowUpEmail);
+
 // LinkedIn integration routes
 router.post("/linkedin/message", authMiddleware, aiController.generateLinkedInMessage);
 router.post("/linkedin/optimization", authMiddleware, aiController.generateLinkedInOptimization);

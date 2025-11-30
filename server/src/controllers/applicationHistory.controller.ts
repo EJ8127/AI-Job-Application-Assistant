@@ -15,7 +15,7 @@ export const createApplicationHistory = async (
 ): Promise<void> => {
   try {
     const userId = req.userId!;
-    const { jobId } = req.body;
+    const { jobId, status } = req.body;
 
     const job = await prisma.jobOpportunity.findUnique({
       where: { id: jobId },
@@ -51,6 +51,13 @@ export const createApplicationHistory = async (
     const applicationHistory = await prisma.applicationHistory.create({
       data: req.body,
     });
+    await prisma.jobOpportunity.update({
+      where: { id: jobId },
+      data:  {
+        currentStatus: status, // <-- This is the corrected line
+      } ,
+    });
+    
     res.status(201).json(applicationHistory);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {

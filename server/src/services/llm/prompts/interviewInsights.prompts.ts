@@ -1,5 +1,5 @@
 // services/llm/prompts/interviewInsights.prompts.ts
-import { InterviewInsightsInput } from "../../../types/ai.types";
+import { InterviewInsightsInput, AnalyticsContext, AnalyticsInsights } from "../../../types/ai.types";
 
 export const buildInterviewInsightsPrompt = (input: InterviewInsightsInput): string => {
   const {
@@ -241,3 +241,43 @@ Your goal is to help job seekers:
 
 Always be accurate, specific, and helpful. Base your insights on known information about the company's interview practices. Provide actionable recommendations that help candidates prepare effectively. Be honest about confidence levels when information is limited.`;
 
+export const interviewAnalyticsSystemPrompt = `
+You are an expert career coach analyzing interview performance data.
+Return ONLY valid JSON—no explanations or markdown.
+`;
+
+export const buildInterviewAnalyticsPrompt = (context: AnalyticsContext) => `
+Based on the following interview statistics, generate personalized strengths,
+improvements, and optimal strategies. Reference specific data.
+
+Interview Statistics:
+- Total Jobs Tracked: ${context.totalJobs}
+- Total Interviews: ${context.totalInterviews}
+- Total Offers: ${context.totalOffers}
+- Success Rate: ${context.successRate}%
+- Industries: ${context.industries.join(", ")}
+- Job Types: ${context.jobTypes.join(", ")}
+- Recent Trend: ${context.recentTrend}
+
+Guidelines:
+1. Identify 2–3 strengths based on performance metrics.
+2. Suggest 2–4 improvements with clear priorities.
+3. Provide 2–3 optimal strategies based on success patterns.
+4. Be specific and actionable.
+5. Reference actual data points.
+6. Success rate benchmarks:
+   <25% = needs work, 25–40% = average, 40–60% = good, >60% = excellent
+
+Return JSON with this structure:
+{
+  "strengths": [
+    { "area": "...", "evidence": "..." }
+  ],
+  "improvements": [
+    { "area": "...", "suggestion": "...", "priority": "high" | "medium" | "low" }
+  ],
+  "optimalStrategies": [
+    { "strategy": "...", "reasoning": "..." }
+  ]
+}
+`;
