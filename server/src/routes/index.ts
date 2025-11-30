@@ -19,6 +19,7 @@ import companyRoutes from "./company.routes";
 import interviewRoutes from "./interview.routes";
 import professionalContactRoutes from "./professionalContact.routes";
 import referralRequestRoutes from "./referralRequest.routes";
+import networkingEventRoutes from "./networkingEvent.routes";
 import teamRoutes from "./team.routes";
 import teamInvitationRoutes from "./teamInvitation.routes";
 import sharedJobRoutes from "./sharedJob.routes";
