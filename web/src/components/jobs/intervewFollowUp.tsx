@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Mail, Clock, Lightbulb, Copy, RefreshCw, Loader2, CheckCircle } from 'lucide-react';
+import { generateFollowUpEmail } from '@/lib/interviews.api';
 
 // Types
 type FollowUpType = 'thank_you' | 'status_inquiry' | 'feedback_request';
@@ -85,21 +86,29 @@ const InterviewFollowUp: React.FC<InterviewFollowUpProps> = ({
     setError(null);
 
     try {
-      // Simulated API call - replace with actual API integration
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // Call API to generate email
+      const response = await generateFollowUpEmail({
+        jobId,
+        type: formData.type,
+        interviewDate: formData.interviewDate || undefined,
+        interviewerName: formData.interviewerName || undefined,
+        interviewerTitle: formData.interviewerTitle || undefined,
+        conversationReferences: formData.conversationReferences,
+        specificTopics: formData.specificTopics || undefined,
+        nextSteps: formData.nextSteps || undefined,
+      });
 
-      // Mock response - replace with actual API response
-      const mockEmail: GeneratedEmail = {
-        subject: getMockSubject(),
-        body: getMockBody(),
-        suggestedTiming: getSuggestedTiming(),
-        tips: getMockTips(),
-      };
-
-      setGeneratedEmail(mockEmail);
-      setStep(3);
-    } catch (err) {
-      setError('Failed to generate email. Please try again.');
+      if (response.success && response.data) {
+        setGeneratedEmail(response.data);
+        setStep(3);
+      } else {
+        throw new Error('Failed to generate email');
+      }
+    } catch (err: any) {
+      console.error('[Generate Follow-Up Email Error]', err);
+      setError(
+        err?.message || 'Failed to generate email. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
@@ -232,7 +241,7 @@ Best regards,
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between">
+        <div className="bg-[#3BAFBA] text-white px-6 py-4 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold flex items-center gap-2">
               <Mail size={24} />
@@ -258,7 +267,7 @@ Best regards,
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
                     step >= num
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-[#3BAFBA] text-white'
                       : 'bg-gray-300 text-gray-600'
                   }`}
                 >
@@ -267,7 +276,7 @@ Best regards,
                 {num < 3 && (
                   <div
                     className={`w-16 h-1 mx-2 ${
-                      step > num ? 'bg-blue-600' : 'bg-gray-300'
+                      step > num ? 'bg-[#3BAFBA]' : 'bg-gray-300'
                     }`}
                   />
                 )}
@@ -275,13 +284,13 @@ Best regards,
             ))}
           </div>
           <div className="flex justify-center gap-20 mt-2 text-sm">
-            <span className={step >= 1 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span className={step >= 1 ? ' font-medium' : 'text-gray-500'}>
               Select Type
             </span>
-            <span className={step >= 2 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span className={step >= 2 ? ' font-medium' : 'text-gray-500'}>
               Interview Details
             </span>
-            <span className={step >= 3 ? 'text-blue-600 font-medium' : 'text-gray-500'}>
+            <span className={step >= 3 ? ' font-medium' : 'text-gray-500'}>
               Generated Email
             </span>
           </div>
@@ -308,8 +317,8 @@ Best regards,
                     onClick={() => handleInputChange('type', option.type)}
                     className={`p-6 border-2 rounded-lg text-left transition-all ${
                       formData.type === option.type
-                        ? 'border-blue-600 bg-blue-50'
-                        : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                        ? 'bg-[#3BAFBA] bg-blue-50'
+                        : 'border-gray-200 hover:border-[#2d9ba5] hover:bg-gray-50'
                     }`}
                   >
                     <div className="text-4xl mb-3">{option.icon}</div>
@@ -352,7 +361,7 @@ Best regards,
                     onChange={(e) =>
                       handleInputChange('interviewDate', e.target.value)
                     }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA]"
                   />
                 </div>
 
@@ -367,7 +376,7 @@ Best regards,
                       handleInputChange('interviewerName', e.target.value)
                     }
                     placeholder="e.g., Jane Smith"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA]"
                   />
                 </div>
 
@@ -382,7 +391,7 @@ Best regards,
                       handleInputChange('interviewerTitle', e.target.value)
                     }
                     placeholder="e.g., Senior Engineering Manager"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA]"
                   />
                 </div>
               </div>
@@ -403,7 +412,7 @@ Best regards,
                   }
                   placeholder="e.g., We discussed the new microservices architecture you're implementing, the team's agile workflow, and the upcoming product launch in Q2..."
                   rows={5}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA] resize-none"
                 />
                 <div className="text-xs text-gray-500 mt-1">
                   {formData.conversationReferences.length} characters
@@ -421,7 +430,7 @@ Best regards,
                     handleInputChange('specificTopics', e.target.value)
                   }
                   placeholder="e.g., team culture, technical challenges, growth opportunities"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA]"
                 />
               </div>
 
@@ -436,7 +445,7 @@ Best regards,
                     handleInputChange('nextSteps', e.target.value)
                   }
                   placeholder="e.g., hearing from the team by next Friday, technical assessment"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#3BAFBA]"
                 />
               </div>
 
@@ -463,7 +472,7 @@ Best regards,
               {/* Suggested Timing */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div className="flex items-start gap-3">
-                  <Clock className="text-blue-600 mt-0.5" size={20} />
+                  <Clock className="text-[#3BAFBA] mt-0.5" size={20} />
                   <div>
                     <h4 className="font-semibold text-blue-900 mb-1">
                       Suggested Timing
@@ -552,7 +561,7 @@ Best regards,
                   <button
                     onClick={() => setStep(2)}
                     disabled={!canProceed()}
-                    className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                    className="px-6 py-2 bg-[#3BAFBA] text-white rounded-md hover:bg-[#2d9ba5] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                   >
                     Next →
                   </button>
@@ -560,7 +569,7 @@ Best regards,
                   <button
                     onClick={handleGenerate}
                     disabled={!canProceed() || loading}
-                    className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                    className="px-6 py-2 bg-[#3BAFBA] text-white rounded-md hover:bg-[#2d9ba5] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                   >
                     {loading ? (
                       <>
@@ -590,7 +599,7 @@ Best regards,
                 </button>
                 <button
                   onClick={handleCopyToClipboard}
-                  className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors flex items-center gap-2"
+                  className="px-6 py-2 bg-[#3BAFBA] text-white rounded-md hover:bg-[#2d9ba5] transition-colors flex items-center gap-2"
                 >
                   <Copy size={18} />
                   Copy to Clipboard

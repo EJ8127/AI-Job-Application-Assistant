@@ -470,3 +470,23 @@ export const interviewAnalyticsSchema = {
   },
   required: ["strengths", "improvements", "optimalStrategies"]
 };
+
+export type FollowUpEmailType = 'thank_you' | 'status_inquiry' | 'feedback_request';
+
+export interface FollowUpEmailInput {
+  jobId: string;
+  type: FollowUpEmailType;
+  interviewDate?: string;
+  interviewerName?: string;
+  interviewerTitle?: string;
+  conversationReferences: string;
+  specificTopics?: string;
+  nextSteps?: string;
+}
+
+export interface FollowUpEmailOutput {
+  subject: string;
+  body: string;
+  suggestedTiming: string;
+  tips: string[];
+}

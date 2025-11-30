@@ -13,6 +13,7 @@ import {
   ReferralTemplateInput,
   AnalyticsContext,
   AnalyticsInsights,
+  FollowUpEmailInput,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -3728,6 +3729,105 @@ export const getInterviewFormatAnalysis = async (
       500,
       "INTERNAL_ERROR",
       "Failed to get interview format analysis"
+    );
+  }
+};
+
+export const generateFollowUpEmail = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    const {
+      jobId,
+      type,
+      interviewDate,
+      interviewerName,
+      interviewerTitle,
+      conversationReferences,
+      specificTopics,
+      nextSteps,
+    } = req.body;
+
+    // Validation
+    if (!userId) {
+      sendErrorResponse(res, 401, 'UNAUTHORIZED', 'Authentication required');
+      return;
+    }
+
+    if (!jobId) {
+      sendErrorResponse(res, 400, 'VALIDATION_ERROR', 'Job ID is required', [
+        { field: 'jobId', message: 'Job ID is required' },
+      ]);
+      return;
+    }
+
+    if (!type || !['thank_you', 'status_inquiry', 'feedback_request'].includes(type)) {
+      sendErrorResponse(res, 400, 'VALIDATION_ERROR', 'Valid email type is required', [
+        { field: 'type', message: 'Type must be thank_you, status_inquiry, or feedback_request' },
+      ]);
+      return;
+    }
+
+    if (!conversationReferences || conversationReferences.trim().length < 10) {
+      sendErrorResponse(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Conversation references are required and must be at least 10 characters',
+        [{ field: 'conversationReferences', message: 'Please provide meaningful conversation references' }]
+      );
+      return;
+    }
+
+    // Verify job belongs to user
+    const job = await prisma.jobOpportunity.findUnique({
+      where: { id: jobId },
+      select: { userId: true },
+    });
+
+    if (!job) {
+      sendErrorResponse(res, 404, 'NOT_FOUND', 'Job opportunity not found');
+      return;
+    }
+
+    if (job.userId !== userId) {
+      sendErrorResponse(
+        res,
+        403,
+        'FORBIDDEN',
+        'Not authorized to access this job'
+      );
+      return;
+    }
+
+    // Build input for AI service
+    const followUpInput: FollowUpEmailInput = {
+      jobId,
+      type,
+      interviewDate,
+      interviewerName,
+      interviewerTitle,
+      conversationReferences: conversationReferences.trim(),
+      specificTopics: specificTopics?.trim(),
+      nextSteps: nextSteps?.trim(),
+    };
+
+    // Call AI service
+    const result = await aiService.generateFollowUpEmail(followUpInput);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Follow-Up Email Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate follow-up email'
     );
   }
 };

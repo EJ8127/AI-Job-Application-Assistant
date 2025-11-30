@@ -100,6 +100,8 @@ router.get(
   aiController.getInterviewAnalyticsInsights
 );
 
+router.post('/follow-up/generate', authMiddleware, aiController.generateFollowUpEmail);
+
 // LinkedIn integration routes
 router.post("/linkedin/message", authMiddleware, aiController.generateLinkedInMessage);
 router.post("/linkedin/optimization", authMiddleware, aiController.generateLinkedInOptimization);

@@ -223,3 +223,41 @@ export const updateChecklistBulk = async (
     };
   }
 };
+
+export type FollowUpEmailType = 'thank_you' | 'status_inquiry' | 'feedback_request';
+
+export interface GenerateFollowUpInput {
+  jobId: string;
+  type: FollowUpEmailType;
+  interviewDate?: string;
+  interviewerName?: string;
+  interviewerTitle?: string;
+  conversationReferences: string;
+  specificTopics?: string;
+  nextSteps?: string;
+}
+
+export interface FollowUpEmailData {
+  subject: string;
+  body: string;
+  suggestedTiming: string;
+  tips: string[];
+}
+
+export interface GenerateFollowUpResponse {
+  success: boolean;
+  data: FollowUpEmailData;
+}
+
+/**
+ * Generate a personalized follow-up email using AI
+ * POST /api/ai/follow-up/generate
+ */
+export const generateFollowUpEmail = async (
+  input: GenerateFollowUpInput
+): Promise<GenerateFollowUpResponse> => {
+  return apiClient.fetch<GenerateFollowUpResponse>('/ai/follow-up/generate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+};
