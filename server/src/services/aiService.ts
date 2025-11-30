@@ -40,6 +40,11 @@ import {
   contentSharingStrategySchema,
   networkingCampaignSchema,
 } from "./llm/schemas/linkedin.schema";
+import {
+  outreachSchema,
+  preparationSchema,
+  followUpSchema,
+} from "./llm/schemas/informationalInterview.schema";
 import { cleanHtmlForExtraction, generateJobExtractionPrompt, validateExtractedData } from "./llm/prompts/url.prompts";
 import { mockInterviewPrompts } from "./llm/prompts/mockInterview.prompts";
 import {
@@ -54,6 +59,14 @@ import {
   buildNetworkingCampaignPrompt,
   networkingCampaignSystemPrompt,
 } from "./llm/prompts/linkedin.prompts";
+import {
+  buildOutreachPrompt,
+  outreachSystemPrompt,
+  buildPreparationPrompt,
+  preparationSystemPrompt,
+  buildFollowUpPrompt,
+  followUpSystemPrompt,
+} from "./llm/prompts/informationalInterview.prompts";
 import {
   CompanyResearchInput,
   CompanyResearchResult,
@@ -1126,6 +1139,90 @@ FEEDBACK RECEIVED:
     } catch (error) {
       console.error('[AI Service] Error generating networking campaign:', error);
       throw new Error('Failed to generate networking campaign');
+    }
+  }
+
+  /**
+   * Generate informational interview outreach message
+   */
+  async generateInformationalInterviewOutreach(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    userFullName?: string;
+    userHeadline?: string;
+    userGoals?: string;
+    relationshipStrength?: number;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = buildOutreachPrompt(input);
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: outreachSystemPrompt,
+        jsonSchema: outreachSchema,
+        temperature: 0.7,
+        maxTokens: 500,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating informational interview outreach:', error);
+      throw new Error('Failed to generate outreach message');
+    }
+  }
+
+  /**
+   * Generate informational interview preparation framework
+   */
+  async generateInformationalInterviewPreparation(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    userGoals?: string;
+    userBackground?: string;
+    topicsToDiscuss?: string[];
+  }): Promise<{ framework: string }> {
+    try {
+      const prompt = buildPreparationPrompt(input);
+      const response = await this.llmProvider.generate<{ framework: string }>({
+        prompt,
+        systemPrompt: preparationSystemPrompt,
+        jsonSchema: preparationSchema,
+        temperature: 0.7,
+        maxTokens: 2000,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating informational interview preparation:', error);
+      throw new Error('Failed to generate preparation framework');
+    }
+  }
+
+  /**
+   * Generate informational interview follow-up message
+   */
+  async generateInformationalInterviewFollowUp(input: {
+    contactName: string;
+    interviewDate?: string;
+    keyInsights?: string;
+    nextSteps?: string;
+    userFullName?: string;
+    specificMention?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = buildFollowUpPrompt(input);
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: followUpSystemPrompt,
+        jsonSchema: followUpSchema,
+        temperature: 0.7,
+        maxTokens: 400,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating informational interview follow-up:', error);
+      throw new Error('Failed to generate follow-up message');
     }
   }
 
