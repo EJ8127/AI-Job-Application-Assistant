@@ -66,6 +66,7 @@ import {
   NewsAlertsResponse,
 } from '@/lib/company.api';
 import { CompanyNewsArticle } from './CompanyNewsFeed';
+import InterviewFollowUp from './intervewFollowUp';
 
 
 
@@ -101,6 +102,7 @@ export default function JobOpportunitiesManager() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   
 
     useEffect(() => {
@@ -1125,6 +1127,16 @@ const [exportingComparison, setExportingComparison] = useState(false);
     return statusMap[status] || status;
   };
 
+  
+  if (showFollowUpModal && selectedJob ){
+    return (<InterviewFollowUp
+      jobId={selectedJob.id}
+      jobTitle={selectedJob.title}
+      companyName={selectedJob.company}
+      onClose={() => setShowFollowUpModal(false)}
+    />)
+  }
+
   if (showInterviewModal && selectedJobForInterview) {
     return (
       <InterviewManagement
@@ -1150,6 +1162,12 @@ const [exportingComparison, setExportingComparison] = useState(false);
         </Button>
         <Button onClick={() => openInterviewModal(selectedJob)} className="flex items-center gap-2 bg-black">
           <Calendar size={18} /> Manage Interview
+        </Button>
+        <Button 
+          onClick={() => setShowFollowUpModal(true)} 
+          className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700"
+        >
+          <Mail size={18} /> Interview Follow-Up
         </Button>
       </div>
 
