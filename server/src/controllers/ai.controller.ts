@@ -13,7 +13,6 @@ import {
   ReferralTemplateInput,
   AnalyticsContext,
   AnalyticsInsights,
-  FollowUpEmailInput,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -3108,6 +3107,203 @@ export const generateNetworkingCampaign = async (
   }
 };
 
+/**
+ * Generate informational interview outreach template
+ * POST /api/ai/informational-interview/outreach-template
+ */
+export const generateInformationalInterviewOutreach = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, contactCompany, contactJobTitle, relationshipStrength, userGoals } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
+
+    const result = await aiService.generateInformationalInterviewOutreach({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry: req.body.contactIndustry,
+      userFullName,
+      userHeadline: userProfile.headline || undefined,
+      userGoals,
+      relationshipStrength,
+    });
+
+    const template = result.message;
+
+    res.status(200).json({
+      success: true,
+      data: { template },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Outreach Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate outreach template"
+    );
+  }
+};
+
+/**
+ * Generate informational interview preparation framework
+ * POST /api/ai/informational-interview/preparation-framework
+ */
+export const generateInformationalInterviewPreparation = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, contactCompany, contactJobTitle, contactIndustry, userGoals, topicsToDiscuss } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+      include: {
+        skills: true,
+        workExperiences: true,
+      },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const result = await aiService.generateInformationalInterviewPreparation({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      userGoals,
+      userBackground: userProfile.headline || undefined,
+      topicsToDiscuss,
+    });
+
+    const framework = result.framework;
+
+    res.status(200).json({
+      success: true,
+      data: { framework },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Preparation Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate preparation framework"
+    );
+  }
+};
+
+/**
+ * Generate informational interview follow-up template
+ * POST /api/ai/informational-interview/follow-up-template
+ */
+export const generateInformationalInterviewFollowUp = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { contactId, contactName, interviewDate, keyInsights, nextSteps } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required field: contactName"
+      );
+      return;
+    }
+
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "User profile not found"
+      );
+      return;
+    }
+
+    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
+
+    const result = await aiService.generateInformationalInterviewFollowUp({
+      contactName,
+      interviewDate,
+      keyInsights,
+      nextSteps,
+      userFullName,
+      specificMention: keyInsights,
+    });
+
+    const template = result.message;
+
+    res.status(200).json({
+      success: true,
+      data: { template },
+    });
+  } catch (error: any) {
+    console.error("[Generate Informational Interview Follow-Up Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      error.message || "Failed to generate follow-up template"
+    );
+  }
+};
+
 export const getInterviewAnalyticsInsights = async (
   req: AuthRequest,
   res: Response
@@ -3293,11 +3489,6 @@ const generateFallbackInsights = (context: AnalyticsContext): AnalyticsInsights 
  * GET /api/ai/interview-analytics/overview
  */
 export const getInterviewAnalyticsOverview = async (
-/**
- * Generate informational interview outreach template
- * POST /api/ai/informational-interview/outreach-template
- */
-export const generateInformationalInterviewOutreach = async (
   req: AuthRequest,
   res: Response
 ): Promise<void> => {
@@ -3567,54 +3758,6 @@ export const getInterviewAnalyticsTrends = async (
     });
   } catch (error) {
     console.error("[Interview Analytics Trends Error]", error);
-    const userId = req.userId!;
-    const { contactId, contactName, contactCompany, contactJobTitle, relationshipStrength, userGoals } = req.body;
-
-    if (!contactName) {
-      sendErrorResponse(
-        res,
-        400,
-        "BAD_REQUEST",
-        "Missing required field: contactName"
-      );
-      return;
-    }
-
-    const userProfile = await prisma.userProfile.findUnique({
-      where: { userId },
-    });
-
-    if (!userProfile) {
-      sendErrorResponse(
-        res,
-        404,
-        "NOT_FOUND",
-        "User profile not found"
-      );
-      return;
-    }
-
-    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
-
-    const result = await aiService.generateInformationalInterviewOutreach({
-      contactName,
-      contactCompany,
-      contactJobTitle,
-      contactIndustry: req.body.contactIndustry,
-      userFullName,
-      userHeadline: userProfile.headline || undefined,
-      userGoals,
-      relationshipStrength,
-    });
-
-    const template = result.message;
-
-    res.status(200).json({
-      success: true,
-      data: { template },
-    });
-  } catch (error: any) {
-    console.error("[Generate Informational Interview Outreach Error]", error);
     sendErrorResponse(
       res,
       500,
@@ -3629,16 +3772,6 @@ export const getInterviewAnalyticsTrends = async (
  * GET /api/ai/interview-analytics/format-analysis
  */
 export const getInterviewFormatAnalysis = async (
-      error.message || "Failed to generate outreach template"
-    );
-  }
-};
-
-/**
- * Generate informational interview preparation framework
- * POST /api/ai/informational-interview/preparation-framework
- */
-export const generateInformationalInterviewPreparation = async (
   req: AuthRequest,
   res: Response
 ): Promise<void> => {
@@ -3788,55 +3921,6 @@ export const generateInformationalInterviewPreparation = async (
     });
   } catch (error) {
     console.error("[Interview Format Analysis Error]", error);
-    const userId = req.userId!;
-    const { contactId, contactName, contactCompany, contactJobTitle, contactIndustry, userGoals, topicsToDiscuss } = req.body;
-
-    if (!contactName) {
-      sendErrorResponse(
-        res,
-        400,
-        "BAD_REQUEST",
-        "Missing required field: contactName"
-      );
-      return;
-    }
-
-    const userProfile = await prisma.userProfile.findUnique({
-      where: { userId },
-      include: {
-        skills: true,
-        workExperiences: true,
-      },
-    });
-
-    if (!userProfile) {
-      sendErrorResponse(
-        res,
-        404,
-        "NOT_FOUND",
-        "User profile not found"
-      );
-      return;
-    }
-
-    const result = await aiService.generateInformationalInterviewPreparation({
-      contactName,
-      contactCompany,
-      contactJobTitle,
-      contactIndustry,
-      userGoals,
-      userBackground: userProfile.headline || undefined,
-      topicsToDiscuss,
-    });
-
-    const framework = result.framework;
-
-    res.status(200).json({
-      success: true,
-      data: { framework },
-    });
-  } catch (error: any) {
-    console.error("[Generate Informational Interview Preparation Error]", error);
     sendErrorResponse(
       res,
       500,
@@ -3847,16 +3931,6 @@ export const generateInformationalInterviewPreparation = async (
 };
 
 export const generateFollowUpEmail = async (
-      error.message || "Failed to generate preparation framework"
-    );
-  }
-};
-
-/**
- * Generate informational interview follow-up template
- * POST /api/ai/informational-interview/follow-up-template
- */
-export const generateInformationalInterviewFollowUp = async (
   req: AuthRequest,
   res: Response
 ): Promise<void> => {
@@ -3900,15 +3974,6 @@ export const generateInformationalInterviewFollowUp = async (
         'VALIDATION_ERROR',
         'Conversation references are required and must be at least 10 characters',
         [{ field: 'conversationReferences', message: 'Please provide meaningful conversation references' }]
-    const userId = req.userId!;
-    const { contactId, contactName, interviewDate, keyInsights, nextSteps } = req.body;
-
-    if (!contactName) {
-      sendErrorResponse(
-        res,
-        400,
-        "BAD_REQUEST",
-        "Missing required field: contactName"
       );
       return;
     }
@@ -3930,16 +3995,6 @@ export const generateInformationalInterviewFollowUp = async (
         403,
         'FORBIDDEN',
         'Not authorized to access this job'
-    const userProfile = await prisma.userProfile.findUnique({
-      where: { userId },
-    });
-
-    if (!userProfile) {
-      sendErrorResponse(
-        res,
-        404,
-        "NOT_FOUND",
-        "User profile not found"
       );
       return;
     }
@@ -3970,30 +4025,6 @@ export const generateInformationalInterviewFollowUp = async (
       500,
       'INTERNAL_ERROR',
       error.message || 'Failed to generate follow-up email'
-    const userFullName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ') || userProfile.preferredName || 'User';
-
-    const result = await aiService.generateInformationalInterviewFollowUp({
-      contactName,
-      interviewDate,
-      keyInsights,
-      nextSteps,
-      userFullName,
-      specificMention: keyInsights,
-    });
-
-    const template = result.message;
-
-    res.status(200).json({
-      success: true,
-      data: { template },
-    });
-  } catch (error: any) {
-    console.error("[Generate Informational Interview Follow-Up Error]", error);
-    sendErrorResponse(
-      res,
-      500,
-      "INTERNAL_ERROR",
-      error.message || "Failed to generate follow-up template"
     );
   }
 };
