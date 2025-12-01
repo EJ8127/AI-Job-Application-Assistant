@@ -1591,6 +1591,252 @@ private parseFollowUpEmailResponse(
     }
   }
 
+  /**
+   * Generate relationship check-in message
+   */
+  async generateRelationshipCheckInMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    relationshipStrength?: number;
+    lastContactDate?: string;
+    daysSinceLastContact?: number;
+    sharedInterests?: string[];
+    recentNews?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a warm, professional check-in message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+
+Context:
+- Relationship strength: ${input.relationshipStrength || 50}/100
+- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
+${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
+${input.recentNews ? `- Recent news/context: ${input.recentNews}` : ''}
+
+The message should:
+1. Be genuine and personalized
+2. Reference shared interests or past conversations if available
+3. Provide value or insight
+4. Include a soft call-to-action (e.g., coffee chat, quick call)
+5. Be concise (2-3 short paragraphs)`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert helping users maintain authentic relationships. Generate warm, genuine check-in messages that feel personal rather than transactional.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The check-in message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.8,
+        maxTokens: 400,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating check-in message:', error);
+      throw new Error('Failed to generate check-in message');
+    }
+  }
+
+  /**
+   * Generate congratulations message
+   */
+  async generateCongratulationsMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    achievement: string;
+    personalConnection?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a congratulatory message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} on: ${input.achievement}
+
+${input.personalConnection ? `Personal connection context: ${input.personalConnection}` : ''}
+
+The message should:
+1. Be genuinely celebratory and warm
+2. Acknowledge the specific achievement
+3. Reference any personal connection if provided
+4. Be authentic and not overly formal
+5. Be brief and impactful`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate authentic, warm congratulatory messages that celebrate achievements without being overly formal or generic.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The congratulations message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.8,
+        maxTokens: 300,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating congratulations message:', error);
+      throw new Error('Failed to generate congratulations message');
+    }
+  }
+
+  /**
+   * Generate industry news sharing message
+   */
+  async generateIndustryNewsMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    newsItem: string;
+    perspective?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} sharing this industry news: ${input.newsItem}
+
+${input.contactIndustry ? `Industry: ${input.contactIndustry}` : ''}
+${input.perspective ? `Your perspective: ${input.perspective}` : ''}
+
+The message should:
+1. Share the news item naturally
+2. Include your perspective or why you thought of them
+3. Invite their thoughts or insights
+4. Be conversational and engaging
+5. Position it as a value-add, not just sharing for the sake of it`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate messages that share industry news in a way that adds value and invites meaningful conversation.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The industry news sharing message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.7,
+        maxTokens: 400,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating industry news message:', error);
+      throw new Error('Failed to generate industry news message');
+    }
+  }
+
+  /**
+   * Generate thank you message
+   */
+  async generateThankYouMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    reason: string;
+    impact?: string;
+    offerReciprocity?: boolean;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a thank you message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} for: ${input.reason}
+
+${input.impact ? `Impact on you: ${input.impact}` : ''}
+${input.offerReciprocity ? 'Include an offer to reciprocate or help them in return' : ''}
+
+The message should:
+1. Express genuine gratitude
+2. Be specific about what you're thanking them for
+3. Explain the impact if provided
+4. ${input.offerReciprocity ? 'Offer to return the favor or provide help' : 'Keep it sincere and heartfelt'}
+5. Be warm but professional`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate sincere, heartfelt thank you messages that express genuine gratitude without being overly effusive.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The thank you message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.7,
+        maxTokens: 350,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating thank you message:', error);
+      throw new Error('Failed to generate thank you message');
+    }
+  }
+
+  async generateRelationshipActivities(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    relationshipType?: string;
+    relationshipStrength?: number;
+    sharedInterests?: string[];
+    recentInteractions?: number;
+    daysSinceLastContact?: number;
+  }): Promise<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }> {
+    try {
+      const prompt = `Generate 5 personalized relationship-strengthening activity suggestions for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+
+Context:
+- Industry: ${input.contactIndustry || 'unknown'}
+- Relationship type: ${input.relationshipType || 'professional contact'}
+- Relationship strength: ${input.relationshipStrength || 50}/100
+- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
+- Recent interactions: ${input.recentInteractions || 0}
+${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
+
+Generate 5 diverse activities that would help strengthen this relationship, ranging from low-effort to high-effort. Include activities like:
+- Quick touchpoints (sharing articles, commenting on their posts)
+- Virtual coffee chats or calls
+- In-person meetups (coffee, lunch, events)
+- Collaborative opportunities (projects, introductions)
+- Value-added interactions (sharing resources, making introductions)
+
+For each activity, specify:
+- type: category (e.g., "quick_touchpoint", "virtual_meeting", "in_person", "collaboration", "value_add")
+- title: brief title
+- description: 1-2 sentences explaining the activity
+- effort: "low", "medium", or "high"`;
+
+      const response = await this.llmProvider.generate<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }>({
+        prompt,
+        systemPrompt: 'You are a professional relationship expert who suggests meaningful ways to strengthen professional connections.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            activities: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  effort: { type: 'string', enum: ['low', 'medium', 'high'] }
+                },
+                required: ['type', 'title', 'description', 'effort']
+              }
+            }
+          },
+          required: ['activities']
+        },
+        temperature: 0.8,
+        maxTokens: 800,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating relationship activities:', error);
+      throw new Error('Failed to generate relationship activities');
+    }
+  }
+
 }
 
 export const aiService = new AIService();
