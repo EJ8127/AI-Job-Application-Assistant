@@ -36,6 +36,7 @@ import { getRelationshipReminders, type RelationshipReminder } from '@/lib/relat
 import ContactForm from './ContactForm';
 import ContactDetail from './ContactDetail';
 import GoogleContactsImport from './GoogleContactsImport';
+import ContactDiscovery from './ContactDiscovery';
 import {
     Select,
     SelectContent,
@@ -59,7 +60,7 @@ export default function ContactManagement() {
     const [loading, setLoading] = useState(true);
     const [contacts, setContacts] = useState<ProfessionalContact[]>([]);
     const [selectedContact, setSelectedContact] = useState<ProfessionalContact | null>(null);
-    const [viewMode, setViewMode] = useState<'list' | 'form' | 'detail' | 'import'>('list');
+    const [viewMode, setViewMode] = useState<'list' | 'form' | 'detail' | 'import' | 'discovery'>('list');
     const [displayMode, setDisplayMode] = useState<'list' | 'categorized'>('list');
     const [editingContact, setEditingContact] = useState<ProfessionalContact | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
@@ -359,6 +360,19 @@ export default function ContactManagement() {
         );
     }
 
+    if (viewMode === 'discovery') {
+        return (
+            <div className="space-y-6 p-6">
+                <ContactDiscovery
+                    onClose={() => setViewMode('list')}
+                    onContactAdded={() => {
+                        loadContacts();
+                    }}
+                />
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-6 p-6">
             {/* Header */}
@@ -408,6 +422,10 @@ export default function ContactManagement() {
                     <Button onClick={() => setViewMode('form')} className="bg-cyan-500 hover:bg-cyan-600 text-white">
                         <Plus className="h-4 w-4 mr-2" />
                         Add Contact
+                    </Button>
+                    <Button onClick={() => setViewMode('discovery')} variant="outline" className="border-purple-500 text-purple-600 hover:bg-purple-50">
+                        <Users className="h-4 w-4 mr-2" />
+                        Discover Contacts
                     </Button>
                 </div>
             </div>

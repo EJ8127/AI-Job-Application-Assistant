@@ -22,6 +22,7 @@ import referralRequestRoutes from "./referralRequest.routes";
 import networkingEventRoutes from "./networkingEvent.routes";
 import informationalInterviewRoutes from "./informationalInterview.routes";
 import relationshipMaintenanceRoutes from "./relationshipMaintenance.routes";
+import contactDiscoveryRoutes from "./contactDiscovery.routes";
 import teamRoutes from "./team.routes";
 import teamInvitationRoutes from "./teamInvitation.routes";
 import sharedJobRoutes from "./sharedJob.routes";
@@ -57,6 +58,7 @@ router.use("/referral-requests", referralRequestRoutes);
 router.use("/networking-events", networkingEventRoutes);
 router.use("/informational-interviews", informationalInterviewRoutes);
 router.use("/relationship-maintenance", relationshipMaintenanceRoutes);
+router.use("/contact-discovery", contactDiscoveryRoutes);
 
 // Team collaboration routes
 router.use("/teams", teamRoutes);
