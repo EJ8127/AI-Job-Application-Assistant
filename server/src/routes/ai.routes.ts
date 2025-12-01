@@ -114,5 +114,29 @@ router.post("/linkedin/networking-strategy", authMiddleware, aiController.genera
 router.post("/linkedin/content-strategy", authMiddleware, aiController.generateContentSharingStrategy);
 router.post("/linkedin/networking-campaign", authMiddleware, aiController.generateNetworkingCampaign);
 
+/**
+ * POST /api/salary-negotiation/market-research
+ * Research market salary data for a specific role and location
+ */
+router.post('/market-research', aiController.researchMarketSalary);
+
+/**
+ * POST /api/salary-negotiation/talking-points
+ * Generate negotiation talking points and scripts
+ */
+router.post('/talking-points', aiController.generateNegotiationPoints);
+
+/**
+ * POST /api/salary-negotiation/evaluate-offers
+ * Evaluate and compare multiple compensation offers
+ */
+router.post('/evaluate-offers', aiController.evaluateCompensation);
+
+/**
+ * POST /api/salary-negotiation/counter-offer
+ * Generate counteroffer strategy and script
+ */
+router.post('/counter-offer', aiController.generateCounterOffer);
+
 
 export default router;
