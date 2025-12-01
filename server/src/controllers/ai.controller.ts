@@ -13,6 +13,11 @@ import {
   ReferralTemplateInput,
   AnalyticsContext,
   AnalyticsInsights,
+  CounterOfferInput,
+  CompensationEvaluationInput,
+  NegotiationPointsInput,
+  SalaryResearchInput,
+  FollowUpEmailInput,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
