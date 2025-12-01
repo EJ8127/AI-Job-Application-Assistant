@@ -31,7 +31,7 @@ import teamFeedbackRoutes from "./teamFeedback.routes";
 import teamActivityRoutes from "./teamActivity.routes";
 import teamAnalyticsRoutes from "./teamAnalytics.routes";
 import { authMiddleware } from "../middleware/auth.middleware";
-
+import salaryNegotiationRoutes from './salaryNegotiation.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -50,6 +50,7 @@ router.use("/job-opportunities", jobOpportunityRoutes);
 router.use("/job-contacts", jobContactRoutes);
 router.use("/application-history", applicationHistoryRoutes);
 router.use("/ai", aiRoutes);
+router.use("/salary-negotiation", salaryNegotiationRoutes);
 router.use("/cover-letters", coverLetterRoutes);
 router.use("/companies", companyRoutes);
 router.use("/interviews", authMiddleware, interviewRoutes);

@@ -1,6 +1,6 @@
 'use client';
 
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 
 import {
@@ -29,7 +29,12 @@ export function SideBar() {
     {
       title: 'Interview Analytics',
       url: `/interview-analytics`,
-      icon: Home,
+      icon: ChartArea,
+    },
+    {
+      title: 'Salary Negotiation',
+      url: `/salary-negotiation`,
+      icon: DollarSign,
     },
     {
       title: "Jobs",

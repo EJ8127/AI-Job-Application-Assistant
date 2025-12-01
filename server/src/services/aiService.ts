@@ -11,6 +11,14 @@ import {
   FollowUpEmailType,
   FollowUpEmailOutput,
   FollowUpEmailInput,
+  SalaryResearchInput,
+  MarketSalaryData,
+  NegotiationPointsInput,
+  NegotiationTalkingPoints,
+  CompensationEvaluationInput,
+  CompensationEvaluation,
+  CounterOfferInput,
+  CounterOfferStrategy,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -2273,6 +2281,341 @@ Generate ONLY the message text, no subject line or additional formatting.`;
       throw new Error('Failed to generate outreach message');
     }
   }
+  
+/**
+ * Research market salary data for a specific role and location
+ */
+async researchMarketSalary(input: SalaryResearchInput): Promise<MarketSalaryData> {
+  const prompt = `You are a compensation research expert. Research market salary data for the following role:
+
+Role: ${input.roleTitle}
+Location: ${input.location}
+Years of Experience: ${input.yearsOfExperience}
+${input.companySize ? `Company Size: ${input.companySize}` : ''}
+${input.industry ? `Industry: ${input.industry}` : ''}
+${input.skills?.length ? `Key Skills: ${input.skills.join(', ')}` : ''}
+
+Provide comprehensive market salary data including:
+1. Salary ranges at different percentiles (25th, 50th, 75th, 90th)
+2. Key factors that impact compensation for this role
+3. Comparable roles and their salary ranges
+
+Base your analysis on current market trends, location cost of living, and industry standards.`;
+
+  const schema = {
+    type: 'object',
+    properties: {
+      roleTitle: { type: 'string' },
+      location: { type: 'string' },
+      marketData: {
+        type: 'object',
+        properties: {
+          percentile25: { type: 'number' },
+          percentile50: { type: 'number' },
+          percentile75: { type: 'number' },
+          percentile90: { type: 'number' },
+          average: { type: 'number' },
+          dataPoints: { type: 'number' },
+          lastUpdated: { type: 'string' }
+        },
+        required: ['percentile25', 'percentile50', 'percentile75', 'percentile90', 'average', 'dataPoints', 'lastUpdated']
+      },
+      factors: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            factor: { type: 'string' },
+            impact: { type: 'string', enum: ['low', 'medium', 'high'] },
+            description: { type: 'string' }
+          },
+          required: ['factor', 'impact', 'description']
+        }
+      },
+      comparableRoles: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            salaryRange: { type: 'string' }
+          },
+          required: ['title', 'salaryRange']
+        }
+      }
+    },
+    required: ['roleTitle', 'location', 'marketData', 'factors', 'comparableRoles']
+  };
+
+  const response = await this.llmProvider.generate<MarketSalaryData>({
+    prompt,
+    jsonSchema: schema,
+    temperature: 0.3,
+    maxTokens: 2000,
+  });
+
+  return response.content;
+}
+
+/**
+ * Generate negotiation talking points and scripts
+ */
+async generateNegotiationPoints(input: NegotiationPointsInput): Promise<NegotiationTalkingPoints> {
+  const prompt = `You are a career negotiation coach. Generate comprehensive negotiation talking points for:
+
+Role: ${input.roleTitle}
+Company: ${input.companyName}
+Years of Experience: ${input.yearsOfExperience}
+${input.currentOffer ? `Current Offer: $${input.currentOffer.toLocaleString()}` : ''}
+${input.targetSalary ? `Target Salary: $${input.targetSalary.toLocaleString()}` : ''}
+
+Key Achievements:
+${input.keyAchievements.map((a, i) => `${i + 1}. ${a}`).join('\n')}
+
+Technical Skills:
+${input.technicalSkills.join(', ')}
+
+${input.marketData ? `Market Data Context:
+- 50th Percentile: $${input.marketData.marketData.percentile50.toLocaleString()}
+- 75th Percentile: $${input.marketData.marketData.percentile75.toLocaleString()}
+- 90th Percentile: $${input.marketData.marketData.percentile90.toLocaleString()}` : ''}
+
+Generate:
+1. Categorized strengths and talking points based on achievements and skills
+2. Specific negotiation scripts for different scenarios (initial response, counteroffer, benefits negotiation, timeline)
+3. Timing strategies for different negotiation phases
+
+Make the scripts professional, confident, and data-driven. Focus on value delivery rather than just salary numbers.`;
+
+  const schema = {
+    type: 'object',
+    properties: {
+      strengths: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            category: { type: 'string' },
+            points: { type: 'array', items: { type: 'string' } }
+          },
+          required: ['category', 'points']
+        }
+      },
+      scripts: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            scenario: { type: 'string' },
+            script: { type: 'string' }
+          },
+          required: ['scenario', 'script']
+        }
+      },
+      timingStrategies: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            phase: { type: 'string' },
+            strategy: { type: 'string' },
+            rationale: { type: 'string' }
+          },
+          required: ['phase', 'strategy', 'rationale']
+        }
+      }
+    },
+    required: ['strengths', 'scripts', 'timingStrategies']
+  };
+
+  const response = await this.llmProvider.generate<NegotiationTalkingPoints>({
+    prompt,
+    jsonSchema: schema,
+    temperature: 0.4,
+    maxTokens: 3000,
+  });
+
+  return response.content;
+}
+
+/**
+ * Evaluate and compare multiple compensation offers
+ */
+async evaluateCompensation(input: CompensationEvaluationInput): Promise<CompensationEvaluation> {
+  const offersText = input.offers.map((offer, idx) => `
+Offer ${idx + 1} - ${offer.company}:
+- Base Salary: $${offer.baseSalary.toLocaleString()}
+${offer.signingBonus ? `- Signing Bonus: $${offer.signingBonus.toLocaleString()}` : ''}
+${offer.equity ? `- Equity: $${offer.equity.value.toLocaleString()} (${offer.equity.type}, ${offer.equity.vesting})` : ''}
+${offer.bonus ? `- Annual Bonus: ${offer.bonus.target}% target ($${offer.bonus.amount.toLocaleString()})` : ''}
+${offer.benefits ? `- PTO: ${offer.benefits.pto} days` : ''}
+${offer.benefits?.health ? `- Health Insurance: ${offer.benefits.health}` : ''}
+${offer.benefits?.retirement401k ? `- 401k: ${offer.benefits.retirement401k}` : ''}
+${offer.notes ? `- Notes: ${offer.notes}` : ''}
+  `).join('\n');
+
+  const prioritiesText = input.priorities ? `
+User Priorities (1-5 scale):
+- Base Salary: ${input.priorities.baseSalary}
+- Equity: ${input.priorities.equity}
+- Work-Life Balance: ${input.priorities.workLifeBalance}
+- Growth: ${input.priorities.growth}
+- Stability: ${input.priorities.stability}
+  ` : '';
+
+  const prompt = `You are a compensation analysis expert. Evaluate and compare these job offers:
+
+${offersText}
+
+${prioritiesText}
+
+Provide:
+1. Complete breakdown of total compensation for each offer (year 1 and year 4)
+2. Detailed analysis with recommendation
+3. Key considerations for decision-making
+4. Risk assessment for each offer
+5. Comparison of which offer is best in different categories
+
+Calculate total compensation including all components. For equity, assume linear vesting and calculate year 1 vs year 4 values.`;
+
+  const schema = {
+    type: 'object',
+    properties: {
+      offers: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            company: { type: 'string' },
+            baseSalary: { type: 'number' },
+            signingBonus: { type: 'number' },
+            equity: {
+              type: 'object',
+              properties: {
+                value: { type: 'number' },
+                vesting: { type: 'string' },
+                type: { type: 'string' }
+              }
+            },
+            bonus: {
+              type: 'object',
+              properties: {
+                target: { type: 'number' },
+                amount: { type: 'number' }
+              }
+            },
+            benefits: {
+              type: 'object',
+              properties: {
+                pto: { type: 'number' },
+                health: { type: 'string' },
+                retirement401k: { type: 'string' }
+              }
+            },
+            totalComp: { type: 'number' },
+            yearOneComp: { type: 'number' },
+            yearFourComp: { type: 'number' },
+            notes: { type: 'string' }
+          },
+          required: ['id', 'company', 'baseSalary', 'totalComp', 'yearOneComp', 'yearFourComp']
+        }
+      },
+      analysis: {
+        type: 'object',
+        properties: {
+          recommendation: { type: 'string' },
+          considerations: { type: 'array', items: { type: 'string' } },
+          riskAssessment: { type: 'string' }
+        },
+        required: ['recommendation', 'considerations', 'riskAssessment']
+      },
+      comparison: {
+        type: 'object',
+        properties: {
+          bestBaseSalary: { type: 'string' },
+          bestTotalComp: { type: 'string' },
+          bestEquity: { type: 'string' },
+          bestBenefits: { type: 'string' }
+        },
+        required: ['bestBaseSalary', 'bestTotalComp', 'bestEquity', 'bestBenefits']
+      }
+    },
+    required: ['offers', 'analysis', 'comparison']
+  };
+
+  const response = await this.llmProvider.generate<CompensationEvaluation>({
+    prompt,
+    jsonSchema: schema,
+    temperature: 0.3,
+    maxTokens: 3000,
+  });
+
+  return response.content;
+}
+
+/**
+ * Generate counteroffer strategy and script
+ */
+async generateCounterOffer(input: CounterOfferInput): Promise<CounterOfferStrategy> {
+  const prompt = `You are a salary negotiation strategist. Create a counteroffer strategy for:
+
+Current Offer:
+- Base Salary: $${input.currentOffer.baseSalary.toLocaleString()}
+${input.currentOffer.signingBonus ? `- Signing Bonus: $${input.currentOffer.signingBonus.toLocaleString()}` : ''}
+${input.currentOffer.equity ? `- Equity: $${input.currentOffer.equity.toLocaleString()}` : ''}
+${input.currentOffer.bonus ? `- Bonus: $${input.currentOffer.bonus.toLocaleString()}` : ''}
+
+Target Salary: $${input.targetSalary.toLocaleString()}
+
+Market Data:
+- 50th Percentile: $${input.marketData.marketData.percentile50.toLocaleString()}
+- 75th Percentile: $${input.marketData.marketData.percentile75.toLocaleString()}
+- 90th Percentile: $${input.marketData.marketData.percentile90.toLocaleString()}
+
+Justification Points:
+${input.justification.map((j, i) => `${i + 1}. ${j}`).join('\n')}
+
+Generate:
+1. A specific counteroffer with breakdown (base, bonus, equity, signing bonus)
+2. Professional justification statement
+3. Alternative requests if they can't meet the full counteroffer
+4. Walk-away point based on market data
+5. Complete negotiation script
+
+The counteroffer should be ambitious but reasonable, backed by market data and value proposition.`;
+
+  const schema = {
+    type: 'object',
+    properties: {
+      counterOffer: {
+        type: 'object',
+        properties: {
+          baseSalary: { type: 'number' },
+          signingBonus: { type: 'number' },
+          equity: { type: 'number' },
+          bonus: { type: 'number' },
+          totalValue: { type: 'number' }
+        },
+        required: ['baseSalary', 'totalValue']
+      },
+      justification: { type: 'string' },
+      alternativeRequests: { type: 'array', items: { type: 'string' } },
+      walkAwayPoint: { type: 'number' },
+      script: { type: 'string' }
+    },
+    required: ['counterOffer', 'justification', 'alternativeRequests', 'walkAwayPoint', 'script']
+  };
+
+  const response = await this.llmProvider.generate<CounterOfferStrategy>({
+    prompt,
+    jsonSchema: schema,
+    temperature: 0.4,
+    maxTokens: 2000,
+  });
+
+  return response.content;
+}
 
 }
 
