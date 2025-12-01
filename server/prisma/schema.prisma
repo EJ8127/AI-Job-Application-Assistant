@@ -41,28 +41,31 @@ model UserProfile {
   certifications              Certification[]
   companyFollows              CompanyFollows[]
   education                   Education[]
+  informationalInterviews     InformationalInterview[]
+  jobComments                 JobComment[]
   job_match_analysis          job_match_analysis[]
   job_match_preferences       job_match_preferences?
   jobOpportunities            JobOpportunity[]
+  networkingEvents            NetworkingEvent[]
+  professionalContacts        ProfessionalContact[]
+  professional_references     professional_references[]
+  reference_requests          reference_requests[]
+  referralRequests            ReferralRequest[]
+  relationship_reminders      relationship_reminders[]
+  sharedJobs                  SharedJobOpportunity[]
   skills                      Skill[]
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   specialProjects             SpecialProject[]
-  workExperiences             WorkExperience[]
-  professionalContacts        ProfessionalContact[]
-  referralRequests            ReferralRequest[]
-  networkingEvents            NetworkingEvent[]
-  informationalInterviews     InformationalInterview[]
-  ownedTeams                  Team[]                        @relation("TeamOwner")
-  teamMemberships             TeamMember[]
-  sentInvitations             TeamInvitation[]              @relation("InvitationSender")
-  sharedJobs                  SharedJobOpportunity[]
-  jobComments                 JobComment[]
-  assignedTasks               TeamTask[]                    @relation("TaskAssignee")
-  createdTasks                TeamTask[]                    @relation("TaskCreator")
   teamActivities              TeamActivity[]
   feedbackReceived            TeamFeedback[]                @relation("FeedbackMentee")
   feedbackGiven               TeamFeedback[]                @relation("FeedbackMentor")
+  sentInvitations             TeamInvitation[]              @relation("InvitationSender")
+  teamMemberships             TeamMember[]
+  createdTasks                TeamTask[]                    @relation("TaskCreator")
+  assignedTasks               TeamTask[]                    @relation("TaskAssignee")
+  ownedTeams                  Team[]                        @relation("TeamOwner")
+  workExperiences             WorkExperience[]
 
   @@index([userId], map: "idx_user_profiles_user_id")
   @@map("user_profiles")
@@ -211,10 +214,11 @@ model JobOpportunity {
   job_match_analysis          job_match_analysis[]
   companyRef                  Company?                      @relation(fields: [companyId], references: [id], onUpdate: NoAction)
   user_profiles               UserProfile                   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  skills_gap_analysis         skills_gap_analysis[]
-  skills_gap_analysis_history skills_gap_analysis_history[]
+  reference_requests          reference_requests[]
   referralRequests            ReferralRequest[]
   sharedWith                  SharedJobOpportunity[]
+  skills_gap_analysis         skills_gap_analysis[]
+  skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
@@ -303,19 +307,19 @@ model cover_letters {
 }
 
 model Company {
-  id                    String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  name                  String           @db.VarChar(255)
-  size                  String?          @db.VarChar(50)
-  industry              String?          @db.VarChar(100)
-  location              String?          @db.VarChar(255)
-  website               String?          @db.VarChar(500)
+  id                    String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name                  String                @db.VarChar(255)
+  size                  String?               @db.VarChar(50)
+  industry              String?               @db.VarChar(100)
+  location              String?               @db.VarChar(255)
+  website               String?               @db.VarChar(500)
   description           String?
   mission               String?
-  logoUrl               String?          @map("logo_url") @db.VarChar(500)
-  contactInfo           Json?            @map("contact_info")
-  glassdoorRating       Decimal?         @map("glassdoor_rating") @db.Decimal(2, 1)
-  createdAt             DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt             DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  logoUrl               String?               @map("logo_url") @db.VarChar(500)
+  contactInfo           Json?                 @map("contact_info")
+  glassdoorRating       Decimal?              @map("glassdoor_rating") @db.Decimal(2, 1)
+  createdAt             DateTime?             @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime?             @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   leadership            Json?
   products_and_services Json?
   competitive_landscape String?
@@ -492,44 +496,45 @@ model CompanyFollows {
 }
 
 model ProfessionalContact {
-  id                   String               @id @default(dbgenerated("uuid_generate_v4()"))
-  userId               String               @map("user_id")
-
-  firstName            String?              @map("first_name") @db.VarChar(100)
-  lastName             String?              @map("last_name") @db.VarChar(100)
-  fullName             String               @map("full_name") @db.VarChar(255)
-  email                String?              @db.VarChar(255)
-  phone                String?              @db.VarChar(50)
-  linkedinUrl          String?              @map("linkedin_url") @db.VarChar(500)
-  websiteUrl           String?              @map("website_url") @db.VarChar(500)
-  profilePhotoUrl      String?              @map("profile_photo_url") @db.VarChar(500)
-  company              String?              @db.VarChar(255)
-  jobTitle             String?              @map("job_title") @db.VarChar(255)
-  industry             String?              @db.VarChar(100)
-  locationCity         String?              @map("location_city") @db.VarChar(100)
-  locationState        String?              @map("location_state") @db.VarChar(100)
-  locationCountry      String?              @map("location_country") @db.VarChar(100)
-  relationshipType     String?              @map("relationship_type") @db.VarChar(50)
-  relationshipStrength Int?                 @default(50) @map("relationship_strength")
-  category             String?              @db.VarChar(50)
-  tags                 String[]
-  personalNotes        String?              @map("personal_notes")
-  professionalNotes    String?              @map("professional_notes")
-  mutualConnections    String[]             @map("mutual_connections") @db.VarChar(255)
-  linkedCompanyId      String?              @map("linked_company_id") @db.Uuid
-  linkedJobIds         String[]             @map("linked_job_ids")
-  lastContactDate      DateTime?            @map("last_contact_date") @db.Date
-  nextFollowUpDate     DateTime?            @map("next_follow_up_date") @db.Date
-  followUpFrequency    String?              @map("follow_up_frequency") @db.VarChar(50)
-  source               String?              @db.VarChar(50)
-  createdAt            DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt            DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  interactions         ContactInteraction[]
-  companyRef           Company?             @relation(fields: [linkedCompanyId], references: [id], onUpdate: NoAction)
-  userProfile          UserProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  referralRequests     ReferralRequest[]
-  eventConnections     NetworkingEventConnection[]
+  id                      String                      @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                  String                      @map("user_id")
+  firstName               String?                     @map("first_name") @db.VarChar(100)
+  lastName                String?                     @map("last_name") @db.VarChar(100)
+  fullName                String                      @map("full_name") @db.VarChar(255)
+  email                   String?                     @db.VarChar(255)
+  phone                   String?                     @db.VarChar(50)
+  linkedinUrl             String?                     @map("linkedin_url") @db.VarChar(500)
+  websiteUrl              String?                     @map("website_url") @db.VarChar(500)
+  profilePhotoUrl         String?                     @map("profile_photo_url") @db.VarChar(500)
+  company                 String?                     @db.VarChar(255)
+  jobTitle                String?                     @map("job_title") @db.VarChar(255)
+  industry                String?                     @db.VarChar(100)
+  locationCity            String?                     @map("location_city") @db.VarChar(100)
+  locationState           String?                     @map("location_state") @db.VarChar(100)
+  locationCountry         String?                     @map("location_country") @db.VarChar(100)
+  relationshipType        String?                     @map("relationship_type") @db.VarChar(50)
+  relationshipStrength    Int?                        @default(50) @map("relationship_strength")
+  category                String?                     @db.VarChar(50)
+  tags                    String[]
+  personalNotes           String?                     @map("personal_notes")
+  professionalNotes       String?                     @map("professional_notes")
+  mutualConnections       String[]                    @map("mutual_connections") @db.VarChar(255)
+  linkedCompanyId         String?                     @map("linked_company_id") @db.Uuid
+  linkedJobIds            String[]                    @map("linked_job_ids")
+  lastContactDate         DateTime?                   @map("last_contact_date") @db.Date
+  nextFollowUpDate        DateTime?                   @map("next_follow_up_date") @db.Date
+  followUpFrequency       String?                     @map("follow_up_frequency") @db.VarChar(50)
+  source                  String?                     @db.VarChar(50)
+  createdAt               DateTime?                   @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt               DateTime?                   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  interactions            ContactInteraction[]
   informationalInterviews InformationalInterview[]
+  eventConnections        NetworkingEventConnection[]
+  companyRef              Company?                    @relation(fields: [linkedCompanyId], references: [id], onUpdate: NoAction)
+  userProfile             UserProfile                 @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  professional_references professional_references[]
+  referralRequests        ReferralRequest[]
+  relationship_reminders  relationship_reminders[]
 
   @@index([userId], map: "idx_professional_contacts_user_id")
   @@index([email], map: "idx_professional_contacts_email")
@@ -596,38 +601,38 @@ model ReferralRequest {
 }
 
 model NetworkingEvent {
-  id                    String                    @id @default(dbgenerated("uuid_generate_v4()"))
-  userId                String                    @map("user_id")
-  eventName             String                    @map("event_name") @db.VarChar(255)
-  eventType             networking_event_type    @map("event_type")
-  status                networking_event_status    @default(planned)
-  eventDate             DateTime                  @map("event_date") @db.Timestamp(6)
-  endDate               DateTime?                 @map("end_date") @db.Timestamp(6)
-  location              String?                   @db.VarChar(255)
-  locationCity          String?                   @map("location_city") @db.VarChar(100)
-  locationState         String?                   @map("location_state") @db.VarChar(100)
-  locationCountry       String?                   @map("location_country") @db.VarChar(100)
-  isVirtual             Boolean?                  @default(false) @map("is_virtual")
-  eventUrl              String?                   @map("event_url") @db.VarChar(500)
-  organizer             String?                   @db.VarChar(255)
-  description           String?
-  industry              String?                   @db.VarChar(100)
-  preEventGoals         String[]                  @map("pre_event_goals")
-  targetCompanies       String[]                  @map("target_companies")
-  targetRoles           String[]                  @map("target_roles")
-  preparationNotes      String?                   @map("preparation_notes")
-  attended              Boolean?                  @default(false)
-  attendanceDate        DateTime?                 @map("attendance_date") @db.Timestamp(6)
-  connectionsMade       Int?                      @default(0) @map("connections_made")
-  postEventNotes        String?                   @map("post_event_notes")
-  followUpActions       String[]                  @map("follow_up_actions")
-  followUpCompleted     Boolean?                  @default(false) @map("follow_up_completed")
-  roiNotes              String?                   @map("roi_notes")
-  linkedJobIds          String[]                  @map("linked_job_ids")
-  createdAt             DateTime?                 @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt             DateTime?                 @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  userProfile           UserProfile               @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  eventConnections      NetworkingEventConnection[]
+  id                String                      @id @default(dbgenerated("uuid_generate_v4()"))
+  userId            String                      @map("user_id")
+  eventName         String                      @map("event_name") @db.VarChar(255)
+  eventType         networking_event_type       @map("event_type")
+  status            networking_event_status     @default(planned)
+  eventDate         DateTime                    @map("event_date") @db.Timestamp(6)
+  endDate           DateTime?                   @map("end_date") @db.Timestamp(6)
+  location          String?                     @db.VarChar(255)
+  locationCity      String?                     @map("location_city") @db.VarChar(100)
+  locationState     String?                     @map("location_state") @db.VarChar(100)
+  locationCountry   String?                     @map("location_country") @db.VarChar(100)
+  isVirtual         Boolean?                    @default(false) @map("is_virtual")
+  eventUrl          String?                     @map("event_url") @db.VarChar(500)
+  organizer         String?                     @db.VarChar(255)
+  description       String?
+  industry          String?                     @db.VarChar(100)
+  preEventGoals     String[]                    @map("pre_event_goals")
+  targetCompanies   String[]                    @map("target_companies")
+  targetRoles       String[]                    @map("target_roles")
+  preparationNotes  String?                     @map("preparation_notes")
+  attended          Boolean?                    @default(false)
+  attendanceDate    DateTime?                   @map("attendance_date") @db.Timestamp(6)
+  connectionsMade   Int?                        @default(0) @map("connections_made")
+  postEventNotes    String?                     @map("post_event_notes")
+  followUpActions   String[]                    @map("follow_up_actions")
+  followUpCompleted Boolean?                    @default(false) @map("follow_up_completed")
+  roiNotes          String?                     @map("roi_notes")
+  linkedJobIds      String[]                    @map("linked_job_ids")
+  createdAt         DateTime?                   @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime?                   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  eventConnections  NetworkingEventConnection[]
+  userProfile       UserProfile                 @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId], map: "idx_networking_events_user_id")
   @@index([eventDate], map: "idx_networking_events_date")
@@ -638,21 +643,21 @@ model NetworkingEvent {
 }
 
 model NetworkingEventConnection {
-  id                String           @id @default(dbgenerated("uuid_generate_v4()"))
-  eventId           String           @map("event_id")
-  contactId         String?          @map("contact_id")
-  contactName       String?          @map("contact_name") @db.VarChar(255)
-  contactEmail      String?          @map("contact_email") @db.VarChar(255)
-  contactCompany    String?          @map("contact_company") @db.VarChar(255)
-  contactRole       String?          @map("contact_role") @db.VarChar(255)
-  notes             String?
-  followUpDate      DateTime?        @map("follow_up_date") @db.Date
-  followUpCompleted Boolean?         @default(false) @map("follow_up_completed")
-  relationshipImpact Int?             @default(0) @map("relationship_impact")
-  createdAt         DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  event             NetworkingEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  contact           ProfessionalContact? @relation(fields: [contactId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  id                 String               @id @default(dbgenerated("uuid_generate_v4()"))
+  eventId            String               @map("event_id")
+  contactId          String?              @map("contact_id")
+  contactName        String?              @map("contact_name") @db.VarChar(255)
+  contactEmail       String?              @map("contact_email") @db.VarChar(255)
+  contactCompany     String?              @map("contact_company") @db.VarChar(255)
+  contactRole        String?              @map("contact_role") @db.VarChar(255)
+  notes              String?
+  followUpDate       DateTime?            @map("follow_up_date") @db.Date
+  followUpCompleted  Boolean?             @default(false) @map("follow_up_completed")
+  relationshipImpact Int?                 @default(0) @map("relationship_impact")
+  createdAt          DateTime?            @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  contact            ProfessionalContact? @relation(fields: [contactId], references: [id], onUpdate: NoAction)
+  event              NetworkingEvent      @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([eventId], map: "idx_event_connections_event_id")
   @@index([contactId], map: "idx_event_connections_contact_id")
@@ -660,39 +665,39 @@ model NetworkingEventConnection {
 }
 
 model InformationalInterview {
-  id                      String                            @id @default(dbgenerated("uuid_generate_v4()"))
-  userId                  String                            @map("user_id")
-  contactId               String                            @map("contact_id")
-  status                  informational_interview_status   @default(requested)
-  requestedDate           DateTime?                         @map("requested_date") @db.Timestamp(6)
-  scheduledDate           DateTime?                         @map("scheduled_date") @db.Timestamp(6)
-  completedDate           DateTime?                         @map("completed_date") @db.Timestamp(6)
-  interviewType           informational_interview_type?     @map("interview_type")
-  durationMinutes         Int?                              @default(30) @map("duration_minutes")
-  location                String?                           @db.VarChar(255)
-  meetingLink             String?                           @map("meeting_link") @db.VarChar(500)
-  phoneNumber             String?                           @map("phone_number") @db.VarChar(20)
-  outreachTemplate        String?                           @map("outreach_template")
-  outreachSentDate        DateTime?                         @map("outreach_sent_date") @db.Timestamp(6)
-  preparationFramework    String?                           @map("preparation_framework")
-  preparationNotes        String?                           @map("preparation_notes")
-  questionsToAsk          String[]                          @map("questions_to_ask")
-  topicsToDiscuss         String[]                          @map("topics_to_discuss")
-  interviewNotes          String?                           @map("interview_notes")
-  keyInsights             String?                           @map("key_insights")
-  industryIntelligence     String?                           @map("industry_intelligence")
-  followUpTemplate        String?                           @map("follow_up_template")
-  followUpSentDate        DateTime?                         @map("follow_up_sent_date") @db.Timestamp(6)
-  nextFollowUpDate        DateTime?                         @map("next_follow_up_date") @db.Date
-  relationshipOutcome     String?                           @map("relationship_outcome") @db.VarChar(255)
-  relationshipImpact      Int?                              @default(0) @map("relationship_impact")
-  linkedJobIds            String[]                          @map("linked_job_ids")
-  outcome                 String?                           @db.VarChar(255)
-  success                 Boolean?                          @default(false)
-  createdAt               DateTime?                          @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt               DateTime?                          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  contact                 ProfessionalContact               @relation(fields: [contactId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  userProfile             UserProfile                       @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  id                   String                         @id @default(dbgenerated("uuid_generate_v4()"))
+  userId               String                         @map("user_id")
+  contactId            String                         @map("contact_id")
+  scheduledDate        DateTime?                      @map("scheduled_date") @db.Timestamp(6)
+  completedDate        DateTime?                      @map("completed_date") @db.Timestamp(6)
+  location             String?                        @db.VarChar(255)
+  meetingLink          String?                        @map("meeting_link") @db.VarChar(500)
+  preparationNotes     String?                        @map("preparation_notes")
+  questionsToAsk       String[]                       @map("questions_to_ask")
+  keyInsights          String?                        @map("key_insights")
+  industryIntelligence String?                        @map("industry_intelligence")
+  relationshipOutcome  String?                        @map("relationship_outcome") @db.VarChar(255)
+  linkedJobIds         String[]                       @map("linked_job_ids")
+  createdAt            DateTime?                      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime?                      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  durationMinutes      Int?                           @default(30) @map("duration_minutes")
+  followUpSentDate     DateTime?                      @map("follow_up_sent_date") @db.Timestamp(6)
+  followUpTemplate     String?                        @map("follow_up_template")
+  interviewNotes       String?                        @map("interview_notes")
+  nextFollowUpDate     DateTime?                      @map("next_follow_up_date") @db.Date
+  outcome              String?                        @db.VarChar(255)
+  outreachSentDate     DateTime?                      @map("outreach_sent_date") @db.Timestamp(6)
+  outreachTemplate     String?                        @map("outreach_template")
+  phoneNumber          String?                        @map("phone_number") @db.VarChar(20)
+  preparationFramework String?                        @map("preparation_framework")
+  relationshipImpact   Int?                           @default(0) @map("relationship_impact")
+  requestedDate        DateTime?                      @map("requested_date") @db.Timestamp(6)
+  success              Boolean?                       @default(false)
+  topicsToDiscuss      String[]                       @map("topics_to_discuss")
+  status               informational_interview_status @default(requested)
+  interviewType        informational_interview_type?  @map("interview_type")
+  contact              ProfessionalContact            @relation(fields: [contactId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userProfile          UserProfile                    @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId], map: "idx_informational_interviews_user_id")
   @@index([contactId], map: "idx_informational_interviews_contact_id")
@@ -701,6 +706,256 @@ model InformationalInterview {
   @@index([completedDate], map: "idx_informational_interviews_completed_date")
   @@index([nextFollowUpDate], map: "idx_informational_interviews_follow_up")
   @@map("informational_interviews")
+}
+
+model Team {
+  id          String                 @id @default(dbgenerated("uuid_generate_v4()"))
+  name        String                 @db.VarChar(255)
+  description String?
+  type        team_type              @default(job_search_group)
+  ownerId     String                 @map("owner_id")
+  maxMembers  Int?                   @map("max_members")
+  isActive    Boolean                @default(true) @map("is_active")
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  sharedJobs  SharedJobOpportunity[]
+  activities  TeamActivity[]
+  feedback    TeamFeedback[]
+  invitations TeamInvitation[]
+  members     TeamMember[]
+  tasks       TeamTask[]
+  owner       UserProfile            @relation("TeamOwner", fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ownerId], map: "idx_teams_owner_id")
+  @@index([isActive], map: "idx_teams_is_active")
+  @@index([type], map: "idx_teams_type")
+  @@map("teams")
+}
+
+model TeamMember {
+  id          String      @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId      String      @map("team_id")
+  userId      String      @map("user_id")
+  role        team_role   @default(member)
+  permissions Json?
+  joinedAt    DateTime    @default(now()) @map("joined_at") @db.Timestamp(6)
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  team        Team        @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([teamId, userId])
+  @@index([teamId], map: "idx_team_members_team_id")
+  @@index([userId], map: "idx_team_members_user_id")
+  @@index([role], map: "idx_team_members_role")
+  @@map("team_members")
+}
+
+model TeamInvitation {
+  id         String            @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId     String            @map("team_id")
+  email      String            @db.VarChar(255)
+  role       team_role         @default(member)
+  invitedBy  String            @map("invited_by")
+  token      String            @unique @db.VarChar(255)
+  status     invitation_status @default(pending)
+  expiresAt  DateTime          @map("expires_at") @db.Timestamp(6)
+  acceptedAt DateTime?         @map("accepted_at") @db.Timestamp(6)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  inviter    UserProfile       @relation("InvitationSender", fields: [invitedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  team       Team              @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([teamId], map: "idx_team_invitations_team_id")
+  @@index([email], map: "idx_team_invitations_email")
+  @@index([status], map: "idx_team_invitations_status")
+  @@index([token], map: "idx_team_invitations_token")
+  @@map("team_invitations")
+}
+
+model SharedJobOpportunity {
+  id         String         @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId     String         @map("team_id")
+  jobId      String         @map("job_id")
+  sharedBy   String         @map("shared_by")
+  visibility String         @default("all_members") @db.VarChar(50)
+  sharedAt   DateTime       @default(now()) @map("shared_at") @db.Timestamp(6)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  comments   JobComment[]
+  job        JobOpportunity @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sharer     UserProfile    @relation(fields: [sharedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  team       Team           @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([teamId, jobId])
+  @@index([teamId], map: "idx_shared_jobs_team_id")
+  @@index([jobId], map: "idx_shared_jobs_job_id")
+  @@index([sharedBy], map: "idx_shared_jobs_shared_by")
+  @@map("shared_job_opportunities")
+}
+
+model JobComment {
+  id        String               @id @default(dbgenerated("uuid_generate_v4()"))
+  shareId   String               @map("share_id")
+  userId    String               @map("user_id")
+  content   String
+  mentions  String[]             @db.VarChar(255)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  sharedJob SharedJobOpportunity @relation(fields: [shareId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      UserProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([shareId], map: "idx_job_comments_share_id")
+  @@index([userId], map: "idx_job_comments_user_id")
+  @@map("job_comments")
+}
+
+model TeamTask {
+  id           String          @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId       String          @map("team_id")
+  assignedTo   String          @map("assigned_to")
+  assignedBy   String          @map("assigned_by")
+  title        String          @db.VarChar(500)
+  description  String?
+  dueDate      DateTime?       @map("due_date") @db.Timestamp(6)
+  priority     task_priority   @default(medium)
+  status       task_status     @default(pending)
+  relatedJobId String?         @map("related_job_id")
+  completedAt  DateTime?       @map("completed_at") @db.Timestamp(6)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  assigner     UserProfile     @relation("TaskCreator", fields: [assignedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  assignee     UserProfile     @relation("TaskAssignee", fields: [assignedTo], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  relatedJob   JobOpportunity? @relation(fields: [relatedJobId], references: [id], onUpdate: NoAction)
+  team         Team            @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([teamId], map: "idx_team_tasks_team_id")
+  @@index([assignedTo], map: "idx_team_tasks_assigned_to")
+  @@index([assignedBy], map: "idx_team_tasks_assigned_by")
+  @@index([status], map: "idx_team_tasks_status")
+  @@index([dueDate], map: "idx_team_tasks_due_date")
+  @@map("team_tasks")
+}
+
+model TeamActivity {
+  id           String        @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId       String        @map("team_id")
+  userId       String        @map("user_id")
+  activityType activity_type @map("activity_type")
+  entityType   String?       @map("entity_type") @db.VarChar(50)
+  entityId     String?       @map("entity_id")
+  metadata     Json?
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  team         Team          @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         UserProfile   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([teamId], map: "idx_team_activities_team_id")
+  @@index([userId], map: "idx_team_activities_user_id")
+  @@index([activityType], map: "idx_team_activities_type")
+  @@index([createdAt], map: "idx_team_activities_created_at")
+  @@map("team_activities")
+}
+
+model TeamFeedback {
+  id                String        @id @default(dbgenerated("uuid_generate_v4()"))
+  teamId            String        @map("team_id")
+  menteeId          String        @map("mentee_id")
+  mentorId          String        @map("mentor_id")
+  feedbackType      feedback_type @map("feedback_type")
+  content           String
+  relatedEntityType String?       @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   String?       @map("related_entity_id")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  mentee            UserProfile   @relation("FeedbackMentee", fields: [menteeId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  mentor            UserProfile   @relation("FeedbackMentor", fields: [mentorId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  team              Team          @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([teamId], map: "idx_team_feedback_team_id")
+  @@index([menteeId], map: "idx_team_feedback_mentee_id")
+  @@index([mentorId], map: "idx_team_feedback_mentor_id")
+  @@index([feedbackType], map: "idx_team_feedback_type")
+  @@map("team_feedback")
+}
+
+model professional_references {
+  id                    String               @id @default(dbgenerated("uuid_generate_v4()"))
+  user_id               String
+  contact_id            String
+  reference_type        reference_type       @default(professional)
+  relationship          String               @db.VarChar(255)
+  years_known           Int?
+  willing_to_provide    Boolean              @default(true)
+  preferred_contact     String?              @db.VarChar(50)
+  best_for              String[]
+  last_used_date        DateTime?            @db.Date
+  times_used            Int                  @default(0)
+  preparation_notes     String?
+  feedback              String?
+  success_rate          Int?                 @default(100)
+  availability_notes    String?
+  is_active             Boolean              @default(true)
+  created_at            DateTime?            @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?            @default(now()) @db.Timestamp(6)
+  professional_contacts ProfessionalContact  @relation(fields: [contact_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user_profiles         UserProfile          @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  reference_requests    reference_requests[]
+
+  @@index([contact_id], map: "idx_professional_references_contact_id")
+  @@index([last_used_date], map: "idx_professional_references_last_used")
+  @@index([user_id], map: "idx_professional_references_user_id")
+}
+
+model reference_requests {
+  id                      String                   @id @default(dbgenerated("uuid_generate_v4()"))
+  user_id                 String
+  reference_id            String
+  job_id                  String?
+  status                  reference_request_status @default(pending)
+  request_date            DateTime                 @db.Timestamp(6)
+  due_date                DateTime?                @db.Date
+  completed_date          DateTime?                @db.Timestamp(6)
+  request_message         String?
+  preparation_materials   String?
+  talking_points          String[]
+  feedback_received       String?
+  recommendation          String?
+  rating                  Int?
+  follow_up_sent          Boolean                  @default(false)
+  thank_you_sent          Boolean                  @default(false)
+  created_at              DateTime?                @default(now()) @db.Timestamp(6)
+  updated_at              DateTime?                @default(now()) @db.Timestamp(6)
+  job_opportunity         JobOpportunity?          @relation(fields: [job_id], references: [id], onUpdate: NoAction)
+  professional_references professional_references  @relation(fields: [reference_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user_profiles           UserProfile              @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([job_id], map: "idx_reference_requests_job_id")
+  @@index([reference_id], map: "idx_reference_requests_reference_id")
+  @@index([status], map: "idx_reference_requests_status")
+  @@index([user_id], map: "idx_reference_requests_user_id")
+}
+
+model relationship_reminders {
+  id                    String              @id @default(dbgenerated("uuid_generate_v4()"))
+  user_id               String
+  contact_id            String
+  reminder_type         reminder_type       @default(check_in)
+  reminder_date         DateTime            @db.Date
+  message               String?
+  priority              Int                 @default(3)
+  completed             Boolean             @default(false)
+  completed_date        DateTime?           @db.Timestamp(6)
+  snooze_until          DateTime?           @db.Date
+  notes                 String?
+  created_at            DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?           @default(now()) @db.Timestamp(6)
+  professional_contacts ProfessionalContact @relation(fields: [contact_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user_profiles         UserProfile         @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([completed], map: "idx_relationship_reminders_completed")
+  @@index([contact_id], map: "idx_relationship_reminders_contact_id")
+  @@index([reminder_date], map: "idx_relationship_reminders_date")
+  @@index([user_id], map: "idx_relationship_reminders_user_id")
 }
 
 enum application_status {
@@ -816,172 +1071,29 @@ enum feedback_type {
   application_review
 }
 
-model Team {
-  id               String                 @id @default(dbgenerated("uuid_generate_v4()"))
-  name             String                 @db.VarChar(255)
-  description      String?
-  type             team_type              @default(job_search_group)
-  ownerId          String                 @map("owner_id")
-  maxMembers       Int?                   @map("max_members")
-  isActive         Boolean                @default(true) @map("is_active")
-  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt        DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  owner            UserProfile            @relation("TeamOwner", fields: [ownerId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  members          TeamMember[]
-  invitations      TeamInvitation[]
-  sharedJobs       SharedJobOpportunity[]
-  tasks            TeamTask[]
-  activities       TeamActivity[]
-  feedback         TeamFeedback[]
-
-  @@index([ownerId], map: "idx_teams_owner_id")
-  @@index([isActive], map: "idx_teams_is_active")
-  @@index([type], map: "idx_teams_type")
-  @@map("teams")
+enum reference_request_status {
+  pending
+  requested
+  in_progress
+  completed
+  declined
+  expired
 }
 
-model TeamMember {
-  id          String      @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId      String      @map("team_id")
-  userId      String      @map("user_id")
-  role        team_role   @default(member)
-  permissions Json?
-  joinedAt    DateTime    @default(now()) @map("joined_at") @db.Timestamp(6)
-  isActive    Boolean     @default(true) @map("is_active")
-  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  team        Team        @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user        UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@unique([teamId, userId])
-  @@index([teamId], map: "idx_team_members_team_id")
-  @@index([userId], map: "idx_team_members_user_id")
-  @@index([role], map: "idx_team_members_role")
-  @@map("team_members")
+enum reference_type {
+  professional
+  academic
+  personal
+  character
 }
 
-model TeamInvitation {
-  id         String            @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId     String            @map("team_id")
-  email      String            @db.VarChar(255)
-  role       team_role         @default(member)
-  invitedBy  String            @map("invited_by")
-  token      String            @unique @db.VarChar(255)
-  status     invitation_status @default(pending)
-  expiresAt  DateTime          @map("expires_at") @db.Timestamp(6)
-  acceptedAt DateTime?         @map("accepted_at") @db.Timestamp(6)
-  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt  DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  team       Team              @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  inviter    UserProfile       @relation("InvitationSender", fields: [invitedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([teamId], map: "idx_team_invitations_team_id")
-  @@index([email], map: "idx_team_invitations_email")
-  @@index([status], map: "idx_team_invitations_status")
-  @@index([token], map: "idx_team_invitations_token")
-  @@map("team_invitations")
-}
-
-model SharedJobOpportunity {
-  id         String         @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId     String         @map("team_id")
-  jobId      String         @map("job_id")
-  sharedBy   String         @map("shared_by")
-  visibility String         @default("all_members") @db.VarChar(50)
-  sharedAt   DateTime       @default(now()) @map("shared_at") @db.Timestamp(6)
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
-  team       Team           @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  job        JobOpportunity @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  sharer     UserProfile    @relation(fields: [sharedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  comments   JobComment[]
-
-  @@unique([teamId, jobId])
-  @@index([teamId], map: "idx_shared_jobs_team_id")
-  @@index([jobId], map: "idx_shared_jobs_job_id")
-  @@index([sharedBy], map: "idx_shared_jobs_shared_by")
-  @@map("shared_job_opportunities")
-}
-
-model JobComment {
-  id        String               @id @default(dbgenerated("uuid_generate_v4()"))
-  shareId   String               @map("share_id")
-  userId    String               @map("user_id")
-  content   String
-  mentions  String[]             @db.VarChar(255)
-  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  sharedJob SharedJobOpportunity @relation(fields: [shareId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user      UserProfile          @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([shareId], map: "idx_job_comments_share_id")
-  @@index([userId], map: "idx_job_comments_user_id")
-  @@map("job_comments")
-}
-
-model TeamTask {
-  id           String         @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId       String         @map("team_id")
-  assignedTo   String         @map("assigned_to")
-  assignedBy   String         @map("assigned_by")
-  title        String         @db.VarChar(500)
-  description  String?
-  dueDate      DateTime?      @map("due_date") @db.Timestamp(6)
-  priority     task_priority  @default(medium)
-  status       task_status    @default(pending)
-  relatedJobId String?        @map("related_job_id")
-  completedAt  DateTime?      @map("completed_at") @db.Timestamp(6)
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  team         Team           @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  assignee     UserProfile    @relation("TaskAssignee", fields: [assignedTo], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  assigner     UserProfile    @relation("TaskCreator", fields: [assignedBy], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  relatedJob   JobOpportunity? @relation(fields: [relatedJobId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-
-  @@index([teamId], map: "idx_team_tasks_team_id")
-  @@index([assignedTo], map: "idx_team_tasks_assigned_to")
-  @@index([assignedBy], map: "idx_team_tasks_assigned_by")
-  @@index([status], map: "idx_team_tasks_status")
-  @@index([dueDate], map: "idx_team_tasks_due_date")
-  @@map("team_tasks")
-}
-
-model TeamActivity {
-  id           String        @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId       String        @map("team_id")
-  userId       String        @map("user_id")
-  activityType activity_type @map("activity_type")
-  entityType   String?       @map("entity_type") @db.VarChar(50)
-  entityId     String?       @map("entity_id")
-  metadata     Json?
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
-  team         Team          @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user         UserProfile   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([teamId], map: "idx_team_activities_team_id")
-  @@index([userId], map: "idx_team_activities_user_id")
-  @@index([activityType], map: "idx_team_activities_type")
-  @@index([createdAt], map: "idx_team_activities_created_at")
-  @@map("team_activities")
-}
-
-model TeamFeedback {
-  id                String        @id @default(dbgenerated("uuid_generate_v4()"))
-  teamId            String        @map("team_id")
-  menteeId          String        @map("mentee_id")
-  mentorId          String        @map("mentor_id")
-  feedbackType      feedback_type @map("feedback_type")
-  content           String
-  relatedEntityType String?       @map("related_entity_type") @db.VarChar(50)
-  relatedEntityId   String?       @map("related_entity_id")
-  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  team              Team          @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  mentee            UserProfile   @relation("FeedbackMentee", fields: [menteeId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  mentor            UserProfile   @relation("FeedbackMentor", fields: [mentorId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([teamId], map: "idx_team_feedback_team_id")
-  @@index([menteeId], map: "idx_team_feedback_mentee_id")
-  @@index([mentorId], map: "idx_team_feedback_mentor_id")
-  @@index([feedbackType], map: "idx_team_feedback_type")
-  @@map("team_feedback")
+enum reminder_type {
+  check_in
+  follow_up
+  birthday
+  work_anniversary
+  congratulations
+  industry_news
+  referral_thank_you
+  custom
 }

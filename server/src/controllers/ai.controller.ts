@@ -4033,3 +4033,240 @@ export const generateFollowUpEmail = async (
     );
   }
 };
+
+/**
+ * Generate relationship check-in message
+ * POST /api/ai/relationship/check-in
+ */
+export const generateRelationshipCheckIn = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, relationshipStrength, lastContactDate } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required field: contactName'
+      );
+      return;
+    }
+
+    const daysSinceLastContact = lastContactDate
+      ? Math.floor((Date.now() - new Date(lastContactDate).getTime()) / (1000 * 60 * 60 * 24))
+      : undefined;
+
+    const result = await aiService.generateRelationshipCheckInMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      relationshipStrength,
+      lastContactDate,
+      daysSinceLastContact,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Relationship Check-In Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate check-in message'
+    );
+  }
+};
+
+/**
+ * Generate congratulations message
+ * POST /api/ai/relationship/congratulations
+ */
+export const generateCongratulationsMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, achievement, personalConnection } = req.body;
+
+    if (!contactName || !achievement) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, achievement'
+      );
+      return;
+    }
+
+    const result = await aiService.generateCongratulationsMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      achievement,
+      personalConnection,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Congratulations Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate congratulations message'
+    );
+  }
+};
+
+/**
+ * Generate industry news sharing message
+ * POST /api/ai/relationship/industry-news
+ */
+export const generateIndustryNewsMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, contactIndustry, newsItem, perspective } = req.body;
+
+    if (!contactName || !newsItem) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, newsItem'
+      );
+      return;
+    }
+
+    const result = await aiService.generateIndustryNewsMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      newsItem,
+      perspective,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Industry News Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate industry news message'
+    );
+  }
+};
+
+/**
+ * Generate thank you message
+ * POST /api/ai/relationship/thank-you
+ */
+export const generateThankYouMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, reason, impact, offerReciprocity } = req.body;
+
+    if (!contactName || !reason) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, reason'
+      );
+      return;
+    }
+
+    const result = await aiService.generateThankYouMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      reason,
+      impact,
+      offerReciprocity,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Thank You Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate thank you message'
+    );
+  }
+};
+
+export const generateRelationshipActivities = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const {
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      relationshipType,
+      relationshipStrength,
+      sharedInterests,
+      recentInteractions,
+      daysSinceLastContact
+    } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required field: contactName'
+      );
+      return;
+    }
+
+    const result = await aiService.generateRelationshipActivities({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      relationshipType,
+      relationshipStrength,
+      sharedInterests,
+      recentInteractions,
+      daysSinceLastContact,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Relationship Activities Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate relationship activities'
+    );
+  }
+};

@@ -114,5 +114,11 @@ router.post("/linkedin/networking-strategy", authMiddleware, aiController.genera
 router.post("/linkedin/content-strategy", authMiddleware, aiController.generateContentSharingStrategy);
 router.post("/linkedin/networking-campaign", authMiddleware, aiController.generateNetworkingCampaign);
 
+// Relationship maintenance AI routes
+router.post("/relationship/check-in", authMiddleware, aiController.generateRelationshipCheckIn);
+router.post("/relationship/congratulations", authMiddleware, aiController.generateCongratulationsMessage);
+router.post("/relationship/industry-news", authMiddleware, aiController.generateIndustryNewsMessage);
+router.post("/relationship/thank-you", authMiddleware, aiController.generateThankYouMessage);
+router.post("/relationship/activities", authMiddleware, aiController.generateRelationshipActivities);
 
 export default router;
