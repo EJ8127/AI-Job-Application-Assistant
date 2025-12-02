@@ -21,6 +21,8 @@ import professionalContactRoutes from "./professionalContact.routes";
 import referralRequestRoutes from "./referralRequest.routes";
 import networkingEventRoutes from "./networkingEvent.routes";
 import informationalInterviewRoutes from "./informationalInterview.routes";
+import relationshipMaintenanceRoutes from "./relationshipMaintenance.routes";
+import contactDiscoveryRoutes from "./contactDiscovery.routes";
 import teamRoutes from "./team.routes";
 import teamInvitationRoutes from "./teamInvitation.routes";
 import sharedJobRoutes from "./sharedJob.routes";
@@ -30,6 +32,8 @@ import teamActivityRoutes from "./teamActivity.routes";
 import teamAnalyticsRoutes from "./teamAnalytics.routes";
 import { authMiddleware } from "../middleware/auth.middleware";
 import salaryNegotiationRoutes from './salaryNegotiation.routes';
+import professionalReferenceRoutes from './professionalReference.routes';
+import referenceRequestRoutes from './referenceRequest.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -56,6 +60,10 @@ router.use("/professional-contacts", professionalContactRoutes);
 router.use("/referral-requests", referralRequestRoutes);
 router.use("/networking-events", networkingEventRoutes);
 router.use("/informational-interviews", informationalInterviewRoutes);
+router.use("/relationship-maintenance", relationshipMaintenanceRoutes);
+router.use("/contact-discovery", contactDiscoveryRoutes);
+router.use("/professional-references", professionalReferenceRoutes);
+router.use("/reference-requests", referenceRequestRoutes);
 
 // Team collaboration routes
 router.use("/teams", teamRoutes);

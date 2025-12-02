@@ -3714,13 +3714,23 @@ export const getInterviewAnalyticsTrends = async (
       
       const data = industryMap.get(industry)!;
       
-      if (job.applicationHistory.some(h => 
+      // Count interviews: check both applicationHistory and currentStatus
+      const hasInterviewInHistory = job.applicationHistory.some(h => 
         ['interview', 'offer'].includes(h.status)
-      )) {
+      );
+      const hasInterviewStatus = ['interview', 'offer'].includes(job.currentStatus || '');
+      
+      if (hasInterviewInHistory || hasInterviewStatus) {
         data.interviews++;
       }
       
-      if (job.currentStatus === 'offer') {
+      // Count offers: check both applicationHistory and currentStatus
+      const hasOfferInHistory = job.applicationHistory.some(h => 
+        h.status === 'offer'
+      );
+      const hasOfferStatus = job.currentStatus === 'offer';
+      
+      if (hasOfferInHistory || hasOfferStatus) {
         data.offers++;
       }
     });
@@ -3802,13 +3812,22 @@ export const getInterviewFormatAnalysis = async (
     const insights = await prisma.interviews.findMany({
       where: {
         job_id: { in: jobIds }
+      },
+      orderBy: {
+        scheduled_date: 'desc' // Get most recent interview first
       }
     });
 
     console.log('insights:', insights);
 
-    // Map insights to jobs
-    const insightsMap = new Map(insights.map(i => [i.job_id, i]));
+    // Map insights to jobs - group by job_id to handle multiple interviews per job
+    const insightsByJob = new Map<string, typeof insights>();
+    insights.forEach(insight => {
+      if (!insightsByJob.has(insight.job_id)) {
+        insightsByJob.set(insight.job_id, []);
+      }
+      insightsByJob.get(insight.job_id)!.push(insight);
+    });
 
     // Analyze by format
     const formatMap = new Map<string, {
@@ -3819,13 +3838,26 @@ export const getInterviewFormatAnalysis = async (
     }>();
 
     jobs.forEach(job => {
-      const insight = insightsMap.get(job.id);
+      const jobInterviews = insightsByJob.get(job.id) || [];
       
-      // Determine format from insights or default
-    
-      // Use most common format or first one
-      const format = insight?.interview_type || 'unknown';
-      console.log(`Job ${job.id} format:`, format);
+      // Determine format from interviews - use most recent interview's type
+      // Normalize format names: 'in-person' -> 'onsite', 'video' -> 'video', 'phone' -> 'phone'
+      let format = 'unknown';
+      if (jobInterviews.length > 0) {
+        const mostRecentInterview = jobInterviews[0]; // Already sorted by scheduled_date desc
+        const rawFormat = mostRecentInterview.interview_type;
+        // Normalize format names
+        if (rawFormat === 'in-person' || rawFormat === 'onsite') {
+          format = 'onsite';
+        } else if (rawFormat === 'video' || rawFormat === 'virtual') {
+          format = 'video';
+        } else if (rawFormat === 'phone' || rawFormat === 'telephone') {
+          format = 'phone';
+        } else if (rawFormat) {
+          format = rawFormat.toLowerCase();
+        }
+      }
+      console.log(`Job ${job.id} format:`, format, `(from ${jobInterviews.length} interview(s))`);
       
       // Only count jobs that reached interview stage
       const hasInterview = job.applicationHistory.some(h => 
@@ -4030,6 +4062,3364 @@ export const generateFollowUpEmail = async (
       500,
       'INTERNAL_ERROR',
       error.message || 'Failed to generate follow-up email'
+    );
+  }
+};
+
+/**
+ * Generate relationship check-in message
+ * POST /api/ai/relationship/check-in
+ */
+export const generateRelationshipCheckIn = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, relationshipStrength, lastContactDate } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required field: contactName'
+      );
+      return;
+    }
+
+    const daysSinceLastContact = lastContactDate
+      ? Math.floor((Date.now() - new Date(lastContactDate).getTime()) / (1000 * 60 * 60 * 24))
+      : undefined;
+
+    const result = await aiService.generateRelationshipCheckInMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      relationshipStrength,
+      lastContactDate,
+      daysSinceLastContact,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Relationship Check-In Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate check-in message'
+    );
+  }
+};
+
+/**
+ * Get job search performance dashboard analytics
+ * GET /api/ai/job-search-performance
+ */
+export const getJobSearchPerformance = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    const timeframe = (req.query.timeframe as string) || 'all';
+    
+    // Calculate date range
+    const now = new Date();
+    let startDate = new Date();
+    switch (timeframe) {
+      case '30':
+        startDate.setDate(now.getDate() - 30);
+        break;
+      case '60':
+        startDate.setDate(now.getDate() - 60);
+        break;
+      case '90':
+        startDate.setDate(now.getDate() - 90);
+        break;
+      case 'all':
+        startDate = new Date('2000-01-01');
+        break;
+    }
+
+    // Fetch jobs within timeframe
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: {
+        userId,
+        createdAt: {
+          gte: startDate
+        }
+      },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+    // Calculate comprehensive metrics
+    const metrics = {
+      totalJobs: jobs.length,
+      totalApplied: 0,
+      totalInterviews: 0,
+      totalOffers: 0,
+      totalRejected: 0,
+      responseRate: 0,
+      interviewRate: 0,
+      offerRate: 0,
+      rejectionRate: 0,
+      avgTimeToResponse: 0,
+      avgTimeToInterview: 0,
+      avgTimeToOffer: 0,
+      avgTimeToRejection: 0,
+    };
+
+    const timeToResponse: number[] = [];
+    const timeToInterview: number[] = [];
+    const timeToOffer: number[] = [];
+    const timeToRejection: number[] = [];
+
+    // Process each job
+    jobs.forEach(job => {
+      const appliedEntry = job.applicationHistory.find(h => h.status === 'applied');
+      const interviewEntry = job.applicationHistory.find(h => h.status === 'interview');
+      const offerEntry = job.applicationHistory.find(h => h.status === 'offer');
+      const rejectedEntry = job.applicationHistory.find(h => h.status === 'rejected');
+      const phoneScreenEntry = job.applicationHistory.find(h => h.status === 'phone_screen');
+
+      if (appliedEntry) {
+        metrics.totalApplied++;
+        
+        // Calculate time to response (any stage after applied)
+        const responseEntry = phoneScreenEntry || interviewEntry || offerEntry || rejectedEntry;
+        if (responseEntry) {
+          const days = Math.floor(
+            (new Date(responseEntry.timestamp).getTime() - new Date(appliedEntry.timestamp).getTime()) 
+            / (1000 * 60 * 60 * 24)
+          );
+          timeToResponse.push(days);
+        }
+      }
+
+      if (interviewEntry || phoneScreenEntry) {
+        metrics.totalInterviews++;
+        
+        if (appliedEntry) {
+          const interviewDate = interviewEntry?.timestamp || phoneScreenEntry?.timestamp;
+          if (interviewDate) {
+            const days = Math.floor(
+              (new Date(interviewDate).getTime() - new Date(appliedEntry.timestamp).getTime()) 
+              / (1000 * 60 * 60 * 24)
+            );
+            timeToInterview.push(days);
+          }
+        }
+      }
+
+      if (offerEntry) {
+        metrics.totalOffers++;
+        
+        if (appliedEntry) {
+          const days = Math.floor(
+            (new Date(offerEntry.timestamp).getTime() - new Date(appliedEntry.timestamp).getTime()) 
+            / (1000 * 60 * 60 * 24)
+          );
+          timeToOffer.push(days);
+        }
+      }
+
+      if (rejectedEntry) {
+        metrics.totalRejected++;
+        
+        if (appliedEntry) {
+          const days = Math.floor(
+            (new Date(rejectedEntry.timestamp).getTime() - new Date(appliedEntry.timestamp).getTime()) 
+            / (1000 * 60 * 60 * 24)
+          );
+          timeToRejection.push(days);
+        }
+      }
+    });
+
+    // Calculate rates
+    if (metrics.totalApplied > 0) {
+      metrics.responseRate = Math.round(
+        ((metrics.totalInterviews + metrics.totalOffers + metrics.totalRejected) / metrics.totalApplied) * 100
+      );
+      metrics.interviewRate = Math.round((metrics.totalInterviews / metrics.totalApplied) * 100);
+      metrics.offerRate = Math.round((metrics.totalOffers / metrics.totalApplied) * 100);
+      metrics.rejectionRate = Math.round((metrics.totalRejected / metrics.totalApplied) * 100);
+    }
+
+    // Calculate average times
+    if (timeToResponse.length > 0) {
+      metrics.avgTimeToResponse = Math.round(
+        timeToResponse.reduce((a, b) => a + b, 0) / timeToResponse.length
+      );
+    }
+    if (timeToInterview.length > 0) {
+      metrics.avgTimeToInterview = Math.round(
+        timeToInterview.reduce((a, b) => a + b, 0) / timeToInterview.length
+      );
+    }
+    if (timeToOffer.length > 0) {
+      metrics.avgTimeToOffer = Math.round(
+        timeToOffer.reduce((a, b) => a + b, 0) / timeToOffer.length
+      );
+    }
+    if (timeToRejection.length > 0) {
+      metrics.avgTimeToRejection = Math.round(
+        timeToRejection.reduce((a, b) => a + b, 0) / timeToRejection.length
+      );
+    }
+
+    // Calculate trend data (monthly breakdown)
+    const monthlyTrends: Record<string, {
+      applied: number;
+      interviews: number;
+      offers: number;
+      rejected: number;
+    }> = {};
+
+    jobs.forEach(job => {
+      const appliedEntry = job.applicationHistory.find(h => h.status === 'applied');
+      if (appliedEntry) {
+        const month = new Date(appliedEntry.timestamp).toISOString().slice(0, 7); // YYYY-MM
+        if (!monthlyTrends[month]) {
+          monthlyTrends[month] = { applied: 0, interviews: 0, offers: 0, rejected: 0 };
+        }
+        monthlyTrends[month].applied++;
+        
+        const interviewEntry = job.applicationHistory.find(h => 
+          h.status === 'interview' || h.status === 'phone_screen'
+        );
+        if (interviewEntry) monthlyTrends[month].interviews++;
+        
+        const offerEntry = job.applicationHistory.find(h => h.status === 'offer');
+        if (offerEntry) monthlyTrends[month].offers++;
+        
+        const rejectedEntry = job.applicationHistory.find(h => h.status === 'rejected');
+        if (rejectedEntry) monthlyTrends[month].rejected++;
+      }
+    });
+
+    const trendData = Object.entries(monthlyTrends)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([period, data]) => ({
+        period,
+        ...data,
+        successRate: data.applied > 0 
+          ? Math.round((data.offers / data.applied) * 100) 
+          : 0
+      }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        metrics,
+        trendData
+      }
+    });
+  } catch (error) {
+    console.error("[Job Search Performance Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get job search performance analytics"
+    );
+  }
+};
+
+/**
+ * Generate congratulations message
+ * POST /api/ai/relationship/congratulations
+ */
+export const generateCongratulationsMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, achievement, personalConnection } = req.body;
+
+    if (!contactName || !achievement) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, achievement'
+      );
+      return;
+    }
+
+    const result = await aiService.generateCongratulationsMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      achievement,
+      personalConnection,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Congratulations Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate congratulations message'
+    );
+  }
+};
+
+/**
+ * Get application success rate analysis with funnel visualization
+ * GET /api/ai/application-success-rate
+ */
+export const getApplicationSuccessRate = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Fetch all jobs with application history and materials
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { userId },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        },
+        applicationMaterials: true,
+        companyRef: {
+          select: {
+            size: true,
+            name: true
+          }
+        }
+      }
+    });
+    
+    // Also fetch all companies to look up by name if companyId isn't set
+    const allCompanies = await prisma.company.findMany({
+      select: {
+        id: true,
+        name: true,
+        size: true
+      }
+    });
+    const companyMap = new Map(allCompanies.map(c => [c.name.toLowerCase(), c]));
+
+    // Build conversion funnel - count by CURRENT STATUS (shows current state)
+    // This reflects how many jobs are currently in each stage, not historical maximums
+    const funnel = {
+      interested: 0,
+      applied: 0,
+      phoneScreen: 0,
+      interview: 0,
+      offer: 0,
+      rejected: 0,
+      accepted: 0
+    };
+    
+    // Track which jobs actually reached each stage (using history) - for drop-off analysis only
+    // This helps distinguish between "skipped" and "dropped" stages
+    const jobsReachedStage = {
+      interested: new Set<string>(),
+      applied: new Set<string>(),
+      phoneScreen: new Set<string>(),
+      interview: new Set<string>(),
+      offer: new Set<string>(),
+      rejected: new Set<string>()
+    };
+
+    // Breakdowns by category
+    const byIndustry: Record<string, { applied: number; offers: number; interviews: number }> = {};
+    const byCompanySize: Record<string, { applied: number; offers: number; interviews: number }> = {};
+    const byRoleType: Record<string, { applied: number; offers: number; interviews: number }> = {};
+    const bySource: Record<string, { applied: number; offers: number; interviews: number }> = {};
+    const byMethod: Record<string, { applied: number; offers: number; interviews: number }> = {};
+    
+    // Timing patterns
+    const timingPatterns = {
+      byDayOfWeek: Array(7).fill(0).map(() => ({ applied: 0, offers: 0 })),
+      byHour: Array(24).fill(0).map(() => ({ applied: 0, offers: 0 })),
+      daysAfterPosting: [] as Array<{ days: number; applied: number; offers: number }>
+    };
+
+    // Materials correlation
+    const materialsCorrelation = {
+      withCustomization: { applied: 0, offers: 0, responses: 0 },
+      withoutCustomization: { applied: 0, offers: 0, responses: 0 }
+    };
+
+    // Process each job
+    jobs.forEach(job => {
+      const currentStatus = job.currentStatus;
+      const industry = job.industry || 'Unknown';
+      // Access snake_case fields directly (Prisma exposes them as defined in schema)
+      // Try companyRef first (from Company relation), then look up by company name, then direct field, then 'Unknown'
+      let companySize = (job as any).companyRef?.size 
+        || (job as any).company_size 
+        || (job as any).companySize;
+      
+      // If companySize is still not found, try looking up by company name
+      if (!companySize && job.company) {
+        const companyByName = companyMap.get(job.company.toLowerCase());
+        companySize = companyByName?.size || null;
+      }
+      
+      companySize = companySize || 'Unknown';
+      
+      const roleType = (job as any).role_category 
+        || (job as any).roleCategory
+        || 'Unknown';
+      // application_source and application_method should be sent from frontend as snake_case
+      // If they're empty strings or null, show 'Unknown'
+      const source = ((job as any).application_source && (job as any).application_source.trim()) 
+        || ((job as any).applicationSource && (job as any).applicationSource.trim())
+        || 'Unknown';
+      const method = ((job as any).application_method && (job as any).application_method.trim()) 
+        || ((job as any).applicationMethod && (job as any).applicationMethod.trim())
+        || 'Unknown';
+      
+      // Funnel counts: Use currentStatus to show current state (how many jobs are currently in each stage)
+      // This gives accurate current counts, not historical maximums
+      if (currentStatus === 'interested') {
+        funnel.interested++;
+      }
+      if (['applied', 'phone_screen', 'interview', 'offer', 'rejected', 'accepted'].includes(currentStatus || '')) {
+        funnel.applied++;
+      }
+      if (currentStatus === 'phone_screen') {
+        funnel.phoneScreen++;
+      }
+      if (currentStatus === 'interview') {
+        funnel.interview++;
+      }
+      if (currentStatus === 'offer') {
+        funnel.offer++;
+      }
+      if (currentStatus === 'rejected') {
+        funnel.rejected++;
+      }
+      
+      // Track which stages were actually reached (using history) - for drop-off analysis only
+      // This helps distinguish between "skipped" and "dropped" stages
+      job.applicationHistory.forEach(entry => {
+        if (entry.status === 'interested') jobsReachedStage.interested.add(job.id);
+        if (entry.status === 'applied') jobsReachedStage.applied.add(job.id);
+        if (entry.status === 'phone_screen') jobsReachedStage.phoneScreen.add(job.id);
+        if (entry.status === 'interview') jobsReachedStage.interview.add(job.id);
+        if (entry.status === 'offer') jobsReachedStage.offer.add(job.id);
+        if (entry.status === 'rejected') jobsReachedStage.rejected.add(job.id);
+      });
+      
+      // Mark stages as reached based on currentStatus ONLY if currentStatus explicitly matches that stage
+      // DO NOT infer backwards (e.g., don't assume 'interview' means they reached 'phone_screen')
+      // This is critical for distinguishing "skipped" vs "dropped" stages
+      if (currentStatus === 'applied') {
+        jobsReachedStage.applied.add(job.id);
+      }
+      if (currentStatus === 'phone_screen') {
+        jobsReachedStage.phoneScreen.add(job.id);
+      }
+      if (currentStatus === 'interview') {
+        jobsReachedStage.interview.add(job.id);
+      }
+      if (currentStatus === 'offer') {
+        jobsReachedStage.offer.add(job.id);
+      }
+      if (currentStatus === 'rejected') {
+        jobsReachedStage.rejected.add(job.id);
+      }
+      
+      // Also mark 'applied' as reached if currentStatus indicates they applied (even if not explicitly 'applied')
+      // This handles cases where jobs skip directly to later stages
+      if (['applied', 'phone_screen', 'interview', 'offer', 'rejected', 'accepted'].includes(currentStatus || '')) {
+        jobsReachedStage.applied.add(job.id);
+      }
+
+      // Track breakdowns for applied jobs
+      if (currentStatus === 'applied' || ['phone_screen', 'interview', 'offer'].includes(currentStatus || '')) {
+        // By industry
+        if (!byIndustry[industry]) {
+          byIndustry[industry] = { applied: 0, offers: 0, interviews: 0 };
+        }
+        byIndustry[industry].applied++;
+        if (currentStatus === 'interview') byIndustry[industry].interviews++;
+        if (currentStatus === 'offer') byIndustry[industry].offers++;
+
+        // By company size
+        if (!byCompanySize[companySize]) {
+          byCompanySize[companySize] = { applied: 0, offers: 0, interviews: 0 };
+        }
+        byCompanySize[companySize].applied++;
+        if (currentStatus === 'interview') byCompanySize[companySize].interviews++;
+        if (currentStatus === 'offer') byCompanySize[companySize].offers++;
+
+        // By role type
+        if (!byRoleType[roleType]) {
+          byRoleType[roleType] = { applied: 0, offers: 0, interviews: 0 };
+        }
+        byRoleType[roleType].applied++;
+        if (currentStatus === 'interview') byRoleType[roleType].interviews++;
+        if (currentStatus === 'offer') byRoleType[roleType].offers++;
+
+        // By source
+        if (!bySource[source]) {
+          bySource[source] = { applied: 0, offers: 0, interviews: 0 };
+        }
+        bySource[source].applied++;
+        if (currentStatus === 'interview') bySource[source].interviews++;
+        if (currentStatus === 'offer') bySource[source].offers++;
+
+        // By method
+        if (!byMethod[method]) {
+          byMethod[method] = { applied: 0, offers: 0, interviews: 0 };
+        }
+        byMethod[method].applied++;
+        if (currentStatus === 'interview') byMethod[method].interviews++;
+        if (currentStatus === 'offer') byMethod[method].offers++;
+      }
+
+      // Timing patterns
+      const appliedHistory = job.applicationHistory.find(h => h.status === 'applied');
+      if (appliedHistory && appliedHistory.timestamp) {
+        const appliedDate = new Date(appliedHistory.timestamp);
+        const dayOfWeek = appliedDate.getDay();
+        const hour = appliedDate.getHours();
+        
+        timingPatterns.byDayOfWeek[dayOfWeek].applied++;
+        if (currentStatus === 'offer') timingPatterns.byDayOfWeek[dayOfWeek].offers++;
+        
+        timingPatterns.byHour[hour].applied++;
+        if (currentStatus === 'offer') timingPatterns.byHour[hour].offers++;
+
+        // Days after posting
+        if (job.posting_date && appliedHistory.submissionDayOfWeek !== null) {
+          const postingDate = new Date(job.posting_date);
+          const daysDiff = Math.floor((appliedDate.getTime() - postingDate.getTime()) / (1000 * 60 * 60 * 24));
+          const existing = timingPatterns.daysAfterPosting.find(d => d.days === daysDiff);
+          if (existing) {
+            existing.applied++;
+            if (currentStatus === 'offer') existing.offers++;
+          } else {
+            timingPatterns.daysAfterPosting.push({
+              days: daysDiff,
+              applied: 1,
+              offers: currentStatus === 'offer' ? 1 : 0
+            });
+          }
+        }
+      }
+
+      // Materials correlation
+      const hasMaterials = job.applicationMaterials.length > 0;
+      const hasCustomization = job.applicationMaterials.some(m => 
+        m.resumeCustomizationLevel === 'full' || m.coverLetterCustomizationLevel === 'full'
+      );
+      
+      if (currentStatus === 'applied' || ['phone_screen', 'interview', 'offer'].includes(currentStatus || '')) {
+        if (hasCustomization) {
+          materialsCorrelation.withCustomization.applied++;
+          if (job.applicationMaterials.some(m => m.gotResponse)) {
+            materialsCorrelation.withCustomization.responses++;
+          }
+          if (currentStatus === 'offer') materialsCorrelation.withCustomization.offers++;
+        } else {
+          materialsCorrelation.withoutCustomization.applied++;
+          if (job.applicationMaterials.some(m => m.gotResponse)) {
+            materialsCorrelation.withoutCustomization.responses++;
+          }
+          if (currentStatus === 'offer') materialsCorrelation.withoutCustomization.offers++;
+        }
+      }
+    });
+
+    // Calculate conversion rates using history-based counts (jobsReachedStage)
+    // This ensures we calculate rates based on actual progression, not current state
+    const conversionRates = {
+      interestedToApplied: jobsReachedStage.interested.size > 0 
+        ? Math.round((jobsReachedStage.applied.size / jobsReachedStage.interested.size) * 100) 
+        : (jobsReachedStage.applied.size > 0 
+            ? 100 // If jobs reached applied but never explicitly "interested", assume 100% (they were interested)
+            : 0),
+      appliedToPhoneScreen: jobsReachedStage.applied.size > 0 && jobsReachedStage.phoneScreen.size > 0
+        ? Math.round((jobsReachedStage.phoneScreen.size / jobsReachedStage.applied.size) * 100) 
+        : 0, // 0% if no jobs reached phone screen (stage was skipped)
+      phoneScreenToInterview: jobsReachedStage.phoneScreen.size > 0 
+        ? (() => {
+            // Only count interviews that actually came from phone screens (intersection)
+            const interviewsFromPhoneScreens = Array.from(jobsReachedStage.phoneScreen).filter(
+              jobId => jobsReachedStage.interview.has(jobId)
+            ).length;
+            return Math.round((interviewsFromPhoneScreens / jobsReachedStage.phoneScreen.size) * 100);
+          })()
+        : (jobsReachedStage.applied.size > 0 && jobsReachedStage.phoneScreen.size === 0 && jobsReachedStage.interview.size > 0
+            ? 100 // If Phone Screen was skipped, all interviews that reached interview stage converted (100%)
+            : 0),
+      interviewToOffer: jobsReachedStage.interview.size > 0 
+        ? Math.round((jobsReachedStage.offer.size / jobsReachedStage.interview.size) * 100) 
+        : 0,
+      overallSuccess: jobsReachedStage.applied.size > 0 
+        ? Math.round((jobsReachedStage.offer.size / jobsReachedStage.applied.size) * 100) 
+        : 0
+    };
+
+    // Calculate success rates for breakdowns
+    const calculateSuccessRate = (data: { applied: number; offers: number }) => {
+      return data.applied > 0 ? Math.round((data.offers / data.applied) * 100) : 0;
+    };
+
+    const industryBreakdown = Object.entries(byIndustry).map(([industry, data]) => ({
+      industry,
+      applied: data.applied,
+      interviews: data.interviews,
+      offers: data.offers,
+      successRate: calculateSuccessRate(data),
+      interviewRate: data.applied > 0 ? Math.round((data.interviews / data.applied) * 100) : 0
+    }));
+
+    const companySizeBreakdown = Object.entries(byCompanySize).map(([size, data]) => ({
+      size,
+      applied: data.applied,
+      interviews: data.interviews,
+      offers: data.offers,
+      successRate: calculateSuccessRate(data),
+      interviewRate: data.applied > 0 ? Math.round((data.interviews / data.applied) * 100) : 0
+    }));
+
+    const roleTypeBreakdown = Object.entries(byRoleType).map(([role, data]) => ({
+      role,
+      applied: data.applied,
+      interviews: data.interviews,
+      offers: data.offers,
+      successRate: calculateSuccessRate(data),
+      interviewRate: data.applied > 0 ? Math.round((data.interviews / data.applied) * 100) : 0
+    }));
+
+    const sourceBreakdown = Object.entries(bySource).map(([source, data]) => ({
+      source,
+      applied: data.applied,
+      interviews: data.interviews,
+      offers: data.offers,
+      successRate: calculateSuccessRate(data),
+      interviewRate: data.applied > 0 ? Math.round((data.interviews / data.applied) * 100) : 0
+    }));
+
+    const methodBreakdown = Object.entries(byMethod).map(([method, data]) => ({
+      method,
+      applied: data.applied,
+      interviews: data.interviews,
+      offers: data.offers,
+      successRate: calculateSuccessRate(data),
+      interviewRate: data.applied > 0 ? Math.round((data.interviews / data.applied) * 100) : 0
+    }));
+
+    // Calculate actual drop-off: only count jobs that reached a stage and then moved backward or were rejected
+    // A job is "dropped" from previous stage → current stage if:
+    // 1. It reached the previous stage (in history)
+    // 2. It hasn't reached the current stage (not in history)
+    // 3. It's no longer in the previous stage (moved backward or rejected)
+    // This excludes jobs that are still in progress in the previous stage
+    
+    const stageNames = ['interested', 'applied', 'phone_screen', 'interview', 'offer'];
+    const stageDisplayNames = ['Interested', 'Applied', 'Phone Screen', 'Interview', 'Offer'];
+    
+    const actualDropOffs = stageNames.map((stageName, index) => {
+      if (index === 0) {
+        return { stage: stageDisplayNames[index], count: funnel.interested, dropOff: 0, dropOffPercent: 0 };
+      }
+      
+      const prevStageName = stageNames[index - 1];
+      const prevStageReached = index === 1 ? jobsReachedStage.applied : 
+                                index === 2 ? jobsReachedStage.phoneScreen :
+                                index === 3 ? jobsReachedStage.interview :
+                                jobsReachedStage.offer;
+      const currentStageReached = index === 1 ? jobsReachedStage.applied :
+                                  index === 2 ? jobsReachedStage.phoneScreen :
+                                  index === 3 ? jobsReachedStage.interview :
+                                  jobsReachedStage.offer;
+      
+      // Count jobs that reached previous stage but are no longer in it AND haven't reached current stage
+      let droppedCount = 0;
+      jobs.forEach(job => {
+        const reachedPrevStage = prevStageReached.has(job.id);
+        const reachedCurrentStage = currentStageReached.has(job.id);
+        const currentStatus = job.currentStatus;
+        
+        // Map current status to stage index
+        const statusToIndex: Record<string, number> = {
+          'interested': 0,
+          'applied': 1,
+          'phone_screen': 2,
+          'interview': 3,
+          'offer': 4,
+          'rejected': -1, // Rejected is a final state
+          'accepted': 4
+        };
+        
+        const currentStatusIndex = currentStatus ? (statusToIndex[currentStatus] ?? -1) : -1;
+        
+        // Job is "dropped" if:
+        // 1. It reached previous stage
+        // 2. It hasn't reached current stage
+        // 3. It's no longer in previous stage (currentStatus is earlier, rejected, or same as previous but not progressing)
+        if (reachedPrevStage && !reachedCurrentStage) {
+          // If currentStatus is rejected, it's definitely dropped
+          if (currentStatus === 'rejected') {
+            droppedCount++;
+          }
+          // If currentStatus is earlier than previous stage, it moved backward (dropped)
+          else if (currentStatusIndex < index - 1) {
+            droppedCount++;
+          }
+          // If currentStatus is the previous stage but job reached it and hasn't progressed, check if it's still there
+          // Actually, if it's still in previous stage, it's in progress, not dropped
+          // Only count as dropped if it moved backward or was rejected
+        }
+      });
+      
+      const prevStageReachedCount = prevStageReached.size;
+      const dropOffPercent = prevStageReachedCount > 0 
+        ? Math.round((droppedCount / prevStageReachedCount) * 100)
+        : 0;
+      
+      // Get current count for display
+      const currentCount = index === 1 ? funnel.applied :
+                           index === 2 ? funnel.phoneScreen :
+                           index === 3 ? funnel.interview :
+                           funnel.offer;
+      
+      return {
+        stage: stageDisplayNames[index],
+        count: currentCount,
+        dropOff: droppedCount,
+        dropOffPercent: dropOffPercent
+      };
+    });
+    
+    // Keep dropOffAnalysis for backward compatibility but use actualDropOffs
+    const dropOffAnalysis = actualDropOffs;
+
+    // Calculate customization impact
+    const customizationImpact = {
+      withCustomization: {
+        applied: materialsCorrelation.withCustomization.applied,
+        responses: materialsCorrelation.withCustomization.responses,
+        offers: materialsCorrelation.withCustomization.offers,
+        responseRate: materialsCorrelation.withCustomization.applied > 0
+          ? Math.round((materialsCorrelation.withCustomization.responses / materialsCorrelation.withCustomization.applied) * 100)
+          : 0,
+        successRate: materialsCorrelation.withCustomization.applied > 0
+          ? Math.round((materialsCorrelation.withCustomization.offers / materialsCorrelation.withCustomization.applied) * 100)
+          : 0
+      },
+      withoutCustomization: {
+        applied: materialsCorrelation.withoutCustomization.applied,
+        responses: materialsCorrelation.withoutCustomization.responses,
+        offers: materialsCorrelation.withoutCustomization.offers,
+        responseRate: materialsCorrelation.withoutCustomization.applied > 0
+          ? Math.round((materialsCorrelation.withoutCustomization.responses / materialsCorrelation.withoutCustomization.applied) * 100)
+          : 0,
+        successRate: materialsCorrelation.withoutCustomization.applied > 0
+          ? Math.round((materialsCorrelation.withoutCustomization.offers / materialsCorrelation.withoutCustomization.applied) * 100)
+          : 0
+      }
+    };
+
+    // Find optimal timing
+    const optimalDay = timingPatterns.byDayOfWeek.reduce((best, current, index) => {
+      const currentRate = current.applied > 0 ? (current.offers / current.applied) : 0;
+      const bestRate = best.applied > 0 ? (best.offers / best.applied) : 0;
+      return currentRate > bestRate ? { ...current, day: index } : best;
+    }, { ...timingPatterns.byDayOfWeek[0], day: 0 });
+
+    const optimalHour = timingPatterns.byHour.reduce((best, current, index) => {
+      const currentRate = current.applied > 0 ? (current.offers / current.applied) : 0;
+      const bestRate = best.applied > 0 ? (best.offers / best.applied) : 0;
+      return currentRate > bestRate ? { ...current, hour: index } : best;
+    }, { ...timingPatterns.byHour[0], hour: 0 });
+
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    // Calculate stagesReached for frontend display
+    const stagesReached = {
+      interested: jobsReachedStage.interested.size,
+      applied: jobsReachedStage.applied.size,
+      phoneScreen: jobsReachedStage.phoneScreen.size,
+      interview: jobsReachedStage.interview.size,
+      offer: jobsReachedStage.offer.size
+    };
+
+    res.status(200).json({
+      success: true,
+      data: {
+        funnel,
+        stagesReached, // Add history-based counts for conversion rate display
+        conversionRates,
+        dropOffAnalysis,
+        totalApplications: funnel.applied,
+        totalOffers: funnel.offer,
+        overallSuccessRate: conversionRates.overallSuccess,
+        // New breakdowns
+        breakdowns: {
+          byIndustry: industryBreakdown,
+          byCompanySize: companySizeBreakdown,
+          byRoleType: roleTypeBreakdown,
+          bySource: sourceBreakdown,
+          byMethod: methodBreakdown
+        },
+        timingPatterns: {
+          byDayOfWeek: timingPatterns.byDayOfWeek.map((data, index) => ({
+            day: dayNames[index],
+            dayIndex: index,
+            applied: data.applied,
+            offers: data.offers,
+            successRate: data.applied > 0 ? Math.round((data.offers / data.applied) * 100) : 0
+          })),
+          byHour: timingPatterns.byHour.map((data, index) => ({
+            hour: index,
+            applied: data.applied,
+            offers: data.offers,
+            successRate: data.applied > 0 ? Math.round((data.offers / data.applied) * 100) : 0
+          })),
+          daysAfterPosting: timingPatterns.daysAfterPosting.sort((a, b) => a.days - b.days),
+          optimalDay: {
+            day: dayNames[optimalDay.day],
+            successRate: optimalDay.applied > 0 ? Math.round((optimalDay.offers / optimalDay.applied) * 100) : 0
+          },
+          optimalHour: {
+            hour: optimalHour.hour,
+            successRate: optimalHour.applied > 0 ? Math.round((optimalHour.offers / optimalHour.applied) * 100) : 0
+          }
+        },
+        customizationImpact,
+        materialsCorrelation: {
+          withCustomization: materialsCorrelation.withCustomization,
+          withoutCustomization: materialsCorrelation.withoutCustomization
+        }
+      }
+    });
+  } catch (error) {
+    console.error("[Application Success Rate Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get application success rate analysis"
+    );
+  }
+};
+
+/**
+ * Generate industry news sharing message
+ * POST /api/ai/relationship/industry-news
+ */
+export const generateIndustryNewsMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, contactIndustry, newsItem, perspective } = req.body;
+
+    if (!contactName || !newsItem) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, newsItem'
+      );
+      return;
+    }
+
+    const result = await aiService.generateIndustryNewsMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      newsItem,
+      perspective,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Industry News Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate industry news message'
+    );
+  }
+};
+
+/**
+ * Generate thank you message
+ * POST /api/ai/relationship/thank-you
+ */
+export const generateThankYouMessage = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { contactName, contactCompany, contactJobTitle, reason, impact, offerReciprocity } = req.body;
+
+    if (!contactName || !reason) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required fields: contactName, reason'
+      );
+      return;
+    }
+
+    const result = await aiService.generateThankYouMessage({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      reason,
+      impact,
+      offerReciprocity,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Thank You Message Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate thank you message'
+    );
+  }
+};
+
+export const generateRelationshipActivities = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const {
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      relationshipType,
+      relationshipStrength,
+      sharedInterests,
+      recentInteractions,
+      daysSinceLastContact
+    } = req.body;
+
+    if (!contactName) {
+      sendErrorResponse(
+        res,
+        400,
+        'BAD_REQUEST',
+        'Missing required field: contactName'
+      );
+      return;
+    }
+
+    const result = await aiService.generateRelationshipActivities({
+      contactName,
+      contactCompany,
+      contactJobTitle,
+      contactIndustry,
+      relationshipType,
+      relationshipStrength,
+      sharedInterests,
+      recentInteractions,
+      daysSinceLastContact,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error('[Generate Relationship Activities Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to generate relationship activities'
+    );
+  }
+};
+
+// ============================================
+// INTERVIEW RESPONSE PRACTICE ENDPOINTS (UC-084)
+// ============================================
+
+/**
+ * Save interview response practice session
+ * POST /api/ai/interview-practice/save
+ */
+export const saveInterviewPractice = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const {
+      question,
+      questionCategory,
+      response,
+      jobTitle,
+      companyName,
+      score,
+      strengths,
+      improvements,
+      starFrameworkUsed,
+      detailedFeedback,
+      alternativeApproaches,
+      timeLimitMinutes,
+      timeTakenSeconds,
+      completedWithinTime
+    } = req.body;
+
+    if (!question || !questionCategory || !response || score === undefined) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required fields: question, questionCategory, response, score"
+      );
+      return;
+    }
+
+    const practice = await prisma.interviewResponsePractice.create({
+      data: {
+        userId,
+        question,
+        questionCategory,
+        response,
+        jobTitle,
+        companyName,
+        score,
+        strengths: strengths || [],
+        improvements: improvements || [],
+        starFrameworkUsed: starFrameworkUsed || false,
+        detailedFeedback,
+        alternativeApproaches: alternativeApproaches || [],
+        timeLimitMinutes,
+        timeTakenSeconds,
+        completedWithinTime
+      }
+    });
+
+    res.status(201).json({ success: true, data: practice });
+  } catch (error) {
+    console.error("[Save Interview Practice Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to save interview practice"
+    );
+  }
+};
+
+/**
+ * Get interview response practice history
+ * GET /api/ai/interview-practice/history
+ */
+export const getInterviewPracticeHistory = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { category, limit = 50 } = req.query;
+
+    const where: any = { userId };
+    if (category) {
+      where.questionCategory = category;
+    }
+
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: Number(limit)
+    });
+
+    // Calculate improvement trends
+    const scores = practices.map(p => p.score);
+    const averageScore = scores.length > 0
+      ? scores.reduce((a, b) => a + b, 0) / scores.length
+      : 0;
+    
+    const recentScores = practices.slice(0, 10).map(p => p.score);
+    const recentAverage = recentScores.length > 0
+      ? recentScores.reduce((a, b) => a + b, 0) / recentScores.length
+      : 0;
+
+    const olderScores = practices.slice(10, 20).map(p => p.score);
+    const olderAverage = olderScores.length > 0
+      ? olderScores.reduce((a, b) => a + b, 0) / olderScores.length
+      : 0;
+
+    const improvement = recentAverage - olderAverage;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        practices,
+        stats: {
+          total: practices.length,
+          averageScore: Math.round(averageScore),
+          recentAverage: Math.round(recentAverage),
+          improvement: Math.round(improvement),
+          improvementPercent: olderAverage > 0
+            ? Math.round((improvement / olderAverage) * 100)
+            : 0
+        }
+      }
+    });
+  } catch (error) {
+    console.error("[Get Interview Practice History Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview practice history"
+    );
+  }
+};
+
+/**
+ * Get interview practice improvement trends
+ * GET /api/ai/interview-practice/trends
+ */
+export const getInterviewPracticeTrends = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { category, days = 30 } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - Number(days));
+
+    const where: any = {
+      userId,
+      createdAt: { gte: startDate }
+    };
+    if (category) {
+      where.questionCategory = category;
+    }
+
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where,
+      orderBy: { createdAt: 'asc' },
+      select: {
+        score: true,
+        createdAt: true,
+        questionCategory: true,
+        timeTakenSeconds: true,
+        completedWithinTime: true
+      }
+    });
+
+    // Group by date for trend analysis
+    const trends = practices.reduce((acc: any, practice) => {
+      const date = new Date(practice.createdAt!).toISOString().split('T')[0];
+      if (!acc[date]) {
+        acc[date] = { scores: [], count: 0 };
+      }
+      acc[date].scores.push(practice.score);
+      acc[date].count++;
+      return acc;
+    }, {});
+
+    const trendData = Object.entries(trends).map(([date, data]: [string, any]) => ({
+      date,
+      averageScore: Math.round(data.scores.reduce((a: number, b: number) => a + b, 0) / data.scores.length),
+      count: data.count
+    }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        trends: trendData,
+        totalPractices: practices.length
+      }
+    });
+  } catch (error) {
+    console.error("[Get Interview Practice Trends Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview practice trends"
+    );
+  }
+};
+
+// ============================================
+// JOB SEARCH GOALS ENDPOINTS (UC-096)
+// ============================================
+
+/**
+ * Create or update job search goal
+ * POST /api/ai/job-goals
+ */
+export const createJobSearchGoal = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const {
+      goalType,
+      goalTitle,
+      targetValue,
+      unit,
+      startDate,
+      targetDate,
+      status = 'active'
+    } = req.body;
+
+    if (!goalType || !goalTitle || !targetValue || !startDate || !targetDate) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Missing required fields"
+      );
+      return;
+    }
+
+    // Parse dates and ensure endDate is set (database requires it to be NOT NULL)
+    const startDateObj = new Date(startDate);
+    const targetDateObj = new Date(targetDate);
+    
+    // Validate dates
+    if (isNaN(startDateObj.getTime()) || isNaN(targetDateObj.getTime())) {
+      sendErrorResponse(
+        res,
+        400,
+        "BAD_REQUEST",
+        "Invalid date format"
+      );
+      return;
+    }
+
+    // Database requires end_date to be NOT NULL, so use targetDate (they're typically the same)
+    // If for some reason targetDate is invalid, use startDate + 1 year as fallback
+    const endDateObj = isNaN(targetDateObj.getTime()) 
+      ? new Date(startDateObj.getTime() + 365 * 24 * 60 * 60 * 1000)
+      : targetDateObj;
+
+    const goal = await prisma.jobSearchGoal.create({
+      data: {
+        userId,
+        goalType,
+        goalTitle,
+        targetValue,
+        currentValue: 0,
+        unit: unit || null,
+        startDate: startDateObj,
+        targetDate: targetDateObj,
+        endDate: endDateObj, // Always provide a valid date
+        status: status || 'active'
+      }
+    });
+
+    res.status(201).json({ success: true, data: goal });
+  } catch (error) {
+    console.error("[Create Job Goal Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to create job search goal"
+    );
+  }
+};
+
+/**
+ * Get job search goals
+ * GET /api/ai/job-goals
+ */
+export const getJobSearchGoals = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { status } = req.query;
+
+    const where: any = { userId };
+    if (status) {
+      where.status = status;
+    }
+
+    const goals = await prisma.jobSearchGoal.findMany({
+      where,
+      orderBy: { targetDate: 'asc' }
+    });
+
+    res.status(200).json({ success: true, data: goals });
+  } catch (error) {
+    console.error("[Get Job Goals Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get job search goals"
+    );
+  }
+};
+
+/**
+ * Update job search goal progress
+ * PATCH /api/ai/job-goals/:id
+ */
+export const updateJobSearchGoal = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params;
+    const updates = req.body;
+
+    const goal = await prisma.jobSearchGoal.findUnique({
+      where: { id }
+    });
+
+    if (!goal || goal.userId !== userId) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "Goal not found");
+      return;
+    }
+
+    const updated = await prisma.jobSearchGoal.update({
+      where: { id },
+      data: updates
+    });
+
+    res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    console.error("[Update Job Goal Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to update job search goal"
+    );
+  }
+};
+
+/**
+ * Get industry benchmarks
+ * GET /api/ai/industry-benchmarks
+ */
+export const getIndustryBenchmarks = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { industry, roleLevel } = req.query;
+
+    const where: any = {};
+    if (industry) where.industry = industry;
+    if (roleLevel) where.roleLevel = roleLevel;
+
+    const benchmarks = await prisma.industryBenchmark.findMany({
+      where,
+      orderBy: [{ industry: 'asc' }, { roleLevel: 'asc' }]
+    });
+
+    res.status(200).json({ success: true, data: benchmarks });
+  } catch (error) {
+    console.error("[Get Industry Benchmarks Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get industry benchmarks"
+    );
+  }
+};
+
+// ============================================
+// NETWORKING ANALYTICS ENDPOINTS (UC-099)
+// ============================================
+
+/**
+ * Get network ROI analytics
+ * GET /api/ai/networking-roi
+ */
+export const getNetworkingROI = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { days = 90 } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - Number(days));
+
+    // Get networking activities
+    const activities = await prisma.networkingActivityLog.findMany({
+      where: {
+        userId,
+        activityDate: { gte: startDate }
+      },
+      include: {
+        contact: true,
+        networkingEvent: true,
+        jobOpportunity: true
+      }
+    });
+
+    // Get networking events directly (to include costs/time even if no activity logs)
+    const networkingEvents = await prisma.networkingEvent.findMany({
+      where: {
+        userId,
+        eventDate: { gte: startDate }
+      }
+    });
+
+    // Get contacts with ROI data and interactions
+    const contacts = await prisma.professionalContact.findMany({
+      where: { userId },
+      include: {
+        referralRequests: {
+          where: { success: true }
+        },
+        informationalInterviews: {
+          where: { success: true }
+        },
+        interactions: {
+          orderBy: { interactionDate: 'desc' },
+          take: 100 // Get recent interactions for frequency calculation
+        }
+      }
+    });
+
+    // Calculate metrics
+    const totalActivities = activities.length;
+    
+    // Calculate time invested from both activities and events
+    // Activities track time in minutes, events track in hours
+    const timeFromActivities = activities.reduce((sum, a) => 
+      sum + (a.timeInvestedMinutes || 0), 0
+    );
+    const timeFromEvents = networkingEvents.reduce((sum, e) => 
+      sum + (e.timeInvestedHours ? Number(e.timeInvestedHours) * 60 : 0), 0
+    );
+    const totalTimeInvested = timeFromActivities + timeFromEvents;
+    
+    // Calculate cost directly from networking events (source of truth)
+    // This includes all events, whether or not they have activity logs
+    const totalCost = networkingEvents.reduce((sum, e) => 
+      sum + (e.costInvested ? Number(e.costInvested) : 0), 0
+    );
+
+    const referralsGenerated = contacts.reduce((sum, c) => 
+      sum + c.referralRequests.length, 0
+    );
+    const successfulReferrals = contacts.reduce((sum, c) => 
+      sum + c.referralRequests.filter(r => r.success).length, 0
+    );
+    const informationalInterviewsCompleted = contacts.reduce((sum, c) => 
+      sum + c.informationalInterviews.filter(i => i.status === 'completed').length, 0
+    );
+
+    // Get jobs from network - include all jobs with referral/networking source
+    // Don't filter by date for jobs, as referral value can come from older jobs
+    const jobsFromNetwork = await prisma.jobOpportunity.findMany({
+      where: {
+        userId,
+        OR: [
+          { application_source: 'referral' },
+          { application_source: 'networking_event' }
+        ]
+      }
+    }) as any[];
+
+    const offersFromNetwork = jobsFromNetwork.filter((j: any) => j.offer_received === true);
+    const offersCount = offersFromNetwork.length;
+
+    // Calculate ROI using actual offer amounts
+    let valueGenerated = 0;
+    for (const job of offersFromNetwork) {
+      if (job.offer_amount) {
+        valueGenerated += Number(job.offer_amount);
+      } else {
+        // Fallback: use $1000 if no amount specified (for backward compatibility)
+        valueGenerated += 1000;
+      }
+    }
+    
+    // Calculate ROI: if no cost, show value generated as "infinite" ROI or positive ROI
+    // If there's cost, calculate percentage. If no cost but value, show as positive ROI.
+    let roi = 0;
+    if (totalCost > 0) {
+      roi = ((valueGenerated - Number(totalCost)) / Number(totalCost)) * 100;
+    } else if (valueGenerated > 0) {
+      // No cost but value generated = positive ROI (infinite or very high)
+      // For display purposes, show as a high positive number
+      roi = 9999; // Represents "infinite" or "very high" ROI
+    }
+
+    // Calculate relationship health scores and engagement frequency
+    const relationshipHealth = contacts.map((contact: any) => {
+      // Calculate engagement frequency (interactions per month over last 90 days)
+      const recentInteractions = contact.interactions.filter((i: any) => {
+        const interactionDate = new Date(i.interactionDate);
+        return interactionDate >= startDate;
+      });
+      
+      const daysDiff = (Date.now() - startDate.getTime()) / (1000 * 60 * 60 * 24);
+      const monthsDiff = daysDiff / 30;
+      const engagementFrequency = monthsDiff > 0 ? recentInteractions.length / monthsDiff : 0;
+      
+      // Calculate health score (0-100) based on multiple factors
+      let healthScore = contact.relationshipStrength || 50; // Base score
+      
+      // Adjust based on engagement frequency
+      if (engagementFrequency >= 2) healthScore += 20; // Very engaged
+      else if (engagementFrequency >= 1) healthScore += 10; // Engaged
+      else if (engagementFrequency >= 0.5) healthScore += 5; // Somewhat engaged
+      else if (engagementFrequency < 0.2 && daysDiff > 60) healthScore -= 10; // Low engagement
+      
+      // Adjust based on last contact recency
+      if (contact.lastContactDate) {
+        const daysSinceContact = (Date.now() - new Date(contact.lastContactDate).getTime()) / (1000 * 60 * 60 * 24);
+        if (daysSinceContact <= 7) healthScore += 10; // Recent contact
+        else if (daysSinceContact <= 30) healthScore += 5; // Recent-ish
+        else if (daysSinceContact > 90) healthScore -= 15; // Stale
+      }
+      
+      // Adjust based on ROI score
+      if (contact.relationshipRoiScore) {
+        if (contact.relationshipRoiScore > 80) healthScore += 15;
+        else if (contact.relationshipRoiScore > 50) healthScore += 10;
+        else if (contact.relationshipRoiScore < 20) healthScore -= 5;
+      }
+      
+      // Adjust based on value generated
+      if (contact.totalValueGenerated && contact.totalValueGenerated > 0) {
+        healthScore += 10;
+      }
+      
+      // Clamp to 0-100
+      healthScore = Math.max(0, Math.min(100, healthScore));
+      
+      return {
+        contactId: contact.id,
+        name: contact.fullName,
+        company: contact.company,
+        relationshipStrength: contact.relationshipStrength || 50,
+        healthScore: Math.round(healthScore),
+        engagementFrequency: Math.round(engagementFrequency * 100) / 100,
+        lastContactDate: contact.lastContactDate,
+        interactionCount: recentInteractions.length,
+        roiScore: contact.relationshipRoiScore || 0,
+        valueGenerated: contact.totalValueGenerated || 0
+      };
+    });
+
+    // Calculate average health score and engagement frequency
+    const avgHealthScore = relationshipHealth.length > 0
+      ? Math.round(relationshipHealth.reduce((sum: number, c: any) => sum + c.healthScore, 0) / relationshipHealth.length)
+      : 0;
+    const avgEngagementFrequency = relationshipHealth.length > 0
+      ? Math.round(relationshipHealth.reduce((sum: number, c: any) => sum + c.engagementFrequency, 0) / relationshipHealth.length * 100) / 100
+      : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        summary: {
+          totalActivities,
+          totalTimeInvestedHours: Math.round(totalTimeInvested / 60 * 100) / 100,
+          totalCost: Number(totalCost),
+          valueGenerated,
+          roi: Math.round(roi * 100) / 100
+        },
+        metrics: {
+          referralsGenerated,
+          successfulReferrals,
+          informationalInterviewsCompleted,
+          jobsFromNetwork: jobsFromNetwork.length,
+          offersFromNetwork: offersCount
+        },
+        relationshipHealth: {
+          averageHealthScore: avgHealthScore,
+          averageEngagementFrequency: avgEngagementFrequency,
+          totalContacts: relationshipHealth.length,
+          healthyContacts: relationshipHealth.filter((c: any) => c.healthScore >= 70).length,
+          needsAttention: relationshipHealth.filter((c: any) => c.healthScore < 50).length
+        },
+        activities: activities.slice(0, 20),
+        topContacts: relationshipHealth
+          .sort((a: any, b: any) => b.healthScore - a.healthScore)
+          .slice(0, 10),
+        contactsByHealth: relationshipHealth
+          .sort((a: any, b: any) => b.healthScore - a.healthScore)
+          .slice(0, 20)
+      }
+    });
+  } catch (error) {
+    console.error("[Get Networking ROI Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get networking ROI analytics"
+    );
+  }
+};
+
+// ============================================
+// SALARY ANALYTICS ENDPOINTS (UC-100)
+// ============================================
+
+/**
+ * Save interview confidence tracking
+ * POST /api/ai/interview-confidence
+ */
+export const saveInterviewConfidence = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const {
+      interviewId,
+      confidenceLevelBefore,
+      confidenceLevelAfter,
+      anxietyLevelBefore,
+      anxietyLevelAfter,
+      preparationHours,
+      notes
+    } = req.body;
+
+    // Validate confidence and anxiety levels (should be 0-10 based on database constraint)
+    const validateLevel = (value: any, fieldName: string): number | null | undefined => {
+      if (value === undefined || value === null) return null;
+      const num = Number(value);
+      if (isNaN(num)) {
+        sendErrorResponse(res, 400, "VALIDATION_ERROR", `${fieldName} must be a number`);
+        return undefined; // Signal validation failure
+      }
+      if (num < 0 || num > 10) {
+        sendErrorResponse(res, 400, "VALIDATION_ERROR", `${fieldName} must be between 0 and 10`);
+        return undefined; // Signal validation failure
+      }
+      return Math.round(num);
+    };
+
+    const validatedConfidenceBefore = validateLevel(confidenceLevelBefore, "confidenceLevelBefore");
+    if (validatedConfidenceBefore === undefined) return; // Validation failed, response already sent
+    
+    const validatedConfidenceAfter = validateLevel(confidenceLevelAfter, "confidenceLevelAfter");
+    if (validatedConfidenceAfter === undefined) return; // Validation failed, response already sent
+    
+    const validatedAnxietyBefore = validateLevel(anxietyLevelBefore, "anxietyLevelBefore");
+    if (validatedAnxietyBefore === undefined) return; // Validation failed, response already sent
+    
+    const validatedAnxietyAfter = validateLevel(anxietyLevelAfter, "anxietyLevelAfter");
+    if (validatedAnxietyAfter === undefined) return; // Validation failed, response already sent
+
+    const tracking = await prisma.interviewConfidenceTracking.create({
+      data: {
+        userId,
+        interviewId,
+        confidenceLevelBefore: validatedConfidenceBefore,
+        confidenceLevelAfter: validatedConfidenceAfter,
+        anxietyLevelBefore: validatedAnxietyBefore,
+        anxietyLevelAfter: validatedAnxietyAfter,
+        preparationHours: preparationHours ? Number(preparationHours) : undefined,
+        notes
+      }
+    });
+
+    res.status(201).json({ success: true, data: tracking });
+  } catch (error) {
+    console.error("[Save Interview Confidence Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to save interview confidence tracking"
+    );
+  }
+};
+
+/**
+ * Get interview confidence trends
+ * GET /api/ai/interview-confidence/trends
+ */
+export const getInterviewConfidenceTrends = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { days = 90 } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - Number(days));
+
+    const trackings = await prisma.interviewConfidenceTracking.findMany({
+      where: {
+        userId,
+        createdAt: { gte: startDate }
+      },
+      include: {
+        interview: {
+          include: {
+            job_opportunity: {
+              select: {
+                title: true,
+                company: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: 'asc' }
+    });
+
+    const trends = trackings.map(t => ({
+      date: t.createdAt,
+      confidenceBefore: t.confidenceLevelBefore,
+      confidenceAfter: t.confidenceLevelAfter,
+      anxietyBefore: t.anxietyLevelBefore,
+      anxietyAfter: t.anxietyLevelAfter,
+      preparationHours: t.preparationHours ? Number(t.preparationHours) : null,
+      interview: t.interview ? {
+        title: t.interview.job_opportunity?.title,
+        company: t.interview.job_opportunity?.company
+      } : null
+    }));
+
+    const avgConfidenceBefore = trackings.length > 0
+      ? trackings.reduce((sum, t) => sum + (t.confidenceLevelBefore || 0), 0) / trackings.length
+      : 0;
+    const avgConfidenceAfter = trackings.length > 0
+      ? trackings.reduce((sum, t) => sum + (t.confidenceLevelAfter || 0), 0) / trackings.length
+      : 0;
+    const avgAnxietyBefore = trackings.length > 0
+      ? trackings.reduce((sum, t) => sum + (t.anxietyLevelBefore || 0), 0) / trackings.length
+      : 0;
+    const avgAnxietyAfter = trackings.length > 0
+      ? trackings.reduce((sum, t) => sum + (t.anxietyLevelAfter || 0), 0) / trackings.length
+      : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        trends,
+        stats: {
+          totalTrackings: trackings.length,
+          avgConfidenceBefore: Math.round(avgConfidenceBefore * 10) / 10,
+          avgConfidenceAfter: Math.round(avgConfidenceAfter * 10) / 10,
+          avgAnxietyBefore: Math.round(avgAnxietyBefore * 10) / 10,
+          avgAnxietyAfter: Math.round(avgAnxietyAfter * 10) / 10,
+          confidenceImprovement: Math.round((avgConfidenceAfter - avgConfidenceBefore) * 10) / 10,
+          anxietyReduction: Math.round((avgAnxietyBefore - avgAnxietyAfter) * 10) / 10
+        }
+      }
+    });
+  } catch (error) {
+    console.error("[Get Interview Confidence Trends Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview confidence trends"
+    );
+  }
+};
+
+/**
+ * Link mock practice to real interview
+ * POST /api/ai/interview-practice/link
+ */
+export const linkPracticeToInterview = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const {
+      mockSessionId,
+      realInterviewId,
+      jobId,
+      practiceScore
+    } = req.body;
+
+    if (!jobId) {
+      sendErrorResponse(res, 400, "BAD_REQUEST", "jobId is required");
+      return;
+    }
+
+    // Get real interview outcome if available
+    const interview = realInterviewId 
+      ? await prisma.interviews.findUnique({
+          where: { id: realInterviewId },
+          include: {
+            job_opportunity: {
+              select: {
+                currentStatus: true
+              }
+            }
+          }
+        })
+      : null;
+
+    const realInterviewOutcome = interview?.job_opportunity?.currentStatus === 'offer' 
+      ? 'offer' 
+      : interview?.job_opportunity?.currentStatus === 'rejected'
+      ? 'rejected'
+      : interview?.status === 'completed'
+      ? 'completed'
+      : null;
+
+    const link = await prisma.interviewPracticeLink.create({
+      data: {
+        userId,
+        mockSessionId,
+        realInterviewId,
+        jobId,
+        practiceScore,
+        realInterviewOutcome,
+        improvementDelta: practiceScore && realInterviewOutcome === 'offer' ? 20 : null
+      }
+    });
+
+    res.status(201).json({ success: true, data: link });
+  } catch (error) {
+    console.error("[Link Practice to Interview Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to link practice to interview"
+    );
+  }
+};
+
+/**
+ * Get practice to interview correlation
+ * GET /api/ai/interview-practice/correlation
+ */
+export const getPracticeInterviewCorrelation = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+
+    const links = await prisma.interviewPracticeLink.findMany({
+      where: { userId },
+      include: {
+        realInterview: {
+          include: {
+            job_opportunity: {
+              select: {
+                title: true,
+                company: true,
+                currentStatus: true
+              }
+            }
+          }
+        },
+        jobOpportunity: {
+          select: {
+            title: true,
+            company: true
+          }
+        }
+      }
+    });
+
+    const withOutcomes = links.filter(l => l.realInterviewOutcome);
+    const offers = withOutcomes.filter(l => l.realInterviewOutcome === 'offer').length;
+    const practiceScoreAvg = links.length > 0
+      ? links.reduce((sum, l) => sum + (l.practiceScore || 0), 0) / links.length
+      : 0;
+    const offerRate = withOutcomes.length > 0
+      ? (offers / withOutcomes.length) * 100
+      : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalLinks: links.length,
+        withOutcomes: withOutcomes.length,
+        offers,
+        offerRate: Math.round(offerRate * 100) / 100,
+        averagePracticeScore: Math.round(practiceScoreAvg * 10) / 10,
+        links: links.map(l => ({
+          id: l.id,
+          practiceScore: l.practiceScore,
+          outcome: l.realInterviewOutcome,
+          job: l.jobOpportunity
+        }))
+      }
+    });
+  } catch (error) {
+    console.error("[Get Practice Interview Correlation Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get practice interview correlation"
+    );
+  }
+};
+
+/**
+ * Get strongest and weakest interview areas
+ * GET /api/ai/interview-analytics/strengths-weaknesses
+ */
+export const getInterviewStrengthsWeaknesses = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Get interview response practices grouped by category
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    // Calculate average scores by category
+    const categoryScores: Record<string, { total: number; count: number; avgScore: number }> = {
+      technical: { total: 0, count: 0, avgScore: 0 },
+      behavioral: { total: 0, count: 0, avgScore: 0 },
+      cultural: { total: 0, count: 0, avgScore: 0 },
+      situational: { total: 0, count: 0, avgScore: 0 }
+    };
+
+    practices.forEach(practice => {
+      const category = practice.questionCategory.toLowerCase();
+      if (categoryScores[category]) {
+        categoryScores[category].total += practice.score;
+        categoryScores[category].count += 1;
+      }
+    });
+
+    // Calculate averages
+    Object.keys(categoryScores).forEach(category => {
+      const data = categoryScores[category];
+      data.avgScore = data.count > 0 ? Math.round(data.total / data.count) : 0;
+    });
+
+    // Get interview format performance
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { userId },
+      include: {
+        applicationHistory: {
+          orderBy: { timestamp: 'asc' }
+        }
+      }
+    });
+
+    const formatPerformance: Record<string, { total: number; offers: number; successRate: number }> = {
+      phone: { total: 0, offers: 0, successRate: 0 },
+      video: { total: 0, offers: 0, successRate: 0 },
+      onsite: { total: 0, offers: 0, successRate: 0 },
+      hybrid: { total: 0, offers: 0, successRate: 0 }
+    };
+
+    // Get interview insights to determine format
+    const jobIds = jobs.map(j => j.id);
+    const insights = await prisma.interviews.findMany({
+      where: { job_id: { in: jobIds } }
+    });
+    const insightsMap = new Map(insights.map(i => [i.job_id, i]));
+
+    jobs.forEach(job => {
+      const insight = insightsMap.get(job.id);
+      const format = insight?.interview_type?.toLowerCase() || 'phone';
+      
+      if (formatPerformance[format]) {
+        formatPerformance[format].total += 1;
+        if (job.currentStatus === 'offer') {
+          formatPerformance[format].offers += 1;
+        }
+      }
+    });
+
+    // Calculate success rates
+    Object.keys(formatPerformance).forEach(format => {
+      const data = formatPerformance[format];
+      data.successRate = data.total > 0 ? Math.round((data.offers / data.total) * 100) : 0;
+    });
+
+    // Get feedback themes to identify common issues
+    const feedbackThemes = await prisma.interviewFeedbackTheme.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 50
+    });
+
+    // Count theme frequencies
+    const themeCounts: Record<string, number> = {};
+    feedbackThemes.forEach(theme => {
+      const themeName = (theme as any).theme || 'other';
+      themeCounts[themeName] = (themeCounts[themeName] || 0) + 1;
+    });
+
+    // Identify strongest and weakest areas
+    const categoryArray = Object.entries(categoryScores)
+      .map(([category, data]) => ({
+        category: category.charAt(0).toUpperCase() + category.slice(1),
+        avgScore: data.avgScore,
+        count: data.count
+      }))
+      .filter(item => item.count > 0)
+      .sort((a, b) => b.avgScore - a.avgScore);
+
+    const formatArray = Object.entries(formatPerformance)
+      .map(([format, data]) => ({
+        format: format.charAt(0).toUpperCase() + format.slice(1),
+        successRate: data.successRate,
+        total: data.total
+      }))
+      .filter(item => item.total > 0)
+      .sort((a, b) => b.successRate - a.successRate);
+
+    const strongestCategories = categoryArray.slice(0, 2);
+    const weakestCategories = categoryArray.slice(-2).reverse();
+    const strongestFormats = formatArray.slice(0, 2);
+    const weakestFormats = formatArray.slice(-2).reverse();
+
+    res.status(200).json({
+      success: true,
+      data: {
+        byCategory: {
+          strongest: strongestCategories,
+          weakest: weakestCategories,
+          all: categoryArray
+        },
+        byFormat: {
+          strongest: strongestFormats,
+          weakest: weakestFormats,
+          all: formatArray
+        },
+        feedbackThemes: Object.entries(themeCounts)
+          .map(([theme, count]) => ({ theme, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5)
+      }
+    });
+  } catch (error) {
+    console.error("[Get Interview Strengths Weaknesses Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview strengths and weaknesses"
+    );
+  }
+};
+
+/**
+ * Get skills demand analysis
+ * GET /api/ai/skills-demand-analysis
+ */
+export const getSkillsDemandAnalysis = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    // Get all job opportunities with descriptions
+    const jobs = await prisma.jobOpportunity.findMany({
+      where: { 
+        userId,
+        description: { not: null }
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        industry: true,
+        company: true
+      }
+    });
+
+    // Extract skills from job descriptions
+    const skillCounts: Record<string, { count: number; jobs: string[]; industries: Set<string> }> = {};
+    
+    // Common skills to look for (case-insensitive)
+    // Expanded list covering more technologies and frameworks
+    const commonSkills = [
+      // Programming Languages
+      'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'C#', 'C', 'Go', 'Golang',
+      'Rust', 'Ruby', 'PHP', 'Swift', 'Kotlin', 'Scala', 'R', 'MATLAB', 'Perl',
+      'Shell', 'Bash', 'PowerShell', 'Lua', 'Haskell', 'Erlang', 'Elixir',
+      // Web Technologies
+      'HTML', 'HTML5', 'CSS', 'CSS3', 'SASS', 'SCSS', 'Less', 'Webpack', 'Vite',
+      'React', 'Vue.js', 'Vue', 'Angular', 'Next.js', 'Nuxt.js', 'Svelte',
+      'jQuery', 'Bootstrap', 'Tailwind CSS', 'Material-UI', 'Ant Design',
+      // Backend & Frameworks
+      'Node.js', 'Node', 'Express', 'NestJS', 'Fastify', 'Koa', 'Hapi',
+      'Django', 'Flask', 'FastAPI', 'Tornado', 'Pyramid', 'Bottle',
+      'Spring', 'Spring Boot', 'Spring MVC', 'Hibernate', 'Struts',
+      'ASP.NET', '.NET', 'ASP.NET Core', 'Entity Framework',
+      'Laravel', 'Symfony', 'CodeIgniter', 'Zend', 'Yii',
+      'Ruby on Rails', 'Rails', 'Sinatra', 'Grape',
+      // Databases
+      'SQL', 'MySQL', 'PostgreSQL', 'Postgres', 'SQLite', 'SQL Server',
+      'MongoDB', 'Mongo', 'Cassandra', 'CouchDB', 'DynamoDB',
+      'Redis', 'Memcached', 'Elasticsearch', 'Solr',
+      'Oracle', 'DB2', 'MariaDB', 'Neo4j', 'InfluxDB',
+      // Cloud & DevOps
+      'AWS', 'Amazon Web Services', 'EC2', 'S3', 'Lambda', 'CloudFormation',
+      'Azure', 'Microsoft Azure', 'GCP', 'Google Cloud', 'Google Cloud Platform',
+      'Docker', 'Kubernetes', 'K8s', 'Terraform', 'Ansible', 'Chef', 'Puppet',
+      'Jenkins', 'GitLab CI', 'GitHub Actions', 'CircleCI', 'Travis CI',
+      'CI/CD', 'Continuous Integration', 'Continuous Deployment',
+      // Tools & Version Control
+      'Git', 'GitHub', 'GitLab', 'Bitbucket', 'SVN', 'Mercurial',
+      'JIRA', 'Confluence', 'Trello', 'Asana', 'Monday.com',
+      // APIs & Protocols
+      'REST', 'RESTful', 'GraphQL', 'gRPC', 'SOAP', 'WebSocket',
+      'API', 'REST API', 'GraphQL API', 'Microservices',
+      // Testing
+      'Testing', 'Unit Testing', 'Integration Testing', 'E2E Testing',
+      'Jest', 'Mocha', 'Chai', 'Jasmine', 'Cypress', 'Selenium',
+      'Pytest', 'Unittest', 'JUnit', 'TestNG', 'RSpec',
+      // Data Science & ML
+      'Machine Learning', 'ML', 'Deep Learning', 'AI', 'Artificial Intelligence',
+      'Data Science', 'Data Analysis', 'Data Engineering', 'ETL',
+      'TensorFlow', 'PyTorch', 'Keras', 'Scikit-learn', 'Pandas', 'NumPy',
+      'Matplotlib', 'Seaborn', 'Jupyter', 'Tableau', 'Power BI',
+      // Mobile
+      'React Native', 'Flutter', 'Ionic', 'Xamarin', 'Cordova',
+      'iOS', 'Android', 'SwiftUI', 'UIKit',
+      // System & Architecture
+      'System Design', 'Distributed Systems', 'Microservices Architecture',
+      'Data Structures', 'Algorithms', 'Object-Oriented Programming', 'OOP',
+      'Design Patterns', 'SOLID Principles', 'Clean Architecture',
+      // Methodologies
+      'Agile', 'Scrum', 'Kanban', 'Waterfall', 'DevOps', 'SRE',
+      'TDD', 'Test-Driven Development', 'BDD', 'Behavior-Driven Development',
+      // Other Technologies
+      'Linux', 'Unix', 'Windows', 'macOS', 'Kubernetes', 'Helm',
+      'Nginx', 'Apache', 'Tomcat', 'IIS',
+      'WebSocket', 'Socket.io', 'Server-Sent Events',
+      'OAuth', 'JWT', 'Authentication', 'Authorization',
+      'Blockchain', 'Ethereum', 'Solidity', 'Smart Contracts',
+      'GraphQL', 'Apollo', 'Relay',
+      // Additional Programming Languages
+      'Dart', 'Clojure', 'F#', 'OCaml', 'Prolog', 'Fortran', 'COBOL', 'Assembly',
+      'VHDL', 'Verilog', 'SystemVerilog', 'TCL', 'Groovy', 'Crystal', 'Nim',
+      'Zig', 'V', 'Julia', 'Wolfram', 'Maxima', 'Sage', 'Octave',
+      // Additional Frontend Technologies
+      'Ember.js', 'Backbone.js', 'Meteor', 'Meteor.js', 'Polymer', 'Lit',
+      'Stencil', 'Alpine.js', 'Stimulus', 'Mithril', 'Preact', 'Inferno',
+      'Remix', 'Astro', 'Solid.js', 'Qwik', 'SvelteKit', 'Gatsby',
+      'Redux', 'MobX', 'Zustand', 'Recoil', 'Jotai', 'Valtio',
+      'React Query', 'TanStack Query', 'SWR', 'Apollo Client', 'Relay',
+      'Storybook', 'Framer Motion', 'GSAP', 'Three.js', 'D3.js', 'Chart.js',
+      'Recharts', 'Victory', 'ApexCharts', 'Highcharts',
+      'Styled Components', 'Emotion', 'CSS Modules', 'PostCSS',
+      'Parcel', 'Rollup', 'esbuild', 'SWC', 'Turbo', 'Turborepo',
+      // Additional Backend Technologies
+      'Phoenix', 'Elixir', 'Play Framework', 'Akka', 'Vert.x',
+      'Quarkus', 'Micronaut', 'Grails', 'Dropwizard', 'Jersey',
+      'Gin', 'Echo', 'Fiber', 'Iris', 'Beego', 'Buffalo',
+      'Sanic', 'Quart', 'Bottle', 'CherryPy', 'Web2py',
+      'AdonisJS', 'Feathers', 'LoopBack', 'Sails.js', 'Meteor',
+      'Strapi', 'Ghost', 'Keystone', 'Directus', 'Payload',
+      'tRPC', 'Prisma', 'TypeORM', 'Sequelize', 'Mongoose',
+      'Drizzle', 'Kysely', 'MikroORM', 'Objection.js',
+      // Additional Databases & Data Stores
+      'Firebase', 'Firestore', 'Supabase', 'Appwrite', 'Hasura',
+      'Fauna', 'PlanetScale', 'CockroachDB', 'TimescaleDB',
+      'ClickHouse', 'Snowflake', 'BigQuery', 'Redshift', 'Databricks',
+      'Hive', 'Impala', 'Presto', 'Trino', 'Spark', 'Apache Spark',
+      'Kafka', 'Apache Kafka', 'RabbitMQ', 'ActiveMQ', 'NATS',
+      'Pulsar', 'Apache Pulsar', 'ZeroMQ', 'MQTT',
+      'ArangoDB', 'RavenDB', 'Couchbase', 'Riak', 'Voldemort',
+      'HBase', 'Accumulo', 'Cassandra', 'ScyllaDB',
+      // Additional Cloud Services
+      'Vercel', 'Netlify', 'Heroku', 'Railway', 'Render', 'Fly.io',
+      'DigitalOcean', 'Linode', 'Vultr', 'Hetzner',
+      'Cloudflare', 'Fastly', 'Akamai', 'BunnyCDN',
+      'VPC', 'Route 53', 'CloudFront', 'API Gateway', 'AppSync',
+      'ECS', 'EKS', 'Fargate', 'Elastic Beanstalk', 'Lightsail',
+      'RDS', 'Aurora', 'DocumentDB', 'ElastiCache', 'Redshift',
+      'SageMaker', 'Rekognition', 'Comprehend', 'Transcribe',
+      'Cloud Functions', 'Cloud Run', 'App Engine', 'Cloud Build',
+      'Cloud Storage', 'Cloud SQL', 'Cloud Spanner', 'Bigtable',
+      'Cloud Pub/Sub', 'Cloud Tasks', 'Cloud Scheduler',
+      'Azure Functions', 'Azure App Service', 'Azure Container Instances',
+      'Azure Kubernetes Service', 'AKS', 'Azure DevOps',
+      'Azure Cosmos DB', 'Azure Blob Storage', 'Azure SQL Database',
+      // Additional DevOps & Infrastructure
+      'Nomad', 'Consul', 'Vault', 'Boundary', 'Waypoint',
+      'Pulumi', 'CloudFormation', 'CDK', 'AWS CDK', 'Serverless Framework',
+      'SAM', 'Zappa', 'Chalice', 'Vercel', 'Netlify Functions',
+      'Prometheus', 'Grafana', 'Loki', 'Tempo', 'Jaeger',
+      'ELK Stack', 'Elasticsearch', 'Logstash', 'Kibana',
+      'Splunk', 'Datadog', 'New Relic', 'AppDynamics', 'Dynatrace',
+      'Sentry', 'Rollbar', 'Bugsnag', 'Honeybadger',
+      'PagerDuty', 'Opsgenie', 'VictorOps', 'OnPage',
+      'Istio', 'Linkerd', 'Envoy', 'Traefik', 'HAProxy',
+      'Kong', 'Tyk', 'Apigee', 'MuleSoft', 'WSO2',
+      'ArgoCD', 'Flux', 'Helmfile', 'Kustomize',
+      'Bazel', 'Buck', 'Pants', 'Gradle', 'Maven', 'Ant',
+      'Nix', 'Guix', 'Homebrew', 'Chocolatey',
+      // Additional Testing Tools
+      'Playwright', 'Puppeteer', 'TestCafe', 'WebdriverIO',
+      'Appium', 'Espresso', 'XCUITest', 'Detox',
+      'Vitest', 'Vitest', 'AVA', 'Tape', 'QUnit',
+      'Karma', 'Protractor', 'Nightwatch.js',
+      'Robot Framework', 'Cucumber', 'Gherkin', 'SpecFlow',
+      'Gatling', 'JMeter', 'Locust', 'Artillery', 'k6',
+      'Postman', 'Insomnia', 'REST Client', 'HTTPie', 'curl',
+      'Newman', 'Bruno', 'Thunder Client',
+      // Additional Data Science & ML Tools
+      'XGBoost', 'LightGBM', 'CatBoost', 'H2O', 'MLflow',
+      'Kubeflow', 'Weights & Biases', 'Comet', 'Neptune',
+      'OpenCV', 'Pillow', 'scikit-image', 'Mahotas',
+      'NLTK', 'spaCy', 'Gensim', 'Transformers', 'Hugging Face',
+      'LangChain', 'LlamaIndex', 'Pinecone', 'Weaviate', 'Milvus',
+      'MLOps', 'Feature Store', 'Model Serving', 'Model Monitoring',
+      'Airflow', 'Prefect', 'Dagster', 'Luigi', 'Kedro',
+      'dbt', 'Great Expectations', 'Monte Carlo', 'Datafold',
+      'Fivetran', 'Stitch', 'Segment', 'RudderStack',
+      'Looker', 'Mode', 'Metabase', 'Redash', 'Superset',
+      'Qlik', 'Sisense', 'ThoughtSpot', 'Domo',
+      // Additional Mobile Technologies
+      'NativeScript', 'Kotlin Multiplatform', 'KMM',
+      'Expo', 'Ionic Capacitor', 'Capacitor',
+      'Progressive Web App', 'PWA', 'WebAssembly', 'WASM',
+      'Unity', 'Unreal Engine', 'Godot', 'Cocos2d',
+      // Security Technologies
+      'OWASP', 'Penetration Testing', 'Pen Testing',
+      'Burp Suite', 'OWASP ZAP', 'Nmap', 'Wireshark',
+      'SonarQube', 'Snyk', 'Dependabot', 'WhiteSource',
+      'Vault', 'HashiCorp Vault', 'CyberArk', 'Keycloak',
+      'Okta', 'Auth0', 'Ping Identity', 'ForgeRock',
+      'SSL', 'TLS', 'mTLS', 'Certificate Management',
+      'SIEM', 'SOC', 'Threat Detection', 'Vulnerability Scanning',
+      'SAST', 'DAST', 'IAST', 'SCA',
+      // Monitoring & Observability
+      'OpenTelemetry', 'OpenTracing', 'OpenCensus',
+      'Honeycomb', 'Lightstep', 'Coralogix',
+      'CloudWatch', 'CloudTrail', 'X-Ray',
+      'Azure Monitor', 'Application Insights',
+      'Stackdriver', 'Cloud Monitoring', 'Cloud Logging',
+      // Build & Package Management
+      'npm', 'yarn', 'pnpm', 'npm', 'Bun',
+      'pip', 'conda', 'poetry', 'pipenv',
+      'Composer', 'Packagist',
+      'NuGet', 'Paket',
+      'Cargo', 'Crates.io',
+      'RubyGems', 'Bundler',
+      'Maven Central', 'Gradle', 'SBT',
+      'Go Modules', 'dep',
+      // Design & UI/UX Tools
+      'Figma', 'Sketch', 'Adobe XD', 'InVision', 'Framer',
+      'Principle', 'Origami', 'ProtoPie',
+      'Zeplin', 'Abstract', 'Component Library',
+      'Design Systems', 'Storybook', 'Chromatic',
+      // Business & Domain Terms
+      'FinTech', 'HealthTech', 'EdTech', 'PropTech',
+      'E-commerce', 'Ecommerce', 'Payment Processing',
+      'Stripe', 'PayPal', 'Square', 'Braintree',
+      'Shopify', 'WooCommerce', 'Magento', 'BigCommerce',
+      'Salesforce', 'HubSpot', 'Marketo', 'Pardot',
+      'Zendesk', 'Intercom', 'Drift', 'Crisp',
+      'Slack', 'Microsoft Teams', 'Discord', 'Zoom',
+      'Workday', 'BambooHR', 'Greenhouse', 'Lever',
+      // Additional Methodologies & Practices
+      'Lean', 'Six Sigma', 'Kaizen', 'PDCA',
+      'Pair Programming', 'Code Review', 'Pull Requests',
+      'Feature Flags', 'A/B Testing', 'Canary Deployments',
+      'Blue-Green Deployment', 'Rolling Deployment',
+      'Infrastructure as Code', 'IaC', 'GitOps',
+      'Site Reliability Engineering', 'SRE',
+      'Chaos Engineering', 'Disaster Recovery',
+      'Business Continuity', 'High Availability', 'HA',
+      'Load Balancing', 'Auto Scaling', 'Circuit Breaker',
+      // Additional Soft Skills
+      'Communication', 'Leadership', 'Problem Solving', 'Teamwork',
+      'Project Management', 'Product Management', 'Stakeholder Management',
+      'Time Management', 'Critical Thinking', 'Analytical Thinking',
+      'Creativity', 'Innovation', 'Adaptability', 'Flexibility',
+      'Mentoring', 'Coaching', 'Public Speaking', 'Presentation Skills',
+      'Negotiation', 'Conflict Resolution', 'Emotional Intelligence',
+      'Cross-functional Collaboration', 'Remote Work', 'Distributed Teams',
+      'Customer Focus', 'User Experience', 'UX', 'User Interface', 'UI',
+      'Business Acumen', 'Strategic Thinking', 'Data-Driven Decision Making'
+    ];
+
+    jobs.forEach(job => {
+      if (!job.description) return;
+      
+      const description = job.description.toLowerCase();
+      const jobSkills: string[] = [];
+
+      commonSkills.forEach(skill => {
+        const skillLower = skill.toLowerCase();
+        // More flexible matching: try word boundaries first, then substring if needed
+        // Escape special regex characters
+        const escapedSkill = skillLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        
+        // Try word boundary match first (more precise)
+        let regex = new RegExp(`\\b${escapedSkill}\\b`, 'i');
+        let found = regex.test(description);
+        
+        // If not found and skill is a single word or common abbreviation, try substring
+        if (!found && (skill.split(' ').length === 1 || skill.length <= 5)) {
+          // For short skills or single words, allow substring matching
+          regex = new RegExp(escapedSkill, 'i');
+          found = regex.test(description);
+        }
+        
+        if (found) {
+          if (!skillCounts[skill]) {
+            skillCounts[skill] = { count: 0, jobs: [], industries: new Set() };
+          }
+          if (!jobSkills.includes(skill)) {
+            skillCounts[skill].count += 1;
+            skillCounts[skill].jobs.push(job.title);
+            if (job.industry) {
+              skillCounts[skill].industries.add(job.industry);
+            }
+            jobSkills.push(skill);
+          }
+        }
+      });
+    });
+
+    // Convert to array and sort by frequency
+    const skillsArray = Object.entries(skillCounts)
+      .map(([skill, data]) => ({
+        skill,
+        demandCount: data.count,
+        demandPercentage: Math.round((data.count / jobs.length) * 100),
+        jobTitles: [...new Set(data.jobs)].slice(0, 5), // Unique job titles, max 5
+        industries: Array.from(data.industries),
+        frequency: data.count / jobs.length
+      }))
+      .sort((a, b) => b.demandCount - a.demandCount);
+
+    // Get user's current skills for comparison
+    const userSkills = await prisma.skill.findMany({
+      where: { userId },
+      select: { skillName: true }
+    });
+    const userSkillNames = new Set(userSkills.map(s => s.skillName.toLowerCase()));
+
+    // Categorize skills
+    const categorizedSkills = {
+      inDemand: skillsArray.filter(s => userSkillNames.has(s.skill.toLowerCase())),
+      missing: skillsArray.filter(s => !userSkillNames.has(s.skill.toLowerCase())),
+      topDemanded: skillsArray.slice(0, 20)
+    };
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalJobsAnalyzed: jobs.length,
+        skills: categorizedSkills,
+        summary: {
+          totalUniqueSkills: skillsArray.length,
+          averageSkillsPerJob: jobs.length > 0 ? (skillsArray.reduce((sum, s) => sum + s.demandCount, 0) / jobs.length).toFixed(1) : '0',
+          topSkills: skillsArray.slice(0, 10).map(s => s.skill)
+        }
+      }
+    });
+  } catch (error) {
+    console.error("[Get Skills Demand Analysis Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get skills demand analysis"
+    );
+  }
+};
+
+/**
+ * Save job search activity log
+ * POST /api/ai/time-management/activity
+ */
+export const saveJobSearchActivity = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    const {
+      activityType,
+      activityDate,
+      timeSpentMinutes,
+      jobId,
+      description,
+      outcome
+    } = req.body;
+
+    // Validate required fields
+    if (!activityType || !activityDate || timeSpentMinutes === undefined) {
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "activityType, activityDate, and timeSpentMinutes are required");
+      return;
+    }
+
+    // Validate activity type
+    const validActivityTypes = [
+      'application', 'interview_prep', 'research', 'resume_writing',
+      'cover_letter', 'networking', 'skills_learning', 'company_research',
+      'interview_practice', 'follow_up', 'other'
+    ];
+    if (!validActivityTypes.includes(activityType)) {
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", `activityType must be one of: ${validActivityTypes.join(', ')}`);
+      return;
+    }
+
+    // Validate time spent
+    if (timeSpentMinutes < 0) {
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "timeSpentMinutes must be >= 0");
+      return;
+    }
+
+    // Validate outcome if provided
+    if (outcome && !['positive', 'neutral', 'negative', 'pending'].includes(outcome)) {
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "outcome must be one of: positive, neutral, negative, pending");
+      return;
+    }
+
+    const activity = await prisma.jobSearchActivityLog.create({
+      data: {
+        userId,
+        activityType,
+        activityDate: new Date(activityDate),
+        timeSpentMinutes: parseInt(timeSpentMinutes),
+        jobId: jobId || null,
+        description: description || null,
+        outcome: outcome || null
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: activity
+    });
+  } catch (error) {
+    console.error("[Save Job Search Activity Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to save job search activity"
+    );
+  }
+};
+
+/**
+ * Get time management analytics
+ * GET /api/ai/time-management/analytics?days=30
+ */
+export const getTimeManagementAnalytics = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    const days = parseInt(req.query.days as string) || 30;
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    // Get all activities in the timeframe
+    const activities = await prisma.jobSearchActivityLog.findMany({
+      where: {
+        userId,
+        activityDate: { gte: startDate }
+      },
+      include: {
+        jobOpportunity: {
+          select: {
+            id: true,
+            title: true,
+            company: true,
+            currentStatus: true
+          }
+        }
+      },
+      orderBy: { activityDate: 'desc' }
+    });
+
+    // Calculate totals
+    const totalTimeMinutes = activities.reduce((sum: number, a: any) => sum + a.timeSpentMinutes, 0);
+    const totalTimeHours = totalTimeMinutes / 60;
+    const totalActivities = activities.length;
+
+    // Get job outcomes for correlation analysis
+    const activityOutcomeCorrelation: Record<string, {
+      positiveOutcomes: number;
+      totalOutcomes: number;
+      successRate: number;
+      avgTimeToOutcome: number;
+    }> = {};
+
+    // Initialize correlation for all activity types
+    activities.forEach((activity: any) => {
+      if (!activityOutcomeCorrelation[activity.activityType]) {
+        activityOutcomeCorrelation[activity.activityType] = {
+          positiveOutcomes: 0,
+          totalOutcomes: 0,
+          successRate: 0,
+          avgTimeToOutcome: 0
+        };
+      }
+    });
+
+    // Group by activity type
+    const byActivityType: Record<string, {
+      totalMinutes: number;
+      totalHours: number;
+      count: number;
+      avgMinutes: number;
+      outcomes: Record<string, number>;
+    }> = {};
+
+    activities.forEach((activity: any) => {
+      if (!byActivityType[activity.activityType]) {
+        byActivityType[activity.activityType] = {
+          totalMinutes: 0,
+          totalHours: 0,
+          count: 0,
+          avgMinutes: 0,
+          outcomes: {}
+        };
+      }
+      const typeData = byActivityType[activity.activityType];
+      typeData.totalMinutes += activity.timeSpentMinutes;
+      typeData.count += 1;
+      if (activity.outcome) {
+        typeData.outcomes[activity.outcome] = (typeData.outcomes[activity.outcome] || 0) + 1;
+      }
+
+      // Track activity-to-outcome correlation
+      if (activity.jobId) {
+        activityOutcomeCorrelation[activity.activityType].totalOutcomes++;
+      }
+    });
+
+    // Calculate averages and hours
+    Object.keys(byActivityType).forEach(type => {
+      const data = byActivityType[type];
+      data.totalHours = data.totalMinutes / 60;
+      data.avgMinutes = data.count > 0 ? Math.round(data.totalMinutes / data.count) : 0;
+    });
+
+    // Group by date (daily totals)
+    const byDate: Record<string, {
+      date: string;
+      totalMinutes: number;
+      totalHours: number;
+      activityCount: number;
+      activities: Array<{
+        type: string;
+        minutes: number;
+        description?: string;
+      }>;
+    }> = {};
+
+    activities.forEach(activity => {
+      const dateKey = new Date(activity.activityDate).toISOString().split('T')[0];
+      if (!byDate[dateKey]) {
+        byDate[dateKey] = {
+          date: dateKey,
+          totalMinutes: 0,
+          totalHours: 0,
+          activityCount: 0,
+          activities: []
+        };
+      }
+      const dayData = byDate[dateKey];
+      dayData.totalMinutes += activity.timeSpentMinutes;
+      dayData.totalHours = dayData.totalMinutes / 60;
+      dayData.activityCount += 1;
+      dayData.activities.push({
+        type: activity.activityType,
+        minutes: activity.timeSpentMinutes,
+        description: activity.description || undefined
+      });
+    });
+
+    // Calculate productivity metrics (time per outcome)
+    const positiveOutcomes = activities.filter(a => a.outcome === 'positive').length;
+    const positiveTimeMinutes = activities
+      .filter(a => a.outcome === 'positive')
+      .reduce((sum, a) => sum + a.timeSpentMinutes, 0);
+    const avgTimePerPositiveOutcome = positiveOutcomes > 0
+      ? Math.round(positiveTimeMinutes / positiveOutcomes)
+      : 0;
+
+    // Get jobs with most time invested
+    const timeByJob: Record<string, {
+      jobId: string;
+      jobTitle: string;
+      company: string;
+      totalMinutes: number;
+      totalHours: number;
+      activityCount: number;
+    }> = {};
+
+    activities.forEach(activity => {
+      if (activity.jobId && activity.jobOpportunity) {
+        if (!timeByJob[activity.jobId]) {
+          timeByJob[activity.jobId] = {
+            jobId: activity.jobId,
+            jobTitle: activity.jobOpportunity.title,
+            company: activity.jobOpportunity.company,
+            totalMinutes: 0,
+            totalHours: 0,
+            activityCount: 0
+          };
+        }
+        const jobData = timeByJob[activity.jobId];
+        jobData.totalMinutes += activity.timeSpentMinutes;
+        jobData.totalHours = jobData.totalMinutes / 60;
+        jobData.activityCount += 1;
+      }
+    });
+
+    // Sort by total time
+    const topJobsByTime = Object.values(timeByJob)
+      .sort((a, b) => b.totalMinutes - a.totalMinutes)
+      .slice(0, 10);
+
+    // Calculate weekly averages
+    const weeks = Math.ceil(days / 7);
+    const avgWeeklyHours = weeks > 0 ? totalTimeHours / weeks : 0;
+    const avgDailyHours = days > 0 ? totalTimeHours / days : 0;
+
+    // Calculate optimal schedule patterns
+    const dayOfWeekActivity: Record<number, { totalMinutes: number; count: number; avgMinutes: number }> = {};
+    const hourOfDayActivity: Record<number, { totalMinutes: number; count: number; avgMinutes: number }> = {};
+
+    activities.forEach((activity: any) => {
+      const date = new Date(activity.activityDate);
+      const dayOfWeek = date.getDay(); // 0 = Sunday, 6 = Saturday
+      const hourOfDay = date.getHours();
+
+      // Day of week
+      if (!dayOfWeekActivity[dayOfWeek]) {
+        dayOfWeekActivity[dayOfWeek] = { totalMinutes: 0, count: 0, avgMinutes: 0 };
+      }
+      dayOfWeekActivity[dayOfWeek].totalMinutes += activity.timeSpentMinutes;
+      dayOfWeekActivity[dayOfWeek].count += 1;
+
+      // Hour of day
+      if (!hourOfDayActivity[hourOfDay]) {
+        hourOfDayActivity[hourOfDay] = { totalMinutes: 0, count: 0, avgMinutes: 0 };
+      }
+      hourOfDayActivity[hourOfDay].totalMinutes += activity.timeSpentMinutes;
+      hourOfDayActivity[hourOfDay].count += 1;
+    });
+
+    // Calculate averages
+    Object.keys(dayOfWeekActivity).forEach(day => {
+      const data = dayOfWeekActivity[parseInt(day)];
+      data.avgMinutes = data.count > 0 ? Math.round(data.totalMinutes / data.count) : 0;
+    });
+    Object.keys(hourOfDayActivity).forEach(hour => {
+      const data = hourOfDayActivity[parseInt(hour)];
+      data.avgMinutes = data.count > 0 ? Math.round(data.totalMinutes / data.count) : 0;
+    });
+
+    // Find best day and hour
+    const bestDay = Object.entries(dayOfWeekActivity)
+      .sort(([, a], [, b]) => b.totalMinutes - a.totalMinutes)[0];
+    const bestHour = Object.entries(hourOfDayActivity)
+      .sort(([, a], [, b]) => b.totalMinutes - a.totalMinutes)[0];
+
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    // Generate schedule optimization recommendations
+    const scheduleRecommendations: string[] = [];
+    
+    if (bestDay && bestHour) {
+      scheduleRecommendations.push(
+        `Your most productive day is ${dayNames[parseInt(bestDay[0])]}. Consider scheduling important activities on this day.`
+      );
+      scheduleRecommendations.push(
+        `Your peak productivity hour is ${parseInt(bestHour[0])}:00. Focus on high-value activities during this time.`
+      );
+    }
+
+    if (avgDailyHours > 8) {
+      scheduleRecommendations.push(
+        "You're spending more than 8 hours per day on job search activities. Consider taking breaks to prevent burnout."
+      );
+    } else if (avgDailyHours < 2) {
+      scheduleRecommendations.push(
+        "Consider increasing your daily job search time to 2-4 hours for better results."
+      );
+    }
+
+    // Find most effective activity type (highest success rate)
+    const mostEffectiveActivity = Object.entries(activityOutcomeCorrelation)
+      .filter(([, data]) => data.totalOutcomes > 0)
+      .sort(([, a], [, b]) => b.successRate - a.successRate)[0];
+
+    if (mostEffectiveActivity && mostEffectiveActivity[1].successRate > 50) {
+      scheduleRecommendations.push(
+        `${mostEffectiveActivity[0].replace('_', ' ')} has the highest success rate (${Math.round(mostEffectiveActivity[1].successRate)}%). Consider allocating more time to this activity.`
+      );
+    }
+
+    // Productivity coaching
+    const productivityCoaching: string[] = [];
+    
+    if (positiveOutcomes > 0 && avgTimePerPositiveOutcome > 0) {
+      if (avgTimePerPositiveOutcome > 240) { // More than 4 hours per positive outcome
+        productivityCoaching.push(
+          "You're spending significant time per positive outcome. Consider focusing on higher-quality opportunities."
+        );
+      } else if (avgTimePerPositiveOutcome < 60) { // Less than 1 hour
+        productivityCoaching.push(
+          "Great efficiency! You're generating positive outcomes quickly. Keep up the momentum."
+        );
+      }
+    }
+
+    if (totalActivities > 0) {
+      const positiveRate = (positiveOutcomes / totalActivities) * 100;
+      if (positiveRate < 20) {
+        productivityCoaching.push(
+          "Less than 20% of your activities result in positive outcomes. Consider refining your approach or targeting better opportunities."
+        );
+      } else if (positiveRate > 50) {
+        productivityCoaching.push(
+          "Excellent! Over 50% of your activities result in positive outcomes. You're on the right track."
+        );
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        summary: {
+          totalTimeMinutes,
+          totalTimeHours: Math.round(totalTimeHours * 10) / 10,
+          totalActivities,
+          avgDailyHours: Math.round(avgDailyHours * 10) / 10,
+          avgWeeklyHours: Math.round(avgWeeklyHours * 10) / 10,
+          positiveOutcomes,
+          avgTimePerPositiveOutcome
+        },
+        byActivityType: Object.entries(byActivityType)
+          .map(([type, data]) => ({
+            type,
+            totalMinutes: data.totalMinutes,
+            totalHours: Math.round(data.totalHours * 10) / 10,
+            count: data.count,
+            avgMinutes: data.avgMinutes,
+            outcomes: data.outcomes,
+            percentage: totalTimeMinutes > 0
+              ? Math.round((data.totalMinutes / totalTimeMinutes) * 100)
+              : 0
+          }))
+          .sort((a, b) => b.totalMinutes - a.totalMinutes),
+        byDate: Object.values(byDate)
+          .sort((a, b) => a.date.localeCompare(b.date)),
+        topJobsByTime,
+        recentActivities: activities.slice(0, 20).map((a: any) => ({
+          id: a.id,
+          activityType: a.activityType,
+          activityDate: a.activityDate,
+          timeSpentMinutes: a.timeSpentMinutes,
+          description: a.description,
+          outcome: a.outcome,
+          job: a.jobOpportunity ? {
+            id: a.jobOpportunity.id,
+            title: a.jobOpportunity.title,
+            company: a.jobOpportunity.company
+          } : null
+        })),
+        scheduleOptimization: {
+          bestDay: bestDay ? {
+            dayOfWeek: parseInt(bestDay[0]),
+            dayName: dayNames[parseInt(bestDay[0])],
+            totalMinutes: bestDay[1].totalMinutes,
+            avgMinutes: bestDay[1].avgMinutes,
+            count: bestDay[1].count
+          } : null,
+          bestHour: bestHour ? {
+            hour: parseInt(bestHour[0]),
+            totalMinutes: bestHour[1].totalMinutes,
+            avgMinutes: bestHour[1].avgMinutes,
+            count: bestHour[1].count
+          } : null,
+          dayOfWeekBreakdown: Object.entries(dayOfWeekActivity).map(([day, data]) => ({
+            dayOfWeek: parseInt(day),
+            dayName: dayNames[parseInt(day)],
+            totalMinutes: data.totalMinutes,
+            avgMinutes: data.avgMinutes,
+            count: data.count
+          })),
+          hourOfDayBreakdown: Object.entries(hourOfDayActivity).map(([hour, data]) => ({
+            hour: parseInt(hour),
+            totalMinutes: data.totalMinutes,
+            avgMinutes: data.avgMinutes,
+            count: data.count
+          }))
+        },
+        recommendations: scheduleRecommendations,
+        productivityCoaching: productivityCoaching,
+        activityOutcomeCorrelation: Object.entries(activityOutcomeCorrelation).map(([type, data]) => ({
+          activityType: type,
+          positiveOutcomes: data.positiveOutcomes,
+          totalOutcomes: data.totalOutcomes,
+          successRate: data.successRate
+        }))
+      }
+    });
+  } catch (error) {
+    console.error("[Get Time Management Analytics Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get time management analytics"
+    );
+  }
+};
+
+/**
+ * Get interview feedback themes
+ * GET /api/ai/interview-feedback-themes
+ */
+export const getInterviewFeedbackThemes = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { days = 90 } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - Number(days));
+
+    const themes = await prisma.interviewFeedbackTheme.findMany({
+      where: {
+        userId,
+        createdAt: { gte: startDate }
+      },
+      include: {
+        interview: {
+          include: {
+            job_opportunity: {
+              select: {
+                title: true,
+                company: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    // Group by category
+    const byCategory: Record<string, any[]> = {};
+    themes.forEach(theme => {
+      if (!byCategory[theme.themeCategory]) {
+        byCategory[theme.themeCategory] = [];
+      }
+      byCategory[theme.themeCategory].push(theme);
+    });
+
+    const categoryStats = Object.entries(byCategory).map(([category, items]) => ({
+      category,
+      count: items.length,
+      themes: items.map(t => ({
+        description: t.themeDescription,
+        severity: t.severity,
+        source: t.source
+      }))
+    }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalThemes: themes.length,
+        byCategory: categoryStats,
+        allThemes: themes.map(t => ({
+          id: t.id,
+          category: t.themeCategory,
+          description: t.themeDescription,
+          severity: t.severity,
+          source: t.source,
+          interview: t.interview ? {
+            title: t.interview.job_opportunity?.title,
+            company: t.interview.job_opportunity?.company
+          } : null
+        }))
+      }
+    });
+  } catch (error) {
+    console.error("[Get Interview Feedback Themes Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get interview feedback themes"
+    );
+  }
+};
+
+/**
+ * Get salary progression analytics
+ * GET /api/ai/salary-progression
+ */
+export const getSalaryProgression = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { days = 365 } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - Number(days));
+
+    // Get salary offers from SalaryOffer table
+    const salaryOffers = await prisma.salaryOffer.findMany({
+      where: {
+        userId,
+        offerDate: { gte: startDate }
+      },
+      include: {
+        jobOpportunity: {
+          select: {
+            title: true,
+            company: true,
+            industry: true
+          }
+        }
+      },
+      orderBy: { offerDate: 'asc' }
+    }) as any[];
+
+    // Also get offers from JobOpportunity table (offer_amount field)
+    const jobOffersRaw = await prisma.$queryRaw`
+      SELECT id, title, company, industry, offer_amount, offer_date, offer_received
+      FROM job_opportunity
+      WHERE user_id = ${userId}
+        AND offer_received = true
+        AND offer_date >= ${startDate}
+        AND offer_amount IS NOT NULL
+      ORDER BY offer_date ASC
+    ` as any[];
+    
+    const jobOffers = jobOffersRaw.map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      company: row.company,
+      industry: row.industry,
+      offer_amount: row.offer_amount,
+      offer_date: row.offer_date,
+      offer_received: row.offer_received
+    }));
+
+    // Combine both sources, converting JobOpportunity offers to SalaryOffer format
+    const combinedOffers = [...salaryOffers];
+    
+    for (const jobOffer of jobOffers) {
+      // Check if this job already has a SalaryOffer record
+      const existingOffer = salaryOffers.find((so: any) => so.jobId === jobOffer.id);
+      if (!existingOffer && jobOffer.offer_date && jobOffer.offer_amount) {
+        // Create a virtual offer object from JobOpportunity data
+        combinedOffers.push({
+          id: `job_${jobOffer.id}`,
+          userId: userId,
+          jobId: jobOffer.id,
+          baseSalary: jobOffer.offer_amount,
+          totalCompensation: jobOffer.offer_amount,
+          offerDate: jobOffer.offer_date,
+          jobOpportunity: {
+            title: jobOffer.title,
+            company: jobOffer.company,
+            industry: jobOffer.industry
+          },
+          // Set defaults for missing fields
+          bonusAmount: null,
+          equityValue: null,
+          benefitsValue: null,
+          negotiationAttempted: false,
+          negotiationSuccessful: false,
+          offerAccepted: false,
+          offerDeclined: false
+        });
+      }
+    }
+
+    // Sort by offer date
+    combinedOffers.sort((a: any, b: any) => {
+      const dateA = new Date(a.offerDate).getTime();
+      const dateB = new Date(b.offerDate).getTime();
+      return dateA - dateB;
+    });
+
+    const offers = combinedOffers;
+
+    if (offers.length === 0) {
+      res.status(200).json({
+        success: true,
+        data: {
+          offers: [],
+          progression: [],
+          stats: {
+            averageBaseSalary: 0,
+            averageTotalComp: 0,
+            highestOffer: 0,
+            negotiationSuccessRate: 0
+          },
+          marketPosition: null,
+          benefitsTrends: {
+            averageBenefitsValue: 0,
+            benefitsGrowthRate: 0,
+            benefitsAsPercentOfTotal: 0,
+            trend: 'stable' as const
+          },
+          careerProgression: {
+            roleLevelProgression: [],
+            progressionImpact: 0,
+            levelIncreaseCount: 0,
+            averageIncreasePerLevel: 0
+          },
+          recommendations: [],
+          timingInsights: {
+            bestTimeToMove: '',
+            averageTimeBetweenOffers: 0,
+            salaryGrowthRate: 0,
+            recommendedNextMove: ''
+          }
+        }
+      });
+      return;
+    }
+
+    // Calculate progression
+    const progression = offers.map((offer: any, index: number) => ({
+      date: offer.offerDate,
+      baseSalary: Number(offer.baseSalary),
+      totalCompensation: Number(offer.totalCompensation),
+      benefitsValue: offer.benefitsValue ? Number(offer.benefitsValue) : 0,
+      equityValue: offer.equityValue ? Number(offer.equityValue) : 0,
+      bonusAmount: offer.bonusAmount ? Number(offer.bonusAmount) : 0,
+      roleLevel: offer.roleLevel || 'unknown',
+      increase: index > 0 
+        ? Number(offer.baseSalary) - Number(offers[index - 1].baseSalary)
+        : 0,
+      increasePercent: index > 0 && Number(offers[index - 1].baseSalary) > 0
+        ? ((Number(offer.baseSalary) - Number(offers[index - 1].baseSalary)) / Number(offers[index - 1].baseSalary)) * 100
+        : 0
+    }));
+
+    // Calculate benefits trends
+    const benefitsTrends = {
+      averageBenefitsValue: 0,
+      benefitsGrowthRate: 0,
+      benefitsAsPercentOfTotal: 0,
+      trend: 'stable' as 'increasing' | 'decreasing' | 'stable'
+    };
+    
+    const offersWithBenefits = offers.filter((o: any) => o.benefitsValue && Number(o.benefitsValue) > 0);
+    if (offersWithBenefits.length > 0) {
+      const benefitsValues = offersWithBenefits.map((o: any) => Number(o.benefitsValue!));
+      benefitsTrends.averageBenefitsValue = benefitsValues.reduce((a: number, b: number) => a + b, 0) / benefitsValues.length;
+      
+      if (offersWithBenefits.length > 1) {
+        const firstBenefits = Number((offersWithBenefits[0] as any).benefitsValue!);
+        const lastBenefits = Number((offersWithBenefits[offersWithBenefits.length - 1] as any).benefitsValue!);
+        benefitsTrends.benefitsGrowthRate = firstBenefits > 0 
+          ? ((lastBenefits - firstBenefits) / firstBenefits) * 100 
+          : 0;
+        benefitsTrends.trend = benefitsTrends.benefitsGrowthRate > 5 ? 'increasing' 
+          : benefitsTrends.benefitsGrowthRate < -5 ? 'decreasing' 
+          : 'stable';
+      }
+      
+      const totalComps = offersWithBenefits.map((o: any) => Number(o.totalCompensation));
+      const totalBenefits = benefitsValues.reduce((a: number, b: number) => a + b, 0);
+      const totalCompSum = totalComps.reduce((a: number, b: number) => a + b, 0);
+      benefitsTrends.benefitsAsPercentOfTotal = totalCompSum > 0 
+        ? (totalBenefits / totalCompSum) * 100 
+        : 0;
+    }
+
+    // Calculate career progression impact
+    const careerProgression = {
+      roleLevelProgression: [] as Array<{ roleLevel: string; averageSalary: number; offerCount: number }>,
+      progressionImpact: 0,
+      levelIncreaseCount: 0,
+      averageIncreasePerLevel: 0
+    };
+
+    const roleLevelGroups = new Map<string, number[]>();
+    offers.forEach((offer: any) => {
+      if (offer.roleLevel) {
+        if (!roleLevelGroups.has(offer.roleLevel)) {
+          roleLevelGroups.set(offer.roleLevel, []);
+        }
+        roleLevelGroups.get(offer.roleLevel)!.push(Number(offer.baseSalary));
+      }
+    });
+
+    const levelOrder = ['entry', 'mid', 'senior', 'lead', 'principal', 'director', 'vp', 'c-suite'];
+    roleLevelGroups.forEach((salaries, level) => {
+      const avgSalary = salaries.reduce((a: number, b: number) => a + b, 0) / salaries.length;
+      careerProgression.roleLevelProgression.push({
+        roleLevel: level,
+        averageSalary: Math.round(avgSalary),
+        offerCount: salaries.length
+      });
+    });
+
+    // Sort by level order
+    careerProgression.roleLevelProgression.sort((a, b) => {
+      const aIndex = levelOrder.indexOf(a.roleLevel.toLowerCase());
+      const bIndex = levelOrder.indexOf(b.roleLevel.toLowerCase());
+      return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
+    });
+
+    // Calculate progression impact (salary increase when moving up levels)
+    if (careerProgression.roleLevelProgression.length > 1) {
+      let totalIncrease = 0;
+      let increaseCount = 0;
+      for (let i = 1; i < careerProgression.roleLevelProgression.length; i++) {
+        const prev = careerProgression.roleLevelProgression[i - 1];
+        const curr = careerProgression.roleLevelProgression[i];
+        const increase = curr.averageSalary - prev.averageSalary;
+        if (increase > 0) {
+          totalIncrease += increase;
+          increaseCount++;
+          careerProgression.levelIncreaseCount++;
+        }
+      }
+      careerProgression.averageIncreasePerLevel = increaseCount > 0 ? Math.round(totalIncrease / increaseCount) : 0;
+      careerProgression.progressionImpact = careerProgression.averageIncreasePerLevel;
+    }
+
+    // Calculate stats (must be before recommendations)
+    const baseSalaries = offers.map((o: any) => Number(o.baseSalary));
+    const totalComps = offers.map((o: any) => Number(o.totalCompensation));
+    const averageBaseSalary = baseSalaries.reduce((a: number, b: number) => a + b, 0) / baseSalaries.length;
+    const averageTotalComp = totalComps.reduce((a: number, b: number) => a + b, 0) / totalComps.length;
+    const highestOffer = Math.max(...baseSalaries);
+
+    const negotiated = offers.filter((o: any) => o.negotiationAttempted);
+    const successful = negotiated.filter((o: any) => o.negotiationSuccessful);
+    const negotiationSuccessRate = negotiated.length > 0
+      ? (successful.length / negotiated.length) * 100
+      : 0;
+
+    // Get latest offer and market benchmarks (must be before recommendations)
+    const latestOffer = offers[offers.length - 1];
+    const benchmarks = await prisma.salaryMarketBenchmark.findMany({
+      where: {
+        industry: (latestOffer as any).industry || undefined,
+        roleLevel: (latestOffer as any).roleLevel || undefined,
+        locationCity: (latestOffer as any).locationCity || undefined,
+        locationState: (latestOffer as any).locationState || undefined
+      }
+    });
+
+    let marketPosition = null;
+    if (benchmarks.length > 0 && (latestOffer as any).marketPercentile) {
+      marketPosition = {
+        percentile: (latestOffer as any).marketPercentile,
+        benchmark: benchmarks[0]
+      };
+    }
+
+    // Generate strategy recommendations (after all calculations)
+    const recommendations: string[] = [];
+    
+    // Negotiation recommendations
+    if (negotiationSuccessRate < 50 && negotiated.length > 0) {
+      recommendations.push("Consider improving negotiation preparation. Your success rate is below average.");
+    } else if (negotiationSuccessRate >= 75) {
+      recommendations.push("Excellent negotiation skills! Continue leveraging this strength.");
+    }
+
+    // Career progression recommendations
+    if (careerProgression.roleLevelProgression.length > 1) {
+      const latestLevel = careerProgression.roleLevelProgression[careerProgression.roleLevelProgression.length - 1];
+      const levelIndex = levelOrder.indexOf(latestLevel.roleLevel.toLowerCase());
+      if (levelIndex < levelOrder.length - 1) {
+        const nextLevel = levelOrder[levelIndex + 1];
+        recommendations.push(`Consider targeting ${nextLevel} roles for your next career move to maximize salary growth.`);
+      }
+    }
+
+    // Timing recommendations
+    if (progression.length > 1) {
+      const recentOffers = offers.slice(-3);
+      const avgTimeBetweenOffers = recentOffers.length > 1 
+        ? (new Date((recentOffers[recentOffers.length - 1] as any).offerDate).getTime() - new Date((recentOffers[0] as any).offerDate).getTime()) / (1000 * 60 * 60 * 24 * 30)
+        : 0;
+      
+      if (avgTimeBetweenOffers < 6) {
+        recommendations.push("You're receiving offers frequently. Consider being more selective to maximize compensation.");
+      } else if (avgTimeBetweenOffers > 18) {
+        recommendations.push("Consider increasing application volume or networking to generate more opportunities.");
+      }
+    }
+
+    // Market positioning recommendations
+    if (marketPosition && (latestOffer as any).marketPercentile) {
+      if ((latestOffer as any).marketPercentile < 50) {
+        recommendations.push("Your current offers are below market median. Focus on negotiation or targeting higher-paying companies.");
+      } else if ((latestOffer as any).marketPercentile >= 75) {
+        recommendations.push("You're in the top quartile! Maintain this positioning by continuing to target premium opportunities.");
+      }
+    }
+
+    // Optimal timing insights
+    const timingInsights = {
+      bestTimeToMove: '',
+      averageTimeBetweenOffers: 0,
+      salaryGrowthRate: 0,
+      recommendedNextMove: ''
+    };
+
+    if (offers.length > 1) {
+      const timeDiffs: number[] = [];
+      for (let i = 1; i < offers.length; i++) {
+        const days = (new Date((offers[i] as any).offerDate).getTime() - new Date((offers[i - 1] as any).offerDate).getTime()) / (1000 * 60 * 60 * 24);
+        timeDiffs.push(days);
+      }
+      timingInsights.averageTimeBetweenOffers = timeDiffs.length > 0 
+        ? Math.round(timeDiffs.reduce((a: number, b: number) => a + b, 0) / timeDiffs.length) 
+        : 0;
+
+      // Calculate salary growth rate
+      const firstSalary = Number((offers[0] as any).baseSalary);
+      const lastSalary = Number((offers[offers.length - 1] as any).baseSalary);
+      const timeSpan = (new Date((offers[offers.length - 1] as any).offerDate).getTime() - new Date((offers[0] as any).offerDate).getTime()) / (1000 * 60 * 60 * 24 * 365);
+      timingInsights.salaryGrowthRate = timeSpan > 0 && firstSalary > 0
+        ? ((lastSalary - firstSalary) / firstSalary / timeSpan) * 100
+        : 0;
+
+      // Determine best time to move
+      if (timingInsights.salaryGrowthRate > 15) {
+        timingInsights.bestTimeToMove = "Your salary growth rate is strong. Consider making moves when you've maximized learning in your current role.";
+      } else if (timingInsights.salaryGrowthRate > 5) {
+        timingInsights.bestTimeToMove = "Moderate salary growth. Consider strategic moves every 2-3 years to accelerate growth.";
+      } else {
+        timingInsights.bestTimeToMove = "Consider more frequent moves or targeting higher-growth opportunities to accelerate salary progression.";
+      }
+
+      // Recommended next move timing
+      const monthsSinceLastOffer = (Date.now() - new Date((offers[offers.length - 1] as any).offerDate).getTime()) / (1000 * 60 * 60 * 24 * 30);
+      if (monthsSinceLastOffer > 12) {
+        timingInsights.recommendedNextMove = "Consider actively exploring new opportunities. It's been over a year since your last offer.";
+      } else if (monthsSinceLastOffer > 6) {
+        timingInsights.recommendedNextMove = "Good time to start networking and exploring opportunities for your next career move.";
+      } else {
+        timingInsights.recommendedNextMove = "Continue building skills and relationships. Consider exploring opportunities in 3-6 months.";
+      }
+    }
+
+
+    res.status(200).json({
+      success: true,
+      data: {
+        offers: offers.map((o: any) => ({
+          id: o.id,
+          offerDate: o.offerDate,
+          baseSalary: Number(o.baseSalary),
+          totalCompensation: Number(o.totalCompensation),
+          benefitsValue: o.benefitsValue ? Number(o.benefitsValue) : null,
+          equityValue: o.equityValue ? Number(o.equityValue) : null,
+          bonusAmount: o.bonusAmount ? Number(o.bonusAmount) : null,
+          industry: o.industry,
+          roleLevel: o.roleLevel,
+          negotiationAttempted: o.negotiationAttempted,
+          negotiationSuccessful: o.negotiationSuccessful,
+          negotiationIncreasePercentage: o.negotiationIncreasePercentage ? Number(o.negotiationIncreasePercentage) : null,
+          offerAccepted: o.offerAccepted,
+          job: o.jobOpportunity
+        })),
+        progression,
+        stats: {
+          averageBaseSalary: Math.round(averageBaseSalary),
+          averageTotalComp: Math.round(averageTotalComp),
+          highestOffer: Math.round(highestOffer),
+          negotiationSuccessRate: Math.round(negotiationSuccessRate * 100) / 100
+        },
+        marketPosition,
+        benefitsTrends,
+        careerProgression,
+        recommendations,
+        timingInsights
+      }
+    });
+  } catch (error) {
+    console.error("[Get Salary Progression Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to get salary progression analytics"
     );
   }
 };

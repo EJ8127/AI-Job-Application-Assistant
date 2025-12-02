@@ -22,6 +22,7 @@ import {
     List,
     ChevronDown,
     ChevronRight,
+    Heart,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -31,9 +32,11 @@ import {
     type ProfessionalContact,
     type ContactsResponse,
 } from '@/lib/contacts.api';
+import { getRelationshipReminders, type RelationshipReminder } from '@/lib/relationshipMaintenance.api';
 import ContactForm from './ContactForm';
 import ContactDetail from './ContactDetail';
 import GoogleContactsImport from './GoogleContactsImport';
+import ContactDiscovery from './ContactDiscovery';
 import {
     Select,
     SelectContent,
@@ -47,15 +50,17 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useRouter } from 'next/navigation';
 
 import { RELATIONSHIP_TYPES, INDUSTRIES } from '@/lib/constants/contacts';
 
 export default function ContactManagement() {
     const { user } = useAuth();
+    const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [contacts, setContacts] = useState<ProfessionalContact[]>([]);
     const [selectedContact, setSelectedContact] = useState<ProfessionalContact | null>(null);
-    const [viewMode, setViewMode] = useState<'list' | 'form' | 'detail' | 'import'>('list');
+    const [viewMode, setViewMode] = useState<'list' | 'form' | 'detail' | 'import' | 'discovery'>('list');
     const [displayMode, setDisplayMode] = useState<'list' | 'categorized'>('list');
     const [editingContact, setEditingContact] = useState<ProfessionalContact | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
@@ -67,7 +72,8 @@ export default function ContactManagement() {
     const [error, setError] = useState('');
     const [reminders, setReminders] = useState<ProfessionalContact[]>([]);
     const [showReminders, setShowReminders] = useState(false);
-    
+    const [upcomingRemindersCount, setUpcomingRemindersCount] = useState(0);
+
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [hasInitializedCategories, setHasInitializedCategories] = useState(false);
 
@@ -75,6 +81,7 @@ export default function ContactManagement() {
         if (user) {
             loadContacts();
             loadReminders();
+            loadUpcomingRemindersCount();
         }
     }, [user, currentPage, filterIndustry, filterRelationshipType]);
 
@@ -108,6 +115,17 @@ export default function ContactManagement() {
             const remindersList = await getFollowUpReminders(7);
             setReminders(remindersList);
         } catch (error) {
+        }
+    };
+
+    const loadUpcomingRemindersCount = async () => {
+        if (!user?.uid) return;
+
+        try {
+            const relationshipReminders = await getRelationshipReminders({ upcoming: true });
+            setUpcomingRemindersCount(relationshipReminders.length);
+        } catch (error) {
+            console.error('Error loading upcoming reminders count:', error);
         }
     };
 
@@ -342,6 +360,19 @@ export default function ContactManagement() {
         );
     }
 
+    if (viewMode === 'discovery') {
+        return (
+            <div className="space-y-6 p-6">
+                <ContactDiscovery
+                    onClose={() => setViewMode('list')}
+                    onContactAdded={() => {
+                        loadContacts();
+                    }}
+                />
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-6 p-6">
             {/* Header */}
@@ -376,9 +407,25 @@ export default function ContactManagement() {
                         <Import className="h-4 w-4 mr-2" />
                         Import
                     </Button>
+                    <Button
+                        onClick={() => router.push('/dashboard/relationship-maintenance')}
+                        className="bg-pink-500 hover:bg-pink-600 text-white relative"
+                    >
+                        <Heart className="h-4 w-4 mr-2" />
+                        Relationship Maintenance
+                        {upcomingRemindersCount > 0 && (
+                            <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 bg-red-500 hover:bg-red-500 text-white text-xs">
+                                {upcomingRemindersCount}
+                            </Badge>
+                        )}
+                    </Button>
                     <Button onClick={() => setViewMode('form')} className="bg-cyan-500 hover:bg-cyan-600 text-white">
                         <Plus className="h-4 w-4 mr-2" />
                         Add Contact
+                    </Button>
+                    <Button onClick={() => setViewMode('discovery')} variant="outline" className="border-purple-500 text-purple-600 hover:bg-purple-50">
+                        <Users className="h-4 w-4 mr-2" />
+                        Discover Contacts
                     </Button>
                 </div>
             </div>

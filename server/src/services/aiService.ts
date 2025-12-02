@@ -1599,6 +1599,688 @@ private parseFollowUpEmailResponse(
     }
   }
 
+  /**
+   * Generate relationship check-in message
+   */
+  async generateRelationshipCheckInMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    relationshipStrength?: number;
+    lastContactDate?: string;
+    daysSinceLastContact?: number;
+    sharedInterests?: string[];
+    recentNews?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a warm, professional check-in message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+
+Context:
+- Relationship strength: ${input.relationshipStrength || 50}/100
+- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
+${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
+${input.recentNews ? `- Recent news/context: ${input.recentNews}` : ''}
+
+The message should:
+1. Be genuine and personalized
+2. Reference shared interests or past conversations if available
+3. Provide value or insight
+4. Include a soft call-to-action (e.g., coffee chat, quick call)
+5. Be concise (2-3 short paragraphs)`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert helping users maintain authentic relationships. Generate warm, genuine check-in messages that feel personal rather than transactional.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The check-in message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.8,
+        maxTokens: 400,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating check-in message:', error);
+      throw new Error('Failed to generate check-in message');
+    }
+  }
+
+  /**
+   * Generate congratulations message
+   */
+  async generateCongratulationsMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    achievement: string;
+    personalConnection?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a congratulatory message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} on: ${input.achievement}
+
+${input.personalConnection ? `Personal connection context: ${input.personalConnection}` : ''}
+
+The message should:
+1. Be genuinely celebratory and warm
+2. Acknowledge the specific achievement
+3. Reference any personal connection if provided
+4. Be authentic and not overly formal
+5. Be brief and impactful`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate authentic, warm congratulatory messages that celebrate achievements without being overly formal or generic.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The congratulations message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.8,
+        maxTokens: 300,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating congratulations message:', error);
+      throw new Error('Failed to generate congratulations message');
+    }
+  }
+
+  /**
+   * Generate industry news sharing message
+   */
+  async generateIndustryNewsMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    newsItem: string;
+    perspective?: string;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} sharing this industry news: ${input.newsItem}
+
+${input.contactIndustry ? `Industry: ${input.contactIndustry}` : ''}
+${input.perspective ? `Your perspective: ${input.perspective}` : ''}
+
+The message should:
+1. Share the news item naturally
+2. Include your perspective or why you thought of them
+3. Invite their thoughts or insights
+4. Be conversational and engaging
+5. Position it as a value-add, not just sharing for the sake of it`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate messages that share industry news in a way that adds value and invites meaningful conversation.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The industry news sharing message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.7,
+        maxTokens: 400,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating industry news message:', error);
+      throw new Error('Failed to generate industry news message');
+    }
+  }
+
+  /**
+   * Generate thank you message
+   */
+  async generateThankYouMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    reason: string;
+    impact?: string;
+    offerReciprocity?: boolean;
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `Generate a thank you message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} for: ${input.reason}
+
+${input.impact ? `Impact on you: ${input.impact}` : ''}
+${input.offerReciprocity ? 'Include an offer to reciprocate or help them in return' : ''}
+
+The message should:
+1. Express genuine gratitude
+2. Be specific about what you're thanking them for
+3. Explain the impact if provided
+4. ${input.offerReciprocity ? 'Offer to return the favor or provide help' : 'Keep it sincere and heartfelt'}
+5. Be warm but professional`;
+
+      const response = await this.llmProvider.generate<{ message: string }>({
+        prompt,
+        systemPrompt: 'You are a professional networking expert. Generate sincere, heartfelt thank you messages that express genuine gratitude without being overly effusive.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: { type: 'string', description: 'The thank you message' }
+          },
+          required: ['message']
+        },
+        temperature: 0.7,
+        maxTokens: 350,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating thank you message:', error);
+      throw new Error('Failed to generate thank you message');
+    }
+  }
+
+  async generateRelationshipActivities(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    relationshipType?: string;
+    relationshipStrength?: number;
+    sharedInterests?: string[];
+    recentInteractions?: number;
+    daysSinceLastContact?: number;
+  }): Promise<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }> {
+    try {
+      const prompt = `Generate 5 personalized relationship-strengthening activity suggestions for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+
+Context:
+- Industry: ${input.contactIndustry || 'unknown'}
+- Relationship type: ${input.relationshipType || 'professional contact'}
+- Relationship strength: ${input.relationshipStrength || 50}/100
+- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
+- Recent interactions: ${input.recentInteractions || 0}
+${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
+
+Generate 5 diverse activities that would help strengthen this relationship, ranging from low-effort to high-effort. Include activities like:
+- Quick touchpoints (sharing articles, commenting on their posts)
+- Virtual coffee chats or calls
+- In-person meetups (coffee, lunch, events)
+- Collaborative opportunities (projects, introductions)
+- Value-added interactions (sharing resources, making introductions)
+
+For each activity, specify:
+- type: category (e.g., "quick_touchpoint", "virtual_meeting", "in_person", "collaboration", "value_add")
+- title: brief title
+- description: 1-2 sentences explaining the activity
+- effort: "low", "medium", or "high"`;
+
+      const response = await this.llmProvider.generate<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }>({
+        prompt,
+        systemPrompt: 'You are a professional relationship expert who suggests meaningful ways to strengthen professional connections.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            activities: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  effort: { type: 'string', enum: ['low', 'medium', 'high'] }
+                },
+                required: ['type', 'title', 'description', 'effort']
+              }
+            }
+          },
+          required: ['activities']
+        },
+        temperature: 0.8,
+        maxTokens: 800,
+      });
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating relationship activities:', error);
+      throw new Error('Failed to generate relationship activities');
+    }
+  }
+
+  /**
+   * Generate contact suggestions using AI
+   */
+  async generateContactSuggestions(input: {
+    userContext: {
+      industry?: string | null;
+      headline?: string | null;
+      careerLevel?: string | null;
+      targetCompanies: string[];
+      targetIndustries: string[];
+      targetRoles: string[];
+      currentCompanies: string[];
+      skills: string[];
+      education: Array<{ institution: string; degree?: string | null; major?: string | null }>;
+      networkingGoals: {
+        companies: string[];
+        roles: string[];
+        industries: string[];
+      };
+      existingNetwork: Array<{ company?: string | null; industry?: string | null; role?: string | null }>;
+    };
+    potentialContacts: Array<{
+      id: string;
+      fullName: string;
+      company?: string | null;
+      jobTitle?: string | null;
+      industry?: string | null;
+      location?: string;
+    }>;
+    limit: number;
+    diversityFocused?: boolean;
+  }): Promise<{
+    suggestions: Array<{
+      contactId: string;
+      score: number;
+      reasons: string[];
+      recommendation: string;
+      connectionPaths: Array<{
+        type: string;
+        details: string;
+      }>;
+    }>;
+    insights: string;
+  }> {
+    try {
+      const prompt = `You are an expert career networking strategist. Analyze the user's career profile and networking goals, then identify the most valuable professional contacts from the provided list.
+
+USER PROFILE:
+- Industry: ${input.userContext.industry || 'Not specified'}
+- Career Level: ${input.userContext.careerLevel || 'Not specified'}
+- Headline: ${input.userContext.headline || 'Not specified'}
+
+CAREER GOALS:
+- Target Companies: ${input.userContext.targetCompanies.length > 0 ? input.userContext.targetCompanies.join(', ') : 'None specified'}
+- Target Industries: ${input.userContext.targetIndustries.length > 0 ? input.userContext.targetIndustries.join(', ') : 'None specified'}
+- Target Roles: ${input.userContext.targetRoles.length > 0 ? input.userContext.targetRoles.join(', ') : 'None specified'}
+- Skills: ${input.userContext.skills.slice(0, 10).join(', ')}${input.userContext.skills.length > 10 ? '...' : ''}
+
+EDUCATION:
+${input.userContext.education.map(e => `- ${e.institution}${e.degree ? ` (${e.degree})` : ''}${e.major ? ` - ${e.major}` : ''}`).join('\n')}
+
+NETWORKING GOALS:
+- Target Companies: ${input.userContext.networkingGoals.companies.slice(0, 5).join(', ')}
+- Target Roles: ${input.userContext.networkingGoals.roles.slice(0, 5).join(', ')}
+- Target Industries: ${input.userContext.networkingGoals.industries.join(', ')}
+
+POTENTIAL CONTACTS (${input.potentialContacts.length} total):
+${input.potentialContacts.map((c, i) => `${i + 1}. ${c.fullName} - ${c.jobTitle || 'Unknown role'}${c.company ? ` at ${c.company}` : ''}${c.industry ? ` (${c.industry})` : ''}`).slice(0, 50).join('\n')}
+
+TASK:
+1. Analyze each potential contact and score them from 0-100 based on:
+   - Relevance to user's target companies (highest priority)
+   - Alignment with target industries and roles
+   - Potential for warm introductions (alumni, industry connections)
+   - Career advancement opportunities
+   - ${input.diversityFocused ? 'Diversity in industries and roles to build a well-rounded network' : 'Direct relevance to immediate career goals'}
+
+2. Select the top ${input.limit} contacts
+3. For each selected contact, provide:
+   - A connection score (0-100)
+   - 2-3 specific reasons why this contact is valuable
+   - A brief recommendation on how to approach them
+   - Connection paths (e.g., alumni, same industry, target company, mutual interests)
+
+4. Provide overall networking insights based on the analysis
+
+Return your analysis as structured JSON.`;
+
+      const response = await this.llmProvider.generate<{
+        suggestions: Array<{
+          contactId: string;
+          score: number;
+          reasons: string[];
+          recommendation: string;
+          connectionPaths: Array<{
+            type: string;
+            details: string;
+          }>;
+        }>;
+        insights: string;
+      }>({
+        prompt,
+        systemPrompt: 'You are an expert career networking strategist who helps professionals build strategic, valuable networks. Provide data-driven, actionable contact suggestions.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            suggestions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  contactId: { type: 'string', description: 'The ID of the suggested contact' },
+                  score: { type: 'number', description: 'Connection value score from 0-100' },
+                  reasons: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: '2-3 specific reasons why this contact is valuable'
+                  },
+                  recommendation: { type: 'string', description: 'Brief recommendation on how to approach' },
+                  connectionPaths: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: { type: 'string', description: 'Type of connection path' },
+                        details: { type: 'string', description: 'Details about this connection' }
+                      },
+                      required: ['type', 'details']
+                    }
+                  }
+                },
+                required: ['contactId', 'score', 'reasons', 'recommendation', 'connectionPaths']
+              }
+            },
+            insights: { type: 'string', description: 'Overall networking insights and strategy recommendations' }
+          },
+          required: ['suggestions', 'insights']
+        },
+        temperature: 0.7,
+        maxTokens: 3000,
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating contact suggestions:', error);
+      throw new Error('Failed to generate contact suggestions');
+    }
+  }
+
+  /**
+   * Generate realistic mock contact suggestions based on user's career goals
+   */
+  async generateMockContactSuggestions(input: {
+    userContext: {
+      industry?: string | null;
+      headline?: string | null;
+      careerLevel?: string | null;
+      targetCompanies: string[];
+      targetIndustries: string[];
+      targetRoles: string[];
+      currentCompanies: string[];
+      skills: string[];
+      education: Array<{ institution: string; degree?: string | null; major?: string | null }>;
+      networkingGoals: {
+        companies: string[];
+        roles: string[];
+        industries: string[];
+      };
+      existingNetwork: Array<{ company?: string | null; industry?: string | null; role?: string | null }>;
+    };
+    limit: number;
+    diversityFocused?: boolean;
+  }): Promise<{
+    contacts: Array<{
+      fullName: string;
+      company: string;
+      jobTitle: string;
+      industry: string;
+      linkedinUrl: string;
+      email?: string;
+      score: number;
+      reasons: string[];
+      recommendation: string;
+      connectionPaths: Array<{
+        type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+        through?: string;
+        details: string;
+      }>;
+    }>;
+    insights: string;
+  }> {
+    try {
+      const prompt = `You are an expert career networking strategist with deep knowledge of professional industries and companies. Generate ${input.limit} realistic, fictional professional contacts that would be valuable for this user to connect with.
+
+USER PROFILE:
+- Industry: ${input.userContext.industry || 'Not specified'}
+- Career Level: ${input.userContext.careerLevel || 'Not specified'}
+- Headline: ${input.userContext.headline || 'Not specified'}
+
+CAREER GOALS:
+- Target Companies: ${input.userContext.targetCompanies.length > 0 ? input.userContext.targetCompanies.join(', ') : 'None specified'}
+- Target Industries: ${input.userContext.targetIndustries.length > 0 ? input.userContext.targetIndustries.join(', ') : 'None specified'}
+- Target Roles: ${input.userContext.targetRoles.length > 0 ? input.userContext.targetRoles.join(', ') : 'None specified'}
+- Key Skills: ${input.userContext.skills.slice(0, 10).join(', ')}${input.userContext.skills.length > 10 ? '...' : ''}
+
+EDUCATION:
+${input.userContext.education.length > 0 ? input.userContext.education.map(e => `- ${e.institution}${e.degree ? ` (${e.degree})` : ''}${e.major ? ` - ${e.major}` : ''}`).join('\n') : '- No education data provided'}
+
+NETWORKING GOALS:
+- Target Companies: ${input.userContext.networkingGoals.companies.slice(0, 5).join(', ') || 'None specified'}
+- Target Roles: ${input.userContext.networkingGoals.roles.slice(0, 5).join(', ') || 'None specified'}
+- Target Industries: ${input.userContext.networkingGoals.industries.join(', ') || 'None specified'}
+
+TASK:
+Generate ${input.limit} OBVIOUSLY FICTIONAL contacts for networking practice. These should be clearly fake to avoid confusion:
+1. Use CLEARLY FICTIONAL names like "Alex NetworkPro", "Sarah TechLeader", "Jordan CareerPath", etc. - names that are obviously practice examples
+2. Positions at the user's target companies OR similar companies in their target industries
+3. Job titles that align with the user's career goals and networking objectives
+4. LinkedIn URLs should be EXAMPLE URLs (format: https://linkedin.com/in/example-firstname-lastname-PRACTICE)
+5. Email addresses should use EXAMPLE domain (format: firstname.lastname@example-company.com)
+
+IMPORTANT: Make it OBVIOUS these are practice contacts, not real people. Use names like "Practice Contact 1", "Sample Professional", or clearly fictional names.
+
+For each contact, provide:
+- **score** (0-100): How valuable this TYPE of connection would be based on user's goals
+- **reasons** (2-3 items): Specific reasons why connecting with someone in this role would be valuable
+- **recommendation**: Brief advice on how to approach someone in this position (1-2 sentences)
+- **connectionPaths**: 1-3 potential connection paths that would apply to this type of contact
+
+${input.diversityFocused ?
+`DIVERSITY FOCUSED MODE:
+- Include contacts from DIFFERENT industries (not just target industries)
+- Mix company sizes: 3-4 from Fortune 500, 3-4 from startups/scale-ups, 2-3 from mid-size companies
+- Vary seniority levels: junior, mid-level, senior, executive
+- Include diverse roles: technical, business, creative, operational
+- Focus on building a WELL-ROUNDED network across different sectors
+- Example: If user targets tech, also include healthcare, finance, education, non-profit sectors`
+:
+`INDUSTRY FOCUSED MODE:
+- Prioritize contacts at user's TARGET COMPANIES (${input.userContext.targetCompanies.slice(0, 3).join(', ') || 'their target companies'})
+- Focus on TARGET INDUSTRIES (${input.userContext.targetIndustries.slice(0, 2).join(', ') || 'their target industries'})
+- Align closely with TARGET ROLES (${input.userContext.targetRoles.slice(0, 3).join(', ') || 'their target roles'})
+- Include hiring managers, recruiters, and team leads in their field
+- All contacts should be DIRECTLY RELEVANT to user's immediate career goals`}
+
+GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect the mode selected.`;
+
+      const response = await this.llmProvider.generate<{
+        contacts: Array<{
+          fullName: string;
+          company: string;
+          jobTitle: string;
+          industry: string;
+          linkedinUrl: string;
+          email?: string;
+          score: number;
+          reasons: string[];
+          recommendation: string;
+          connectionPaths: Array<{
+            type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+            through?: string;
+            details: string;
+          }>;
+        }>;
+        insights: string;
+      }>({
+        prompt,
+        systemPrompt: 'You are a creative professional contact generator who creates realistic, diverse fictional contacts for networking practice. Generate authentic-feeling profiles with varied backgrounds, industries, and connection opportunities.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            contacts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  fullName: {
+                    type: 'string',
+                    description: 'Full name - use diverse, realistic names from various cultural backgrounds'
+                  },
+                  company: {
+                    type: 'string',
+                    description: 'Company name - prefer user\'s target companies or well-known companies in target industries'
+                  },
+                  jobTitle: {
+                    type: 'string',
+                    description: 'Job title - align with user\'s target roles and career goals'
+                  },
+                  industry: {
+                    type: 'string',
+                    description: 'Industry sector'
+                  },
+                  linkedinUrl: {
+                    type: 'string',
+                    description: 'LinkedIn profile URL in format: https://linkedin.com/in/firstname-lastname'
+                  },
+                  email: {
+                    type: 'string',
+                    description: 'Professional email address (optional)'
+                  },
+                  score: {
+                    type: 'number',
+                    description: 'Connection value score from 0-100'
+                  },
+                  reasons: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: '2-3 specific reasons why this contact is valuable'
+                  },
+                  recommendation: {
+                    type: 'string',
+                    description: 'Brief recommendation on how to approach this person (1-2 sentences)'
+                  },
+                  connectionPaths: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: {
+                          type: 'string',
+                          enum: ['direct', 'second_degree', 'third_degree', 'alumni', 'industry', 'event'],
+                          description: 'Type of connection path'
+                        },
+                        through: {
+                          type: 'string',
+                          description: 'Optional: Who or what connects you (e.g., mutual contact name, event name)'
+                        },
+                        details: {
+                          type: 'string',
+                          description: 'Details about this connection opportunity'
+                        }
+                      },
+                      required: ['type', 'details']
+                    },
+                    description: '1-3 potential ways to connect with this person'
+                  }
+                },
+                required: ['fullName', 'company', 'jobTitle', 'industry', 'linkedinUrl', 'score', 'reasons', 'recommendation', 'connectionPaths']
+              }
+            },
+            insights: {
+              type: 'string',
+              description: 'Overall networking insights and strategy recommendations based on the generated contacts (2-3 sentences)'
+            }
+          },
+          required: ['contacts', 'insights']
+        },
+        temperature: 0.8,
+        maxTokens: 4096,
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating mock contact suggestions:', error);
+      throw new Error('Failed to generate mock contact suggestions');
+    }
+  }
+
+  async generateOutreachMessage(input: {
+    contactName: string;
+    contactCompany?: string;
+    contactJobTitle?: string;
+    contactIndustry?: string;
+    connectionPaths?: Array<{
+      type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+      through?: string;
+      details?: string;
+    }>;
+    userContext?: {
+      name?: string;
+      headline?: string;
+      industry?: string;
+      careerGoals?: string;
+    };
+  }): Promise<{ message: string }> {
+    try {
+      const prompt = `You are an expert networking coach helping someone write a personalized LinkedIn connection request or outreach message.
+
+CONTACT INFORMATION:
+- Name: ${input.contactName}
+- Company: ${input.contactCompany || 'Not specified'}
+- Job Title: ${input.contactJobTitle || 'Not specified'}
+- Industry: ${input.contactIndustry || 'Not specified'}
+
+${input.connectionPaths && input.connectionPaths.length > 0 ? `
+CONNECTION PATHS:
+${input.connectionPaths.map(path => `- ${path.type.replace('_', ' ')}: ${path.details}${path.through ? ` (via ${path.through})` : ''}`).join('\n')}
+` : ''}
+
+${input.userContext ? `
+SENDER CONTEXT:
+- Name: ${input.userContext.name || 'Not specified'}
+- Current Role/Headline: ${input.userContext.headline || 'Not specified'}
+- Industry: ${input.userContext.industry || 'Not specified'}
+- Career Goals: ${input.userContext.careerGoals || 'Expanding professional network'}
+` : ''}
+
+TASK:
+Write a warm, professional, and personalized outreach message (150-250 characters) that:
+1. Opens with a friendly greeting
+2. Mentions a specific connection point (shared interest, alumni connection, industry, company, etc.)
+3. Clearly states why you want to connect
+4. Keeps it concise and authentic (avoid being overly formal or sales-y)
+5. Ends with a soft call-to-action
+
+TONE: Friendly, genuine, professional but not stiff. Like you're reaching out to a potential colleague, not a stranger.
+
+NOTE: This is a PRACTICE contact for networking skill development. The message should be realistic and professional as if connecting with a real person.
+
+Generate ONLY the message text, no subject line or additional formatting.`;
+
+      const response = await this.llmProvider.generate<{
+        message: string;
+      }>({
+        prompt,
+        systemPrompt: 'You are an expert networking coach who helps professionals write warm, authentic, and personalized outreach messages.',
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            message: {
+              type: 'string',
+              description: 'The personalized outreach message (150-250 characters)'
+            }
+          },
+          required: ['message']
+        },
+        temperature: 0.9,
+        maxTokens: 500,
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error('[AI Service] Error generating outreach message:', error);
+      throw new Error('Failed to generate outreach message');
+    }
+  }
   
 /**
  * Research market salary data for a specific role and location

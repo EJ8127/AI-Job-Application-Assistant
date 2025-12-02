@@ -16,6 +16,7 @@ import {
     type UpdateNetworkingEventData,
 } from '@/lib/networkingEvents.api';
 import { getJobOpportunitiesByUserId } from '@/lib/jobs.api';
+import { getProfessionalContacts, type ProfessionalContact } from '@/lib/contacts.api';
 import {
     Select,
     SelectContent,
@@ -24,6 +25,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { type CreateEventConnectionData } from '@/lib/networkingEvents.api';
 
 const EVENT_TYPES = [
     { value: 'conference', label: 'Conference' },
@@ -80,6 +82,8 @@ export default function NetworkingEventForm({
         targetCompanies: event?.targetCompanies || [],
         targetRoles: event?.targetRoles || [],
         preparationNotes: event?.preparationNotes || '',
+        costInvested: event?.costInvested || null,
+        timeInvestedHours: event?.timeInvestedHours || null,
         linkedJobIds: event?.linkedJobIds || [],
     });
 
@@ -87,12 +91,27 @@ export default function NetworkingEventForm({
     const [newCompany, setNewCompany] = useState('');
     const [newRole, setNewRole] = useState('');
     const [jobs, setJobs] = useState<Array<{ id: string; title: string; company: string }>>([]);
+    const [contacts, setContacts] = useState<ProfessionalContact[]>([]);
+    const [connections, setConnections] = useState<CreateEventConnectionData[]>([]);
 
     useEffect(() => {
         if (user?.uid) {
             loadJobs();
+            loadContacts();
+            if (event?.eventConnections) {
+                setConnections(event.eventConnections.map(conn => ({
+                    contactId: conn.contactId || null,
+                    contactName: conn.contactName || '',
+                    contactEmail: conn.contactEmail || '',
+                    contactCompany: conn.contactCompany || '',
+                    contactRole: conn.contactRole || '',
+                    notes: conn.notes || '',
+                    followUpDate: conn.followUpDate || null,
+                    followUpCompleted: conn.followUpCompleted || false,
+                })));
+            }
         }
-    }, [user]);
+    }, [user, event]);
 
     const loadJobs = async () => {
         if (!user?.uid) return;
@@ -101,6 +120,20 @@ export default function NetworkingEventForm({
             setJobs(jobList.map((job: any) => ({ id: job.id, title: job.title, company: job.company })));
         } catch (error) {
             console.error('Failed to load jobs:', error);
+        }
+    };
+
+    const loadContacts = async () => {
+        if (!user?.uid) return;
+        try {
+            const response = await getProfessionalContacts({});
+            setContacts(response.contacts || []);
+            if (response.contacts && response.contacts.length === 0) {
+                console.log('No contacts found. Create contacts in the Contacts section first.');
+            }
+        } catch (error) {
+            console.error('Failed to load contacts:', error);
+            alert('Failed to load contacts. Please try again.');
         }
     };
 
@@ -131,11 +164,39 @@ export default function NetworkingEventForm({
                 endDate: formData.endDate ? new Date(formData.endDate).toISOString() : null,
             };
 
+            let savedEvent: NetworkingEvent;
             if (event) {
-                await networkingEventsApi.updateEvent(event.id, submitData);
+                savedEvent = await networkingEventsApi.updateEvent(event.id, submitData);
             } else {
-                await networkingEventsApi.createEvent(submitData);
+                savedEvent = await networkingEventsApi.createEvent(submitData);
             }
+
+            // Save connections after event is created/updated
+            if (connections.length > 0) {
+                // Delete existing connections if editing
+                if (event?.eventConnections) {
+                    for (const conn of event.eventConnections) {
+                        try {
+                            await networkingEventsApi.deleteConnection(conn.id);
+                        } catch (err) {
+                            console.error('Failed to delete old connection:', err);
+                        }
+                    }
+                }
+
+                // Add new connections
+                for (const conn of connections) {
+                    try {
+                        await networkingEventsApi.addConnection({
+                            ...conn,
+                            eventId: savedEvent.id,
+                        });
+                    } catch (err) {
+                        console.error('Failed to add connection:', err);
+                    }
+                }
+            }
+
             onSuccess();
         } catch (error: any) {
             alert(error.message || 'Failed to save event');
@@ -193,6 +254,48 @@ export default function NetworkingEventForm({
             ...formData,
             targetRoles: formData.targetRoles?.filter((_, i) => i !== index) || [],
         });
+    };
+
+    const addConnection = () => {
+        setConnections([
+            ...connections,
+            {
+                contactId: null,
+                contactName: '',
+                contactEmail: '',
+                contactCompany: '',
+                contactRole: '',
+                notes: '',
+                followUpDate: null,
+                followUpCompleted: false,
+            },
+        ]);
+    };
+
+    const removeConnection = (index: number) => {
+        setConnections(connections.filter((_, i) => i !== index));
+    };
+
+    const updateConnection = (index: number, field: keyof CreateEventConnectionData, value: any) => {
+        const updated = [...connections];
+        updated[index] = { ...updated[index], [field]: value };
+        setConnections(updated);
+    };
+
+    const handleContactSelect = (index: number, contactId: string) => {
+        const contact = contacts.find((c) => c.id === contactId);
+        if (contact) {
+            const updated = [...connections];
+            updated[index] = {
+                ...updated[index],
+                contactId: contactId,
+                contactName: contact.fullName || '',
+                contactEmail: contact.email || '',
+                contactCompany: contact.company || '',
+                contactRole: contact.jobTitle || '',
+            };
+            setConnections(updated);
+        }
     };
 
     return (
@@ -377,6 +480,49 @@ export default function NetworkingEventForm({
                         </div>
                     </div>
 
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <Label htmlFor="costInvested">Cost Invested ($)</Label>
+                            <Input
+                                id="costInvested"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={formData.costInvested || ''}
+                                onChange={(e) =>
+                                    setFormData({
+                                        ...formData,
+                                        costInvested: e.target.value ? parseFloat(e.target.value) : null,
+                                    })
+                                }
+                                placeholder="0.00"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                                Total cost (tickets, travel, etc.)
+                            </p>
+                        </div>
+                        <div>
+                            <Label htmlFor="timeInvestedHours">Time Invested (Hours)</Label>
+                            <Input
+                                id="timeInvestedHours"
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                value={formData.timeInvestedHours || ''}
+                                onChange={(e) =>
+                                    setFormData({
+                                        ...formData,
+                                        timeInvestedHours: e.target.value ? parseFloat(e.target.value) : null,
+                                    })
+                                }
+                                placeholder="0.0"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                                Total time spent at the event
+                            </p>
+                        </div>
+                    </div>
+
                     <div>
                         <Label htmlFor="description">Description</Label>
                         <Textarea
@@ -530,6 +676,178 @@ export default function NetworkingEventForm({
                                         </Badge>
                                     ) : null;
                                 })}
+                            </div>
+                        )}
+                    </div>
+
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <Label>Connections (Optional)</Label>
+                            <Button
+                                type="button"
+                                onClick={addConnection}
+                                size="sm"
+                                className="bg-cyan-500 hover:bg-cyan-600 text-white"
+                            >
+                                <Plus className="h-4 w-4 mr-1" />
+                                Add Connection
+                            </Button>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3">
+                            Add contacts you met or connected with at this event
+                        </p>
+                        {connections.length === 0 ? (
+                            <p className="text-sm text-gray-500 py-2 text-center border rounded p-3">
+                                No connections added yet. Click "Add Connection" to get started.
+                            </p>
+                        ) : (
+                            <div className="space-y-4">
+                                {connections.map((conn, index) => (
+                                    <Card key={index} className="p-4">
+                                        <div className="flex justify-between items-start mb-3">
+                                            <h4 className="font-medium text-sm">Connection {index + 1}</h4>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => removeConnection(index)}
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                        <div className="space-y-3">
+                                            <div>
+                                                <Label htmlFor={`contact-select-${index}`} className="text-xs">
+                                                    Link to Existing Contact
+                                                </Label>
+                                                <Select
+                                                    value={conn.contactId || 'none'}
+                                                    onValueChange={(value) =>
+                                                        value && value !== 'none'
+                                                            ? handleContactSelect(index, value)
+                                                            : updateConnection(index, 'contactId', null)
+                                                    }
+                                                >
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a contact..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">None (New Contact)</SelectItem>
+                                                        {contacts.length === 0 ? (
+                                                            <SelectItem value="no-contacts" disabled>
+                                                                No contacts found. Create contacts first.
+                                                            </SelectItem>
+                                                        ) : (
+                                                            contacts.map((contact) => (
+                                                                <SelectItem key={contact.id} value={contact.id}>
+                                                                    {contact.fullName || 'Unnamed Contact'}
+                                                                    {contact.company && ` - ${contact.company}`}
+                                                                </SelectItem>
+                                                            ))
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                                {contacts.length === 0 && (
+                                                    <p className="text-xs text-gray-500 mt-1">
+                                                        Go to Contacts section to create contacts first, or fill in the fields below to create a new contact entry.
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                <div>
+                                                    <Label htmlFor={`conn-name-${index}`} className="text-xs">
+                                                        Name
+                                                    </Label>
+                                                    <Input
+                                                        id={`conn-name-${index}`}
+                                                        value={conn.contactName || ''}
+                                                        onChange={(e) =>
+                                                            updateConnection(index, 'contactName', e.target.value)
+                                                        }
+                                                        placeholder="Contact name"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <Label htmlFor={`conn-email-${index}`} className="text-xs">
+                                                        Email
+                                                    </Label>
+                                                    <Input
+                                                        id={`conn-email-${index}`}
+                                                        type="email"
+                                                        value={conn.contactEmail || ''}
+                                                        onChange={(e) =>
+                                                            updateConnection(index, 'contactEmail', e.target.value)
+                                                        }
+                                                        placeholder="email@example.com"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                <div>
+                                                    <Label htmlFor={`conn-company-${index}`} className="text-xs">
+                                                        Company
+                                                    </Label>
+                                                    <Input
+                                                        id={`conn-company-${index}`}
+                                                        value={conn.contactCompany || ''}
+                                                        onChange={(e) =>
+                                                            updateConnection(index, 'contactCompany', e.target.value)
+                                                        }
+                                                        placeholder="Company name"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <Label htmlFor={`conn-role-${index}`} className="text-xs">
+                                                        Role
+                                                    </Label>
+                                                    <Input
+                                                        id={`conn-role-${index}`}
+                                                        value={conn.contactRole || ''}
+                                                        onChange={(e) =>
+                                                            updateConnection(index, 'contactRole', e.target.value)
+                                                        }
+                                                        placeholder="Job title"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <Label htmlFor={`conn-notes-${index}`} className="text-xs">
+                                                    Notes
+                                                </Label>
+                                                <Textarea
+                                                    id={`conn-notes-${index}`}
+                                                    value={conn.notes || ''}
+                                                    onChange={(e) =>
+                                                        updateConnection(index, 'notes', e.target.value)
+                                                    }
+                                                    rows={2}
+                                                    placeholder="Notes about this connection..."
+                                                />
+                                            </div>
+                                            <div>
+                                                <Label htmlFor={`conn-followup-${index}`} className="text-xs">
+                                                    Follow-up Date
+                                                </Label>
+                                                <Input
+                                                    id={`conn-followup-${index}`}
+                                                    type="date"
+                                                    value={
+                                                        conn.followUpDate
+                                                            ? new Date(conn.followUpDate).toISOString().split('T')[0]
+                                                            : ''
+                                                    }
+                                                    onChange={(e) =>
+                                                        updateConnection(
+                                                            index,
+                                                            'followUpDate',
+                                                            e.target.value ? e.target.value : null
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+                                    </Card>
+                                ))}
                             </div>
                         )}
                     </div>

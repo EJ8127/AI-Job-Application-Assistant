@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Briefcase, 
   TrendingUp, 
@@ -12,7 +13,8 @@ import {
 } from 'lucide-react';
 import { ApplicationHistoryEntry, Job } from '@/types/jobs.types';
 import { useAuth } from '@/contexts/AuthContext';
-import { getJobOpportunitiesByUserId, getApplicationHistoryByJobId } from '@/lib/jobs.api';
+import { getJobOpportunitiesByUserId, getApplicationHistoryByJobId, getIndustryBenchmarks, IndustryBenchmark } from '@/lib/jobs.api';
+import { Badge } from '@/components/ui/badge';
 
 interface JobWithStats extends Job {
   currentStatus: string;
@@ -23,6 +25,8 @@ export default function JobStatisticsDashboard() {
   const [jobs, setJobs] = useState<JobWithStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState('all');
+  const [dateRange, setDateRange] = useState<{ start: string; end: string } | null>(null);
+  const [benchmarks, setBenchmarks] = useState<IndustryBenchmark[]>([]);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -35,10 +39,10 @@ export default function JobStatisticsDashboard() {
           jobsData.map(async (job) => {
             const history = await getApplicationHistoryByJobId(job.id) as ApplicationHistoryEntry[];
             
-            // Determine current status
-            const currentStatus = history.length > 0 
-              ? history[history.length - 1].status 
-              : 'saved';
+            // Determine current status - prioritize database currentStatus over history
+            // The database currentStatus is the source of truth, history is just for tracking changes
+            const currentStatus = (job as any).currentStatus 
+              || (history.length > 0 ? history[history.length - 1].status : 'saved');
             
             // Calculate if applied on time
             let appliedOnTime: boolean | null = null;
@@ -58,6 +62,15 @@ export default function JobStatisticsDashboard() {
           })
         );
         setJobs(jobsWithHistory);
+        
+        // Load industry benchmarks
+        try {
+          const userIndustry = user?.industry || 'Technology';
+          const benchmarksData = await getIndustryBenchmarks(userIndustry);
+          setBenchmarks(benchmarksData);
+        } catch (err) {
+          console.error("Failed to load benchmarks:", err);
+        }
       } catch (error) {
         console.error("Failed to load jobs:", error);
       } finally {
@@ -68,13 +81,23 @@ export default function JobStatisticsDashboard() {
   }, [user]);
 
   const filteredJobs = useMemo(() => {
+    if (dateRange) {
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      endDate.setHours(23, 59, 59, 999); // Include entire end date
+      return jobs.filter(job => {
+        const jobDate = new Date(job.createdAt);
+        return jobDate >= startDate && jobDate <= endDate;
+      });
+    }
+    
     if (timeframe === 'all') return jobs;
     
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - parseInt(timeframe));
     
     return jobs.filter(job => new Date(job.createdAt) >= cutoffDate);
-  }, [jobs, timeframe]);
+  }, [jobs, timeframe, dateRange]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -101,20 +124,38 @@ export default function JobStatisticsDashboard() {
       const currentStatus = job.currentStatus;
       statusCounts[currentStatus] = (statusCounts[currentStatus] || 0) + 1;
       
-      // Check if job was applied to
-      const appliedStage = job.applicationHistory.find(h => h.status === 'applied');
-      if (appliedStage) {
+      // Check if job was applied to - count any job that has reached 'applied' status or beyond
+      // This handles cases where stages are skipped (e.g., going straight to 'offer')
+      // Note: Using actual enum values from Prisma schema: interested, applied, phone_screen, interview, offer, rejected
+      const hasApplied = ['applied', 'phone_screen', 'interview', 'offer', 'rejected'].includes(currentStatus);
+      
+      if (hasApplied) {
         totalApplied++;
         
-        // Check for responses (any stage past applied)
-        const hasResponse = job.applicationHistory.some(h => 
-          ['phone_screen', 'interview_scheduled', 'interviewed', 'offer_received', 'accepted', 'rejected'].includes(h.status)
-        );
+        // Find the first stage that indicates an application was submitted
+        // This could be 'applied' or any later stage if stages were skipped
+        const appliedStage = job.applicationHistory.find(h => h.status === 'applied') 
+          || job.applicationHistory.find(h => ['phone_screen', 'interview', 'offer'].includes(h.status))
+          || job.applicationHistory[0]; // Fallback to first history entry
+        
+        // Check for responses - any stage past 'applied' indicates a response
+        // Use currentStatus as source of truth if history is missing
+        const responseStatuses = ['phone_screen', 'interview', 'offer', 'rejected'];
+        const hasResponse = responseStatuses.includes(currentStatus) // Check currentStatus first (source of truth)
+          || job.applicationHistory.some(h => responseStatuses.includes(h.status)); // Then check history
+        
         if (hasResponse) totalResponses++;
         
-        // Track monthly applications
-        const month = new Date(appliedStage.timestamp).toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
-        monthlyApplications[month] = (monthlyApplications[month] || 0) + 1;
+        // Track monthly applications using the first relevant stage timestamp
+        // If no history, use job creation date
+        if (appliedStage && appliedStage.timestamp) {
+          const month = new Date(appliedStage.timestamp).toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
+          monthlyApplications[month] = (monthlyApplications[month] || 0) + 1;
+        } else if (job.createdAt) {
+          // Fallback to job creation date if no history
+          const month = new Date(job.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
+          monthlyApplications[month] = (monthlyApplications[month] || 0) + 1;
+        }
       }
       
       // Deadline tracking
@@ -142,14 +183,28 @@ export default function JobStatisticsDashboard() {
         }
       });
       
-      // Time to offer
-      if (currentStatus === 'offer_received' || currentStatus === 'accepted') {
-        const firstEntry = new Date(job.applicationHistory[0]?.timestamp || job.createdAt);
-        const offerEntry = job.applicationHistory.find(h => h.status === 'offer_received');
-        if (offerEntry) {
-          const offerDate = new Date(offerEntry.timestamp);
-          const days = Math.floor((offerDate.getTime() - firstEntry.getTime()) / (1000 * 60 * 60 * 24));
-          timeToOfferSum += days;
+      // Time to offer - calculate for jobs with offers
+      if (currentStatus === 'offer') {
+        // Find the starting point (first application-related entry or job creation)
+        const firstEntry = job.applicationHistory.find(h => 
+          ['applied', 'phone_screen', 'interview', 'offer'].includes(h.status)
+        ) || job.applicationHistory[0];
+        
+        const startDate = firstEntry 
+          ? new Date(firstEntry.timestamp)
+          : new Date(job.createdAt);
+        
+        // Find offer date - check history first, then use current date if status is offer
+        const offerEntry = job.applicationHistory.find(h => h.status === 'offer');
+        const offerDate = offerEntry 
+          ? new Date(offerEntry.timestamp)
+          : (currentStatus === 'offer' 
+              ? new Date() // If status is offer but no history entry, assume today
+              : null);
+        
+        if (offerDate) {
+          const days = Math.floor((offerDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+          timeToOfferSum += Math.max(0, days); // Ensure non-negative
           offersReceived++;
         }
       }
@@ -164,6 +219,31 @@ export default function JobStatisticsDashboard() {
         : 0;
     });
 
+    // Calculate time-to-response (time from applied to first response: phone_screen, interview, offer, or rejected)
+    const timeToResponseArray: number[] = [];
+    filteredJobs.forEach(job => {
+      const appliedEntry = job.applicationHistory.find(h => h.status === 'applied');
+      if (appliedEntry) {
+        // Find first response after applied
+        const responseEntry = job.applicationHistory.find(h => 
+          ['phone_screen', 'interview', 'offer', 'rejected'].includes(h.status) &&
+          new Date(h.timestamp) > new Date(appliedEntry.timestamp)
+        );
+        
+        if (responseEntry) {
+          const days = Math.floor(
+            (new Date(responseEntry.timestamp).getTime() - new Date(appliedEntry.timestamp).getTime()) 
+            / (1000 * 60 * 60 * 24)
+          );
+          timeToResponseArray.push(Math.max(0, days)); // Ensure non-negative (0 days is valid for same-day responses)
+        }
+      }
+    });
+    
+    const averageResponseTime = timeToResponseArray.length > 0
+      ? Math.round(timeToResponseArray.reduce((a, b) => a + b, 0) / timeToResponseArray.length)
+      : 0;
+
     const responseRate = totalApplied > 0 ? Math.round((totalResponses / totalApplied) * 100) : 0;
     const deadlineAdherence = totalDeadlines > 0 ? Math.round((metDeadlines / totalDeadlines) * 100) : 0;
     const avgTimeToOffer = offersReceived > 0 ? Math.round(timeToOfferSum / offersReceived) : 0;
@@ -175,8 +255,11 @@ export default function JobStatisticsDashboard() {
       responseRate,
       deadlineAdherence,
       avgTimeToOffer,
+      offersReceived,
       avgStageTimes,
-      monthlyApplications
+      monthlyApplications,
+      averageResponseTime,
+      timeToResponseCount: timeToResponseArray.length // Count of jobs with response times
     };
   }, [filteredJobs]);
 
@@ -286,8 +369,15 @@ export default function JobStatisticsDashboard() {
               <div>
                 <p className="text-sm font-medium text-gray-600">Avg. Time to Offer</p>
                 <p className="text-3xl font-bold text-gray-900 mt-2">
-                  {stats.avgTimeToOffer > 0 ? `${stats.avgTimeToOffer}d` : 'N/A'}
+                  {stats.offersReceived > 0 
+                    ? (stats.avgTimeToOffer === 0 ? '< 1d' : `${stats.avgTimeToOffer}d`)
+                    : 'N/A'}
                 </p>
+                {stats.offersReceived > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {stats.offersReceived} {stats.offersReceived === 1 ? 'offer' : 'offers'}
+                  </p>
+                )}
               </div>
               <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
                 <Clock className="text-orange-600" size={24} />
@@ -297,32 +387,96 @@ export default function JobStatisticsDashboard() {
         </Card>
       </div>
 
-      {/* Jobs by Status */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <PieChart size={20} />
-            Jobs by Status
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {Object.entries(stats.statusCounts)
-              .sort(([, a], [, b]) => b - a)
-              .map(([status, count]) => (
-                <div key={status} className="text-center p-4 bg-gray-50 rounded-lg">
-                  <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium mb-2 ${getStatusColor(status)}`}>
-                    {formatStatusLabel(status)}
+      {/* Jobs by Status, Application Deadline Adherence, Monthly Application Volume - Horizontal Row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Jobs by Status */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PieChart size={20} />
+              Jobs by Status
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-3">
+              {Object.entries(stats.statusCounts)
+                .sort(([, a], [, b]) => b - a)
+                .map(([status, count]) => (
+                  <div key={status} className="text-center p-3 bg-gray-50 rounded-lg">
+                    <div className={`inline-block px-2 py-1 rounded-full text-xs font-medium mb-1 ${getStatusColor(status)}`}>
+                      {formatStatusLabel(status)}
+                    </div>
+                    <p className="text-xl font-bold text-gray-900">{count}</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {Math.round((count / stats.totalJobs) * 100)}% of total
+                    </p>
                   </div>
-                  <p className="text-2xl font-bold text-gray-900">{count}</p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {Math.round((count / stats.totalJobs) * 100)}% of total
-                  </p>
+                ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Application Deadline Adherence */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar size={20} />
+              Application Deadline Adherence
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center py-4">
+              <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white mb-3">
+                <div className="text-center">
+                  <p className="text-3xl font-bold">{stats.deadlineAdherence}%</p>
+                  <p className="text-xs opacity-90">On Time</p>
                 </div>
-              ))}
-          </div>
-        </CardContent>
-      </Card>
+              </div>
+              <p className="text-sm text-gray-600 mt-3">
+                Applied before deadline in {stats.deadlineAdherence}% of cases with deadlines
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Monthly Application Volume */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 size={20} />
+              Monthly Application Volume
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {Object.keys(stats.monthlyApplications).length > 0 ? (
+              <div className="space-y-2">
+                {Object.entries(stats.monthlyApplications)
+                  .sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
+                  .slice(-6) // Show last 6 months to fit better
+                  .map(([month, count]) => {
+                    const maxCount = Math.max(...Object.values(stats.monthlyApplications));
+                    return (
+                      <div key={month}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-medium text-gray-700">{month}</span>
+                          <span className="text-xs font-bold text-gray-900">{count}</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div
+                            className="bg-green-600 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${(count / maxCount) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <p className="text-center text-gray-500 py-6 text-sm">No applications tracked yet</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Average Time in Each Stage */}
       <Card>
@@ -335,83 +489,28 @@ export default function JobStatisticsDashboard() {
         <CardContent>
           <div className="space-y-4">
             {Object.entries(stats.avgStageTimes)
-              .filter(([, days]) => days > 0)
-              .map(([stage, days]) => (
-                <div key={stage}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700">
-                      {formatStatusLabel(stage)}
-                    </span>
-                    <span className="text-sm font-bold text-gray-900">{days} days</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${Math.min((days / 30) * 100, 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Monthly Application Volume */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 size={20} />
-            Monthly Application Volume
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {Object.keys(stats.monthlyApplications).length > 0 ? (
-            <div className="space-y-3">
-              {Object.entries(stats.monthlyApplications)
-                .sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
-                .map(([month, count]) => {
-                  const maxCount = Math.max(...Object.values(stats.monthlyApplications));
-                  return (
-                    <div key={month}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-700">{month}</span>
-                        <span className="text-sm font-bold text-gray-900">{count} applications</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-3">
-                        <div
-                          className="bg-green-600 h-3 rounded-full transition-all duration-300"
-                          style={{ width: `${(count / maxCount) * 100}%` }}
-                        />
-                      </div>
+              .filter(([, days]) => days >= 0) // Include 0 days (same-day transitions)
+              .map(([stage, days]) => {
+                const maxDays = Math.max(...Object.values(stats.avgStageTimes).filter(d => d > 0), 1);
+                return (
+                  <div key={stage}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium text-gray-700">
+                        {formatStatusLabel(stage)}
+                      </span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {days === 0 ? '< 1 day' : `${days} ${days === 1 ? 'day' : 'days'}`}
+                      </span>
                     </div>
-                  );
-                })}
-            </div>
-          ) : (
-            <p className="text-center text-gray-500 py-8">No applications tracked yet</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Deadline Adherence */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar size={20} />
-            Application Deadline Adherence
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-6">
-            <div className="inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white mb-4">
-              <div className="text-center">
-                <p className="text-4xl font-bold">{stats.deadlineAdherence}%</p>
-                <p className="text-xs opacity-90">On Time</p>
-              </div>
-            </div>
-            <p className="text-gray-600 mt-4">
-              Applied before deadline in {stats.deadlineAdherence}% of cases with deadlines
-            </p>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div
+                        className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${Math.min((Math.max(days, 0.1) / maxDays) * 100, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </CardContent>
       </Card>
@@ -468,6 +567,111 @@ export default function JobStatisticsDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Industry Benchmark Comparison */}
+      {benchmarks.length > 0 && (() => {
+        // Group benchmarks by metric type
+        const groupedBenchmarks = benchmarks.reduce((acc, benchmark) => {
+          const metricType = benchmark.metricType;
+          if (!acc[metricType]) {
+            acc[metricType] = [];
+          }
+          acc[metricType].push(benchmark);
+          return acc;
+        }, {} as Record<string, IndustryBenchmark[]>);
+
+        const metricTypes = Object.keys(groupedBenchmarks);
+        const metricLabels: Record<string, string> = {
+          'response_rate': 'Response Rate',
+          'interview_rate': 'Interview Rate',
+          'offer_rate': 'Offer Rate',
+          'time_to_response': 'Time to Response'
+        };
+
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Target className="text-blue-600" size={20} />
+                Industry Benchmark Comparison
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue={metricTypes[0]} className="w-full">
+                <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${Math.min(metricTypes.length, 4)}, 1fr)` }}>
+                  {metricTypes.map((metricType) => (
+                    <TabsTrigger key={metricType} value={metricType}>
+                      {metricLabels[metricType] || metricType.replace('_', ' ')}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                
+                {metricTypes.map((metricType) => (
+                  <TabsContent key={metricType} value={metricType} className="mt-4">
+                    <div className="space-y-4">
+                      {groupedBenchmarks[metricType].map((benchmark, index) => {
+                        const userValue = benchmark.metricType === 'response_rate' ? stats.responseRate :
+                                         benchmark.metricType === 'interview_rate' ? 
+                                           (stats.totalApplied > 0 ? Math.round((stats.statusCounts.interview_scheduled || 0) / stats.totalApplied * 100) : 0) :
+                                         benchmark.metricType === 'offer_rate' ?
+                                           (stats.totalApplied > 0 ? Math.round((stats.statusCounts.offer_received || 0) / stats.totalApplied * 100) : 0) :
+                                         benchmark.metricType === 'time_to_response' ?
+                                           (stats.timeToResponseCount > 0 ? stats.averageResponseTime : 0) :
+                                         0;
+                        const benchmarkValue = Number(benchmark.benchmarkValue);
+                        const difference = benchmark.metricType === 'time_to_response' 
+                          ? benchmarkValue - userValue // For time, lower is better
+                          : userValue - benchmarkValue; // For rates, higher is better
+                        const isAboveBenchmark = benchmark.metricType === 'time_to_response' 
+                          ? difference > 0 // For time, being below benchmark is good
+                          : difference > 0; // For rates, being above benchmark is good
+
+                        return (
+                          <div key={index} className="p-4 border rounded-lg">
+                            <div className="flex items-center justify-between mb-2">
+                              <div>
+                                <p className="font-semibold text-gray-900">
+                                  {benchmark.industry} {benchmark.roleLevel ? `(${benchmark.roleLevel})` : ''}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-lg font-bold text-gray-900">
+                                  {benchmark.metricType === 'time_to_response' 
+                                    ? (stats.timeToResponseCount > 0 ? `${userValue} days` : 'N/A')
+                                    : `${userValue}%`}
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                  Benchmark: {benchmark.metricType === 'time_to_response' ? `${benchmarkValue} days` : `${benchmarkValue}%`}
+                                  {benchmark.metricType === 'time_to_response' && stats.timeToResponseCount > 0 && (
+                                    <span className="block text-xs text-gray-500 mt-1">
+                                      Based on {stats.timeToResponseCount} {stats.timeToResponseCount === 1 ? 'response' : 'responses'}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 bg-gray-200 rounded-full h-2">
+                                <div
+                                  className={`h-2 rounded-full ${isAboveBenchmark ? 'bg-green-500' : 'bg-red-500'}`}
+                                  style={{ width: `${Math.min(benchmark.metricType === 'time_to_response' ? (100 - (userValue / benchmarkValue * 100)) : (userValue / 100 * 100), 100)}%` }}
+                                />
+                              </div>
+                              <Badge variant={isAboveBenchmark ? "default" : "destructive"}>
+                                {isAboveBenchmark ? '+' : ''}{difference.toFixed(1)}{benchmark.metricType === 'time_to_response' ? ' days' : '%'}
+                              </Badge>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </CardContent>
+          </Card>
+        );
+      })()}
     </div>
   );
 }

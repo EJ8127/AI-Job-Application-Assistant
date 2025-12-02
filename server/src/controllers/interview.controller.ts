@@ -332,10 +332,36 @@ export const updateInterviews = async (
       return;
     }
 
-    // Update interviews
+    // Update interviews - transform camelCase to snake_case
+    const updateData: any = {};
+    if (req.body.scheduledDate !== undefined) {
+      updateData.scheduled_date = new Date(req.body.scheduledDate);
+    }
+    if (req.body.interviewType !== undefined) {
+      updateData.interview_type = req.body.interviewType;
+    }
+    if (req.body.durationMinutes !== undefined) {
+      updateData.duration_minutes = req.body.durationMinutes;
+    }
+    if (req.body.status !== undefined) {
+      updateData.status = req.body.status;
+    }
+    if (req.body.location !== undefined) {
+      updateData.location = req.body.location || null;
+    }
+    if (req.body.meetingLink !== undefined) {
+      updateData.meeting_link = req.body.meetingLink || null;
+    }
+    if (req.body.phoneNumber !== undefined) {
+      updateData.phone_number = req.body.phoneNumber || null;
+    }
+    if (req.body.interviewerName !== undefined) {
+      updateData.interviewer_name = req.body.interviewerName || null;
+    }
+
     const interviews = await prisma.interviews.update({
       where: { id },
-      data: req.body,
+      data: updateData,
     });
 
     res.json(interviews);
