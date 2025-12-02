@@ -96,23 +96,39 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
   }, [teamId]);
 
   const fetchMentees = async () => {
-    setLoading(true);
-    try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(`${API_BASE_URL}/teams/${teamId}/mentees`, {
-        credentials: 'include',
-      });
+  setLoading(true);
+  try {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    
+    console.log('🔍 Fetching mentees...');
+    console.log('🔍 URL:', `${API_BASE_URL}/teams/${teamId}/mentees`);
+    
+    const response = await fetch(`${API_BASE_URL}/teams/${teamId}/mentees`, {
+      credentials: 'include',
+    });
 
-      if (response.ok) {
-        const data = await response.json();
-        setMentees(Array.isArray(data) ? data : data.data || []);
-      }
-    } catch (error) {
-      console.error('Failed to fetch mentees:', error);
-    } finally {
-      setLoading(false);
+    console.log('📦 Response status:', response.status);
+
+    if (response.ok) {
+      const data = await response.json();
+      console.log('📊 Mentees data:', data);
+      
+      const menteesArray = Array.isArray(data) ? data : data.data || [];
+      console.log('✅ Found', menteesArray.length, 'mentees');
+      
+      setMentees(menteesArray);
+    } else {
+      const errorText = await response.text();
+      console.error('❌ Failed to fetch mentees:', response.status, errorText);
+      setMentees([]);
     }
-  };
+  } catch (error) {
+    console.error('❌ Error fetching mentees:', error);
+    setMentees([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
   const fetchMenteeProgress = async (userId: string) => {
     try {
@@ -205,53 +221,84 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
 
       {/* Mentees Grid */}
       {!selectedMentee ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {mentees.map((mentee) => (
-            <Card
-              key={mentee.userId}
-              className="hover:shadow-lg transition-shadow cursor-pointer"
-              onClick={() => handleViewMentee(mentee)}
-            >
-              <CardContent className="p-6">
-                <div className="flex items-start gap-4 mb-4">
-                  <div className="w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-lg">
-                    {mentee.firstName[0]}{mentee.lastName[0]}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-lg">
-                      {mentee.firstName} {mentee.lastName}
-                    </h3>
-                    <p className="text-sm text-gray-600">{mentee.email}</p>
-                  </div>
+  <>
+    {mentees.length === 0 ? (
+      // Empty State
+      <Card>
+        <CardContent className="p-12 text-center">
+          <User className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+          <h3 className="text-xl font-semibold mb-2">No Mentees Yet</h3>
+          <p className="text-gray-600 mb-4">
+            You don't have any mentees assigned to you yet.
+          </p>
+          <div className="text-left max-w-md mx-auto bg-cyan-50 p-4 rounded-lg">
+            <p className="text-sm text-gray-700 mb-2">
+              <strong>As a mentor, you can:</strong>
+            </p>
+            <ul className="text-sm text-gray-600 space-y-1">
+              <li>• Provide feedback and guidance to team members</li>
+              <li>• Track mentee job search progress</li>
+              <li>• Review application strategies</li>
+              <li>• Help with interview preparation</li>
+            </ul>
+          </div>
+          <p className="text-sm text-gray-500 mt-4">
+            Contact your team owner to assign mentees to you.
+          </p>
+        </CardContent>
+      </Card>
+    ) : (
+      // Mentees Grid
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {mentees.map((mentee) => (
+          <Card
+            key={mentee.userId}
+            className="hover:shadow-lg transition-shadow cursor-pointer"
+            onClick={() => handleViewMentee(mentee)}
+          >
+            <CardContent className="p-6">
+              <div className="flex items-start gap-4 mb-4">
+                <div className="w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                  {mentee.firstName?.[0] || '?'}{mentee.lastName?.[0] || '?'}
                 </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2 bg-blue-50 rounded">
-                    <Briefcase className="w-4 h-4 mx-auto mb-1 text-blue-600" />
-                    <p className="text-xs text-gray-600">Applications</p>
-                    <p className="font-bold">{mentee.progress.totalApplications}</p>
-                  </div>
-                  <div className="p-2 bg-purple-50 rounded">
-                    <Clock className="w-4 h-4 mx-auto mb-1 text-purple-600" />
-                    <p className="text-xs text-gray-600">Interviews</p>
-                    <p className="font-bold">{mentee.progress.interviews}</p>
-                  </div>
-                  <div className="p-2 bg-green-50 rounded">
-                    <Award className="w-4 h-4 mx-auto mb-1 text-green-600" />
-                    <p className="text-xs text-gray-600">Offers</p>
-                    <p className="font-bold">{mentee.progress.offers}</p>
-                  </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-lg">
+                    {mentee.firstName} {mentee.lastName}
+                  </h3>
+                  <p className="text-sm text-gray-600">{mentee.email}</p>
                 </div>
+              </div>
 
-                <Button className="w-full mt-4 bg-cyan-500 hover:bg-cyan-600" size="sm">
-                  <Eye className="w-4 h-4 mr-2" />
-                  View Details
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 bg-blue-50 rounded">
+                  <Briefcase className="w-4 h-4 mx-auto mb-1 text-blue-600" />
+                  <p className="text-xs text-gray-600">Applications</p>
+                  <p className="font-bold">{mentee.progress?.totalApplications || 0}</p>
+                </div>
+                <div className="p-2 bg-purple-50 rounded">
+                  <Clock className="w-4 h-4 mx-auto mb-1 text-purple-600" />
+                  <p className="text-xs text-gray-600">Interviews</p>
+                  <p className="font-bold">{mentee.progress?.interviews || 0}</p>
+                </div>
+                <div className="p-2 bg-green-50 rounded">
+                  <Award className="w-4 h-4 mx-auto mb-1 text-green-600" />
+                  <p className="text-xs text-gray-600">Offers</p>
+                  <p className="font-bold">{mentee.progress?.offers || 0}</p>
+                </div>
+              </div>
+
+              <Button className="w-full mt-4 bg-cyan-500 hover:bg-cyan-600" size="sm">
+                <Eye className="w-4 h-4 mr-2" />
+                View Details
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    )}
+  </>
+) : (
+  // Rest of your code continues here (the selected mentee detail view)
         /* Mentee Detail View */
         <div className="space-y-6">
           {/* Back Button */}
@@ -264,7 +311,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
             <CardContent className="p-6">
               <div className="flex items-start gap-4">
                 <div className="w-16 h-16 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-2xl">
-                  {selectedMentee.firstName[0]}{selectedMentee.lastName[0]}
+                  {selectedMentee.firstName?.[0] || '?'}{selectedMentee.lastName?.[0] || '?'}
                 </div>
                 <div className="flex-1">
                   <h2 className="text-2xl font-bold">
@@ -272,7 +319,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                   </h2>
                   <p className="text-gray-600">{selectedMentee.email}</p>
                   <p className="text-sm text-gray-500 mt-1">
-                    Last active: {new Date(selectedMentee.progress.lastActive).toLocaleDateString()}
+                    Last active: {selectedMentee.progress?.lastActive ? new Date(selectedMentee.progress.lastActive).toLocaleDateString() : 'Never'}
                   </p>
                 </div>
                 <Dialog open={feedbackDialogOpen} onOpenChange={setFeedbackDialogOpen}>
@@ -351,7 +398,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Total Applications</p>
-                    <p className="text-2xl font-bold">{selectedMentee.progress.totalApplications}</p>
+                    <p className="text-2xl font-bold">{selectedMentee.progress?.totalApplications || 0}</p>
                   </div>
                   <Briefcase className="w-8 h-8 text-blue-500" />
                 </div>
@@ -363,7 +410,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Interviews</p>
-                    <p className="text-2xl font-bold">{selectedMentee.progress.interviews}</p>
+                    <p className="text-2xl font-bold">{selectedMentee.progress?.interviews || 0}</p>
                   </div>
                   <Clock className="w-8 h-8 text-purple-500" />
                 </div>
@@ -375,7 +422,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Offers</p>
-                    <p className="text-2xl font-bold">{selectedMentee.progress.offers}</p>
+                    <p className="text-2xl font-bold">{selectedMentee.progress?.offers || 0}</p>
                   </div>
                   <Award className="w-8 h-8 text-green-500" />
                 </div>
@@ -388,7 +435,7 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                   <div>
                     <p className="text-sm text-gray-600">Avg Match</p>
                     <p className="text-2xl font-bold">
-                      {selectedMentee.progress.averageMatchScore || 0}%
+                      {selectedMentee.progress?.averageMatchScore || 0}%
                     </p>
                   </div>
                   <Target className="w-8 h-8 text-cyan-500" />
@@ -458,9 +505,9 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {selectedMentee.progress.recentActivity?.length > 0 ? (
+                  {selectedMentee.progress?.recentActivity?.length > 0 ? (
                     <div className="space-y-3">
-                      {selectedMentee.progress.recentActivity.map((activity) => (
+                      {selectedMentee.progress?.recentActivity?.map((activity) => (
                         <div key={activity.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded">
                           <CheckCircle className="w-5 h-5 text-green-500 mt-0.5" />
                           <div className="flex-1">
