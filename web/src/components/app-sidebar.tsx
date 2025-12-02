@@ -1,6 +1,6 @@
 'use client';
 
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UserCheck } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 
 import {
@@ -65,6 +65,11 @@ export function SideBar() {
       title: 'Contacts',
       url: '/dashboard/contacts',
       icon: Users,
+    },
+    {
+      title: 'References',
+      url: '/dashboard/references',
+      icon: UserCheck,
     },
     {
       title: 'Networking Events',
