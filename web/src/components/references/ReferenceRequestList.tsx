@@ -49,9 +49,10 @@ import { Input } from '@/components/ui/input';
 
 interface ReferenceRequestListProps {
     references: ProfessionalReference[];
+    onRequestUpdated?: () => void;
 }
 
-export default function ReferenceRequestList({ references }: ReferenceRequestListProps) {
+export default function ReferenceRequestList({ references, onRequestUpdated }: ReferenceRequestListProps) {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [requests, setRequests] = useState<ReferenceRequest[]>([]);
@@ -107,6 +108,7 @@ export default function ReferenceRequestList({ references }: ReferenceRequestLis
         try {
             await deleteReferenceRequest(id);
             await loadRequests();
+            onRequestUpdated?.(); // Refresh references list
         } catch (error: any) {
             alert(error.message || 'Failed to delete request');
         }
@@ -145,6 +147,7 @@ export default function ReferenceRequestList({ references }: ReferenceRequestLis
             setShowCompleteDialog(false);
             setSelectedRequest(null);
             await loadRequests();
+            onRequestUpdated?.(); // Refresh references list
         } catch (error: any) {
             alert(error.message || 'Failed to complete request');
         }

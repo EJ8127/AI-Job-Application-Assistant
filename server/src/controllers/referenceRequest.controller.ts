@@ -478,42 +478,40 @@ export const completeReferenceRequest = async (
             },
         });
 
-        // Update reference success rate if rating provided
-        if (rating) {
-            const reference = await prisma.professional_references.findUnique({
-                where: { id: existingRequest.reference_id },
-                include: {
-                    reference_requests: {
-                        where: {
-                            status: 'completed',
-                            rating: { not: null },
-                        },
-                        select: {
-                            rating: true,
-                        },
+        // Update reference response rate (completed requests / total requests)
+        const reference = await prisma.professional_references.findUnique({
+            where: { id: existingRequest.reference_id },
+            include: {
+                reference_requests: {
+                    select: {
+                        status: true,
                     },
+                },
+            },
+        });
+
+        if (reference) {
+            const totalRequests = reference.reference_requests.length;
+            const completedRequests = reference.reference_requests.filter(
+                req => req.status === 'completed'
+            ).length;
+
+            // Calculate response rate as percentage
+            const responseRate = totalRequests > 0
+                ? Math.round((completedRequests / totalRequests) * 100)
+                : 0;
+
+            console.log(`[Response Rate] Reference ${existingRequest.reference_id}: ${completedRequests}/${totalRequests} = ${responseRate}%`);
+
+            await prisma.professional_references.update({
+                where: { id: existingRequest.reference_id },
+                data: {
+                    success_rate: responseRate,
+                    feedback: feedbackReceived || reference.feedback,
                 },
             });
 
-            if (reference) {
-                const allRatings = reference.reference_requests
-                    .map(r => r.rating)
-                    .filter((r): r is number => r !== null);
-
-                allRatings.push(parseInt(rating));
-
-                const averageRating = Math.round(
-                    allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length
-                );
-
-                await prisma.professional_references.update({
-                    where: { id: existingRequest.reference_id },
-                    data: {
-                        success_rate: averageRating,
-                        feedback: feedbackReceived || reference.feedback,
-                    },
-                });
-            }
+            console.log(`[Response Rate] Updated success_rate to ${responseRate}%`);
         }
 
         res.json(request);
@@ -549,9 +547,46 @@ export const deleteReferenceRequest = async (
             return;
         }
 
+        const referenceId = existingRequest.reference_id;
+
         await prisma.reference_requests.delete({
             where: { id },
         });
+
+        // Update reference response rate after deletion
+        const reference = await prisma.professional_references.findUnique({
+            where: { id: referenceId },
+            include: {
+                reference_requests: {
+                    select: {
+                        status: true,
+                    },
+                },
+            },
+        });
+
+        if (reference) {
+            const totalRequests = reference.reference_requests.length;
+            const completedRequests = reference.reference_requests.filter(
+                req => req.status === 'completed'
+            ).length;
+
+            // Calculate response rate as percentage
+            const responseRate = totalRequests > 0
+                ? Math.round((completedRequests / totalRequests) * 100)
+                : 0;
+
+            console.log(`[Response Rate] After deletion - Reference ${referenceId}: ${completedRequests}/${totalRequests} = ${responseRate}%`);
+
+            await prisma.professional_references.update({
+                where: { id: referenceId },
+                data: {
+                    success_rate: responseRate,
+                },
+            });
+
+            console.log(`[Response Rate] Updated success_rate to ${responseRate}%`);
+        }
 
         res.status(204).send();
     } catch (error) {

@@ -261,7 +261,7 @@ export default function ReferenceManagement() {
                                             <div>
                                                 <p className="text-sm text-gray-600">Times Used</p>
                                                 <p className="text-2xl font-bold">
-                                                    {references.reduce((sum, r) => sum + (r.timesUsed || 0), 0)}
+                                                    {references.reduce((sum, r) => sum + (r.timesUsed || (r as any).times_used || 0), 0)}
                                                 </p>
                                             </div>
                                             <FileText className="w-8 h-8 text-purple-500" />
@@ -272,14 +272,22 @@ export default function ReferenceManagement() {
                                     <CardContent className="pt-6">
                                         <div className="flex items-center justify-between">
                                             <div>
-                                                <p className="text-sm text-gray-600">Avg Success Rate</p>
+                                                <p className="text-sm text-gray-600">Avg Response Rate</p>
                                                 <p className="text-2xl font-bold text-yellow-600">
-                                                    {references.length > 0
-                                                        ? Math.round(
-                                                            references.reduce((sum, r) => sum + ((r.successRate || r.success_rate) ?? 0), 0) /
-                                                            references.length
-                                                        )
-                                                        : 0}%
+                                                    {(() => {
+                                                        const totalRequests = references.reduce((sum, r) => sum + (r.timesUsed || (r as any).times_used || 0), 0);
+                                                        if (totalRequests === 0) return 0;
+
+                                                        // Calculate total completed requests across all references
+                                                        const totalCompleted = references.reduce((sum, r) => {
+                                                            const timesUsed = r.timesUsed || (r as any).times_used || 0;
+                                                            const responseRate = (r.successRate || r.success_rate) ?? 0;
+                                                            // If response rate is X%, that means X% of requests were completed
+                                                            return sum + Math.round((timesUsed * responseRate) / 100);
+                                                        }, 0);
+
+                                                        return Math.round((totalCompleted / totalRequests) * 100);
+                                                    })()}%
                                                 </p>
                                             </div>
                                             <Star className="w-8 h-8 text-yellow-500" />
@@ -364,7 +372,10 @@ export default function ReferenceManagement() {
                 </TabsContent>
 
                 <TabsContent value="requests">
-                    <ReferenceRequestList references={references} />
+                    <ReferenceRequestList
+                        references={references}
+                        onRequestUpdated={loadReferences}
+                    />
                 </TabsContent>
             </Tabs>
         </div>

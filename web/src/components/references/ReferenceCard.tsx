@@ -56,7 +56,7 @@ export default function ReferenceCard({
         }
     };
 
-    const getSuccessRateColor = (rate?: number | null) => {
+    const getResponseRateColor = (rate?: number | null) => {
         if (!rate) return 'text-gray-500';
         if (rate >= 80) return 'text-green-600';
         if (rate >= 60) return 'text-yellow-600';
@@ -138,8 +138,8 @@ export default function ReferenceCard({
                                 <span className="text-gray-600">Used {reference.timesUsed || (reference as any).times_used || 0}x</span>
                             </div>
                             <div className="flex items-center">
-                                <Star className={`w-4 h-4 mr-1 ${getSuccessRateColor(reference.successRate || (reference as any).success_rate)}`} />
-                                <span className={getSuccessRateColor(reference.successRate || (reference as any).success_rate)}>
+                                <Star className={`w-4 h-4 mr-1 ${getResponseRateColor(reference.successRate || (reference as any).success_rate)}`} />
+                                <span className={getResponseRateColor(reference.successRate || (reference as any).success_rate)}>
                                     {reference.successRate || (reference as any).success_rate || 0}%
                                 </span>
                             </div>
