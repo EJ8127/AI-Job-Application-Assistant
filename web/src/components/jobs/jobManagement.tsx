@@ -187,7 +187,9 @@ export default function JobOpportunitiesManager() {
   const [formData, setFormData] = useState({
     title: '', company: '', location: '', salaryMin: '', salaryMax: '',
     postingUrl: '', deadline: '', description: '', industry: 'Technology',
-    jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: ''
+    jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
+    applicationSource: '', applicationMethod: '',
+    offerReceived: false, offerAmount: '', offerDate: ''
   });
   const [filters, setFilters] = useState<JobFilters>({
     searchTerm: '',
@@ -290,6 +292,21 @@ const [exportingComparison, setExportingComparison] = useState(false);
     const extracted = result.data;
 
     // Pre-fill the form with extracted data
+    // Infer application_source from URL
+    let inferredSource = '';
+    if (jobUrl) {
+      const url = jobUrl.toLowerCase();
+      if (url.includes('linkedin.com')) inferredSource = 'LinkedIn';
+      else if (url.includes('indeed.com')) inferredSource = 'Indeed';
+      else if (url.includes('glassdoor.com')) inferredSource = 'Glassdoor';
+      else if (url.includes('monster.com')) inferredSource = 'Monster';
+      else if (url.includes('ziprecruiter.com')) inferredSource = 'ZipRecruiter';
+      else if (url.includes('dice.com')) inferredSource = 'Dice';
+      else if (url.includes('angel.co') || url.includes('wellfound.com')) inferredSource = 'AngelList';
+      else if (url.includes('company website') || url.includes('careers')) inferredSource = 'Company Website';
+      else if (url) inferredSource = 'Job Board';
+    }
+    
     setFormData({
       title: extracted.title || '',
       company: extracted.company || '',
@@ -303,7 +320,12 @@ const [exportingComparison, setExportingComparison] = useState(false);
       jobType: extracted.jobType || 'Full-time',
       personalNotes: '',
       salaryNegotiationNotes: '',
-      interviewNotes: ''
+      interviewNotes: '',
+      applicationSource: inferredSource,
+      applicationMethod: jobUrl ? 'direct' : '', // Map to database constraint value
+      offerReceived: false,
+      offerAmount: '',
+      offerDate: ''
     });
 
     setSuccessMessage('Job data extracted successfully! Review and save.');
@@ -430,9 +452,16 @@ const [exportingComparison, setExportingComparison] = useState(false);
   const selectedJob = selectedJobId ? jobs.find(j => j.id === selectedJobId) : null;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
+    const { name, value, type } = e.target;
     if (name === 'description' && value.length > 2000) return;
+    
+    // Handle checkbox for offerReceived
+    if (type === 'checkbox') {
+      const checked = (e.target as HTMLInputElement).checked;
+      setFormData(prev => ({ ...prev, [name]: checked }));
+    } else {
     setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async () => {
@@ -470,6 +499,46 @@ const [exportingComparison, setExportingComparison] = useState(false);
     }
 
     try {
+      // Infer application_source from posting URL if not provided
+      let applicationSource = formData.applicationSource;
+      if (!applicationSource && formData.postingUrl) {
+        const url = formData.postingUrl.toLowerCase();
+        if (url.includes('linkedin.com')) applicationSource = 'LinkedIn';
+        else if (url.includes('indeed.com')) applicationSource = 'Indeed';
+        else if (url.includes('glassdoor.com')) applicationSource = 'Glassdoor';
+        else if (url.includes('monster.com')) applicationSource = 'Monster';
+        else if (url.includes('ziprecruiter.com')) applicationSource = 'ZipRecruiter';
+        else if (url.includes('dice.com')) applicationSource = 'Dice';
+        else if (url.includes('angel.co') || url.includes('wellfound.com')) applicationSource = 'AngelList';
+        else if (url.includes('company website') || url.includes('careers')) applicationSource = 'Company Website';
+        else applicationSource = 'Job Board';
+      }
+      
+      // Infer application_method if not provided (default to 'direct' if URL provided)
+      // Map frontend values to database constraint values: 'direct', 'referral', 'recruiter', 'networking_event', 'other'
+      let applicationMethod = formData.applicationMethod;
+      if (!applicationMethod && formData.postingUrl) {
+        applicationMethod = 'direct'; // Online applications are 'direct'
+      }
+      
+      // Map common frontend values to database constraint values
+      const methodMapping: Record<string, string> = {
+        'Online Application': 'direct',
+        'Direct Application': 'direct',
+        'Company Website': 'direct',
+        'Referral': 'referral',
+        'Recruiter': 'recruiter',
+        'Networking Event': 'networking_event',
+        'Other': 'other'
+      };
+      
+      if (applicationMethod && methodMapping[applicationMethod]) {
+        applicationMethod = methodMapping[applicationMethod];
+      } else if (applicationMethod && !['direct', 'referral', 'recruiter', 'networking_event', 'other'].includes(applicationMethod)) {
+        // If it's not a recognized value, default to 'other'
+        applicationMethod = 'other';
+      }
+
       const jobData = {
         userId: user.uid,
         title: formData.title,
@@ -485,6 +554,11 @@ const [exportingComparison, setExportingComparison] = useState(false);
         personalNotes: formData.personalNotes || undefined,
         salaryNegotiationNotes: formData.salaryNegotiationNotes || undefined,
         interviewNotes: formData.interviewNotes || undefined,
+        application_source: applicationSource || undefined,
+        application_method: applicationMethod || undefined,
+        offer_received: formData.offerReceived,
+        offer_amount: formData.offerReceived && formData.offerAmount ? formData.offerAmount : undefined,
+        offer_date: formData.offerReceived && formData.offerDate ? new Date(formData.offerDate).toISOString() : undefined,
       };
 
       // Create the job and get the response with the new job ID
@@ -524,7 +598,9 @@ const [exportingComparison, setExportingComparison] = useState(false);
     setFormData({
       title: '', company: '', location: '', salaryMin: '', salaryMax: '',
       postingUrl: '', deadline: '', description: '', industry: 'Technology',
-      jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: ''
+      jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
+      applicationSource: '', applicationMethod: '',
+      offerReceived: false, offerAmount: '', offerDate: ''
     });
     setShowForm(false);
   };
@@ -922,13 +998,19 @@ const [exportingComparison, setExportingComparison] = useState(false);
 
   const editJob = (job: Job) => {
     setSelectedJobId(job.id);
+    const jobAny = job as any;
     setFormData({
       title: job.title, company: job.company, location: job.location,
       salaryMin: job.salaryMin, salaryMax: job.salaryMax, postingUrl: job.postingUrl,
       deadline: job.deadline ? job.deadline.split('T')[0] : '', description: job.description, industry: job.industry,
       jobType: job.jobType, personalNotes: job.personalNotes || '',
       salaryNegotiationNotes: job.salaryNegotiationNotes || '',
-      interviewNotes: job.interviewNotes || ''
+      interviewNotes: job.interviewNotes || '',
+      applicationSource: jobAny.application_source || '',
+      applicationMethod: jobAny.application_method || '',
+      offerReceived: jobAny.offer_received || false,
+      offerAmount: jobAny.offer_amount ? String(jobAny.offer_amount) : '',
+      offerDate: jobAny.offer_date ? jobAny.offer_date.split('T')[0] : ''
     });
     setViewMode('edit');
   };
@@ -965,6 +1047,46 @@ const [exportingComparison, setExportingComparison] = useState(false);
     }
 
     try {
+      // Infer application_source from posting URL if not provided
+      let applicationSource = formData.applicationSource;
+      if (!applicationSource && formData.postingUrl) {
+        const url = formData.postingUrl.toLowerCase();
+        if (url.includes('linkedin.com')) applicationSource = 'LinkedIn';
+        else if (url.includes('indeed.com')) applicationSource = 'Indeed';
+        else if (url.includes('glassdoor.com')) applicationSource = 'Glassdoor';
+        else if (url.includes('monster.com')) applicationSource = 'Monster';
+        else if (url.includes('ziprecruiter.com')) applicationSource = 'ZipRecruiter';
+        else if (url.includes('dice.com')) applicationSource = 'Dice';
+        else if (url.includes('angel.co') || url.includes('wellfound.com')) applicationSource = 'AngelList';
+        else if (url.includes('company website') || url.includes('careers')) applicationSource = 'Company Website';
+        else applicationSource = 'Job Board';
+      }
+      
+      // Infer application_method if not provided (default to 'direct' if URL provided)
+      // Map frontend values to database constraint values: 'direct', 'referral', 'recruiter', 'networking_event', 'other'
+      let applicationMethod = formData.applicationMethod;
+      if (!applicationMethod && formData.postingUrl) {
+        applicationMethod = 'direct'; // Online applications are 'direct'
+      }
+      
+      // Map common frontend values to database constraint values
+      const methodMapping: Record<string, string> = {
+        'Online Application': 'direct',
+        'Direct Application': 'direct',
+        'Company Website': 'direct',
+        'Referral': 'referral',
+        'Recruiter': 'recruiter',
+        'Networking Event': 'networking_event',
+        'Other': 'other'
+      };
+      
+      if (applicationMethod && methodMapping[applicationMethod]) {
+        applicationMethod = methodMapping[applicationMethod];
+      } else if (applicationMethod && !['direct', 'referral', 'recruiter', 'networking_event', 'other'].includes(applicationMethod)) {
+        // If it's not a recognized value, default to 'other'
+        applicationMethod = 'other';
+      }
+
       const updateData = {
         title: formData.title,
         company: formData.company,
@@ -979,6 +1101,11 @@ const [exportingComparison, setExportingComparison] = useState(false);
         personalNotes: formData.personalNotes,
         salaryNegotiationNotes: formData.salaryNegotiationNotes,
         interviewNotes: formData.interviewNotes,
+        application_source: applicationSource || undefined,
+        application_method: applicationMethod || undefined,
+        offer_received: formData.offerReceived,
+        offer_amount: formData.offerReceived && formData.offerAmount ? formData.offerAmount : undefined,
+        offer_date: formData.offerReceived && formData.offerDate ? new Date(formData.offerDate).toISOString() : undefined,
       };
 
       await updateJobOpportunity(selectedJobId, updateData);
@@ -998,7 +1125,9 @@ const [exportingComparison, setExportingComparison] = useState(false);
     setFormData({
       title: '', company: '', location: '', salaryMin: '', salaryMax: '',
       postingUrl: '', deadline: '', description: '', industry: 'Technology',
-      jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: ''
+      jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
+      applicationSource: '', applicationMethod: '',
+      offerReceived: false, offerAmount: '', offerDate: ''
     });
   };
 
@@ -1918,6 +2047,38 @@ const [exportingComparison, setExportingComparison] = useState(false);
                     {JOB_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Application Source</label>
+                  <select name="applicationSource" value={formData.applicationSource} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Auto-detect from URL</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                    <option value="Indeed">Indeed</option>
+                    <option value="Glassdoor">Glassdoor</option>
+                    <option value="Monster">Monster</option>
+                    <option value="ZipRecruiter">ZipRecruiter</option>
+                    <option value="Dice">Dice</option>
+                    <option value="AngelList">AngelList</option>
+                    <option value="Company Website">Company Website</option>
+                    <option value="Job Board">Job Board</option>
+                    <option value="referral">Referral (for Network ROI)</option>
+                    <option value="networking_event">Networking Event (for Network ROI)</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">💡 Select "Referral" or "Networking Event" to track this job in Network ROI analytics</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Application Method</label>
+                  <select name="applicationMethod" value={formData.applicationMethod} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Auto-detect</option>
+                    <option value="direct">Direct Application</option>
+                    <option value="referral">Referral</option>
+                    <option value="recruiter">Recruiter</option>
+                    <option value="networking_event">Networking Event</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -1925,6 +2086,52 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 <textarea name="description" value={formData.description} onChange={handleChange}
                   placeholder="Enter job description..." rows={6} maxLength={2000}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
+              </div>
+
+              {/* Offer Information Section */}
+              <div className="border-t pt-4 mt-4">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Offer Information</h3>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="offerReceived"
+                      id="offerReceived"
+                      checked={formData.offerReceived}
+                      onChange={handleChange}
+                      className="h-4 w-4 text-[#3bafba] focus:ring-[#3bafba] border-gray-300 rounded"
+                    />
+                    <label htmlFor="offerReceived" className="text-sm font-medium text-gray-700">
+                      I received an offer for this position
+                    </label>
+                  </div>
+                  
+                  {formData.offerReceived && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 ml-6">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Offer Amount ($)</label>
+                        <Input
+                          name="offerAmount"
+                          type="number"
+                          value={formData.offerAmount}
+                          onChange={handleChange}
+                          placeholder="e.g., 120000"
+                          min="0"
+                          step="1000"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Offer Date</label>
+                        <Input
+                          name="offerDate"
+                          type="date"
+                          value={formData.offerDate}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="flex gap-3 pt-4">
                 <Button onClick={saveJobEdit} className="flex items-center gap-2 bg-[#3bafba] hover:bg-[#34a0ab]">

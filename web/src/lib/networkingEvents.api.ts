@@ -31,6 +31,8 @@ export interface NetworkingEvent {
     followUpActions?: string[];
     followUpCompleted?: boolean;
     roiNotes?: string | null;
+    costInvested?: number | null;
+    timeInvestedHours?: number | null;
     linkedJobIds?: string[];
     createdAt?: string;
     updatedAt?: string;
@@ -79,6 +81,8 @@ export interface CreateNetworkingEventData {
     targetCompanies?: string[];
     targetRoles?: string[];
     preparationNotes?: string | null;
+    costInvested?: number | null;
+    timeInvestedHours?: number | null;
     linkedJobIds?: string[];
 }
 
@@ -108,6 +112,8 @@ export interface UpdateNetworkingEventData {
     followUpActions?: string[];
     followUpCompleted?: boolean;
     roiNotes?: string | null;
+    costInvested?: number | null;
+    timeInvestedHours?: number | null;
     linkedJobIds?: string[];
 }
 

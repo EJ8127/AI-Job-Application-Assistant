@@ -43,6 +43,7 @@ import {
   Minus
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { getInterviewStrengthsWeaknesses, type InterviewStrengthsWeaknesses } from '@/lib/jobs.api';
 
 // Type definitions for analytics data
 interface ConversionFunnel {
@@ -178,6 +179,7 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
   const [formatAnalysis, setFormatAnalysis] = useState<FormatAnalysis>();
 
   const [insights, setInsights] = useState<InsightsData>();
+  const [strengthsWeaknesses, setStrengthsWeaknesses] = useState<InterviewStrengthsWeaknesses>();
 
   useEffect(() => {
   loadAllData();
@@ -186,22 +188,25 @@ export default function InterviewAnalyticsDashboard({ userId, onClose }: Intervi
 const loadAllData = async () => {
   setLoading(true);
   try {
-    const [overviewData, trendsData, formatData, insightsData] = await Promise.all([
+    const [overviewData, trendsData, formatData, insightsData, strengthsWeaknessesData] = await Promise.all([
       fetchAnalyticsOverview(),
       fetchAnalyticsTrends(timeframe),
       fetchFormatAnalysis(),
-      fetchInsights()
+      fetchInsights(),
+      getInterviewStrengthsWeaknesses().catch(() => null)
     ]);
     
     console.log('Overview data structure:', overviewData);
     console.log('Trends data structure:', trendsData);
     console.log('Format data structure:', formatData);
     console.log('Insights data structure:', insightsData);
+    console.log('Strengths/Weaknesses data structure:', strengthsWeaknessesData);
     
     setOverview(overviewData || null);
     setTrends(trendsData || null);
     setFormatAnalysis(formatData || null);
     setInsights(insightsData || null);
+    setStrengthsWeaknesses(strengthsWeaknessesData || undefined);
   } catch (error) {
     console.error('[Analytics] Failed to load data:', error);
   } finally {
@@ -280,15 +285,15 @@ const loadAllData = async () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+      <div className="space-y-4">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-900 flex items-center justify-center gap-2">
             <BarChart2 size={28} className="text-[#3bafba]" />
             Interview Analytics
           </h2>
           <p className="text-gray-600 mt-1">Track your interview performance and identify improvement opportunities</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2">
           <select
             value={timeframe}
             onChange={(e) => setTimeframe(e.target.value as any)}
@@ -488,9 +493,9 @@ const loadAllData = async () => {
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Line type="monotone" dataKey="applied" stroke={COLORS.blue} name="Applied" />
-                  <Line type="monotone" dataKey="interviews" stroke={COLORS.purple} name="Interviews" />
-                  <Line type="monotone" dataKey="offers" stroke={COLORS.success} name="Offers" />
+                  <Line type="monotone" dataKey="applied" stroke={COLORS.blue} name="Applied" dot={{ r: 6 }} />
+                  <Line type="monotone" dataKey="interviews" stroke={COLORS.purple} name="Interviews" dot={{ r: 6 }} />
+                  <Line type="monotone" dataKey="offers" stroke={COLORS.success} name="Offers" dot={{ r: 6 }} />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -508,7 +513,7 @@ const loadAllData = async () => {
                   <XAxis dataKey="period" />
                   <YAxis />
                   <Tooltip />
-                  <Area type="monotone" dataKey="successRate" stroke={COLORS.success} fill={COLORS.success} fillOpacity={0.3} name="Success Rate %" />
+                  <Area type="monotone" dataKey="successRate" stroke={COLORS.success} fill={COLORS.success} fillOpacity={0.3} name="Success Rate %" dot={{ r: 6 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </CardContent>
@@ -631,6 +636,121 @@ const loadAllData = async () => {
               </div>
             </CardContent>
           </Card>
+
+          {/* Strongest and Weakest Interview Areas */}
+          {strengthsWeaknesses && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Award size={20} />
+                  Strongest & Weakest Interview Areas
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* By Category */}
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4 text-gray-900">By Question Category</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm font-medium text-green-700 mb-2">Strongest Areas</p>
+                        {strengthsWeaknesses.byCategory.strongest.length > 0 ? (
+                          <div className="space-y-2">
+                            {strengthsWeaknesses.byCategory.strongest.map((area, idx) => (
+                              <div key={idx} className="p-3 bg-green-50 rounded-lg border border-green-200">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium text-gray-900">{area.category}</span>
+                                  <span className="text-lg font-bold text-green-600">{area.avgScore}/100</span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">{area.count} practice sessions</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">Not enough data yet</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-red-700 mb-2">Areas for Improvement</p>
+                        {strengthsWeaknesses.byCategory.weakest.length > 0 ? (
+                          <div className="space-y-2">
+                            {strengthsWeaknesses.byCategory.weakest.map((area, idx) => (
+                              <div key={idx} className="p-3 bg-red-50 rounded-lg border border-red-200">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium text-gray-900">{area.category}</span>
+                                  <span className="text-lg font-bold text-red-600">{area.avgScore}/100</span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">{area.count} practice sessions</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">Not enough data yet</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* By Format */}
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4 text-gray-900">By Interview Format</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm font-medium text-green-700 mb-2">Best Performing Formats</p>
+                        {strengthsWeaknesses.byFormat.strongest.length > 0 ? (
+                          <div className="space-y-2">
+                            {strengthsWeaknesses.byFormat.strongest.map((format, idx) => (
+                              <div key={idx} className="p-3 bg-green-50 rounded-lg border border-green-200">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium text-gray-900">{format.format}</span>
+                                  <span className="text-lg font-bold text-green-600">{format.successRate}%</span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">{format.total} interviews</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">Not enough data yet</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-red-700 mb-2">Formats Needing Work</p>
+                        {strengthsWeaknesses.byFormat.weakest.length > 0 ? (
+                          <div className="space-y-2">
+                            {strengthsWeaknesses.byFormat.weakest.map((format, idx) => (
+                              <div key={idx} className="p-3 bg-red-50 rounded-lg border border-red-200">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium text-gray-900">{format.format}</span>
+                                  <span className="text-lg font-bold text-red-600">{format.successRate}%</span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">{format.total} interviews</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">Not enough data yet</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Common Feedback Themes */}
+                {strengthsWeaknesses.feedbackThemes.length > 0 && (
+                  <div className="mt-6 pt-6 border-t">
+                    <h3 className="text-lg font-semibold mb-4 text-gray-900">Common Feedback Themes</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {strengthsWeaknesses.feedbackThemes.map((theme, idx) => (
+                        <Badge key={idx} variant="outline" className="px-3 py-1">
+                          {theme.theme} ({theme.count})
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* Insights Tab */}

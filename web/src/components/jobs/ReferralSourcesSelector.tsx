@@ -11,7 +11,6 @@ import {
     Clock,
     CheckCircle2,
     AlertCircle,
-    Sparkles,
 } from 'lucide-react';
 import {
     getPotentialReferralSources,
@@ -36,13 +35,14 @@ export default function ReferralSourcesSelector({
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState<PotentialSourcesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [showAllContacts, setShowAllContacts] = useState(false);
+    const [showAllContacts, setShowAllContacts] = useState(true);
     const [allContacts, setAllContacts] = useState<ProfessionalContact[]>([]);
     const [loadingAllContacts, setLoadingAllContacts] = useState(false);
 
     useEffect(() => {
         if (jobId && user?.uid) {
             loadPotentialSources();
+            loadAllContacts();
         }
     }, [jobId, user]);
 
@@ -81,30 +81,41 @@ export default function ReferralSourcesSelector({
     };
 
     const convertContactToSource = (contact: ProfessionalContact): PotentialReferralSource => {
-        return {
-            ...contact,
+        // Convert null values to undefined to match PotentialReferralSource type
+        const converted: PotentialReferralSource = {
+            id: contact.id,
+            userId: contact.userId,
+            fullName: contact.fullName,
+            firstName: contact.firstName ?? undefined,
+            lastName: contact.lastName ?? undefined,
+            email: contact.email ?? undefined,
+            phone: contact.phone ?? undefined,
+            company: contact.company ?? undefined,
+            jobTitle: contact.jobTitle ?? undefined,
+            industry: contact.industry ?? undefined,
+            linkedinUrl: contact.linkedinUrl ?? undefined,
+            relationshipType: contact.relationshipType ?? undefined,
+            relationshipStrength: contact.relationshipStrength ?? undefined,
+            notes: contact.notes ?? undefined,
+            lastContactDate: contact.lastContactDate ?? undefined,
+            nextFollowUpDate: contact.nextFollowUpDate ?? undefined,
             optimalTimingScore: contact.relationshipStrength || 50,
             timingReason: 'Manual selection',
             daysSinceLastContact: contact.lastContactDate
                 ? Math.floor(
-                      (Date.now() - new Date(contact.lastContactDate).getTime()) /
-                          (1000 * 60 * 60 * 24)
-                  )
+                    (Date.now() - new Date(contact.lastContactDate).getTime()) /
+                    (1000 * 60 * 60 * 24)
+                )
                 : 365,
             existingReferralRequests: 0,
         };
+        return converted;
     };
 
-    const getTimingScoreColor = (score: number) => {
+    const getScoreColor = (score: number) => {
         if (score >= 70) return 'text-green-600 bg-green-50';
         if (score >= 50) return 'text-yellow-600 bg-yellow-50';
         return 'text-red-600 bg-red-50';
-    };
-
-    const getTimingScoreLabel = (score: number) => {
-        if (score >= 70) return 'Optimal';
-        if (score >= 50) return 'Good';
-        return 'Consider Timing';
     };
 
     if (loading) {
@@ -136,7 +147,8 @@ export default function ReferralSourcesSelector({
         );
     }
 
-    if (!data || data.potentialSources.length === 0) {
+    // Only show "no matches" UI if we don't have all contacts loaded either
+    if ((!data || data.potentialSources.length === 0) && allContacts.length === 0 && !loadingAllContacts) {
         return (
             <Card>
                 <CardHeader>
@@ -148,40 +160,10 @@ export default function ReferralSourcesSelector({
                 <CardContent>
                     <div className="text-center py-8 text-muted-foreground">
                         <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                        <p>No automatic matches found for this job.</p>
+                        <p>No contacts found.</p>
                         <p className="text-sm mt-2 mb-4">
-                            You can still request a referral from any of your contacts.
+                            Add contacts to your network first.
                         </p>
-                        <Button
-                            onClick={loadAllContacts}
-                            disabled={loadingAllContacts}
-                            className="bg-cyan-500 hover:bg-cyan-600 text-white"
-                        >
-                            {loadingAllContacts ? (
-                                <>
-                                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                    Loading...
-                                </>
-                            ) : (
-                                <>
-                                    <Users className="h-4 w-4 mr-2" />
-                                    Browse All Contacts
-                                </>
-                            )}
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    if (!data && !showAllContacts) {
-        return (
-            <Card>
-                <CardContent className="pt-6">
-                    <div className="flex items-center justify-center py-8">
-                        <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
-                        <span className="ml-2">Loading...</span>
                     </div>
                 </CardContent>
             </Card>
@@ -197,36 +179,24 @@ export default function ReferralSourcesSelector({
                         {showAllContacts ? 'All Contacts' : 'Linked Contacts'}
                     </CardTitle>
                     <div className="flex gap-2">
-                        {!showAllContacts && data && (
+                        {showAllContacts && data && data.potentialSources.length > 0 && (
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={loadAllContacts}
-                                disabled={loadingAllContacts}
+                                onClick={() => setShowAllContacts(false)}
                             >
-                                {loadingAllContacts ? (
-                                    <>
-                                        <div className="inline-block animate-spin rounded-full h-3 w-3 border-b-2 border-gray-900 mr-2"></div>
-                                        Loading...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Users className="h-3 w-3 mr-1" />
-                                        Browse All
-                                    </>
-                                )}
+                                <Building2 className="h-3 w-3 mr-1" />
+                                Show Linked Only ({data.potentialSources.length})
                             </Button>
                         )}
-                        {showAllContacts && (
+                        {!showAllContacts && (
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
-                                    setShowAllContacts(false);
-                                    setAllContacts([]);
-                                }}
+                                onClick={() => setShowAllContacts(true)}
                             >
-                                Back to Linked
+                                <Users className="h-3 w-3 mr-1" />
+                                Show All Contacts
                             </Button>
                         )}
                         {onClose && (
@@ -267,125 +237,121 @@ export default function ReferralSourcesSelector({
                     </div>
                 )}
                 {((showAllContacts && allContacts.length > 0) || (!showAllContacts && data && data.potentialSources.length > 0)) && (
-                <div className="space-y-4">
-                    {(showAllContacts ? allContacts : (data?.potentialSources || [])).map((contact) => {
-                        // Convert ProfessionalContact to PotentialReferralSource if needed
-                        const sourceContact: PotentialReferralSource = showAllContacts
-                            ? convertContactToSource(contact as ProfessionalContact)
-                            : (contact as PotentialReferralSource);
-                        
-                        return (
-                        <div
-                            key={sourceContact.id}
-                            className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
-                        >
-                            <div className="flex items-start justify-between">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <h4 className="font-semibold">{sourceContact.fullName}</h4>
-                                        {!showAllContacts && data && sourceContact.company === data.job.company && (
-                                            <Badge variant="default" className="bg-cyan-500">
-                                                <Building2 className="h-3 w-3 mr-1" />
-                                                Same Company
-                                            </Badge>
-                                        )}
-                                        {!showAllContacts && data && sourceContact.industry === data.job.industry && (
-                                            <Badge variant="secondary">
-                                                Same Industry
-                                            </Badge>
-                                        )}
-                                    </div>
+                    <div className="space-y-4">
+                        {(showAllContacts ? allContacts : (data?.potentialSources || [])).map((contact) => {
+                            // Convert ProfessionalContact to PotentialReferralSource if needed
+                            const sourceContact: PotentialReferralSource = showAllContacts
+                                ? convertContactToSource(contact as ProfessionalContact)
+                                : (contact as PotentialReferralSource);
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground mb-3">
-                                        {sourceContact.jobTitle && (
-                                            <div className="flex items-center gap-1">
-                                                <span>{sourceContact.jobTitle}</span>
+                            return (
+                                <div
+                                    key={sourceContact.id}
+                                    className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                                >
+                                    <div className="flex items-start justify-between">
+                                        <div className="flex-1">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <h4 className="font-semibold">{sourceContact.fullName}</h4>
+                                                {!showAllContacts && data && sourceContact.company === data.job.company && (
+                                                    <Badge variant="default" className="bg-cyan-500">
+                                                        <Building2 className="h-3 w-3 mr-1" />
+                                                        Same Company
+                                                    </Badge>
+                                                )}
                                             </div>
-                                        )}
-                                        {sourceContact.company && (
-                                            <div className="flex items-center gap-1">
-                                                <Building2 className="h-3 w-3" />
-                                                <span>{sourceContact.company}</span>
-                                            </div>
-                                        )}
-                                        {sourceContact.relationshipType && (
-                                            <div className="flex items-center gap-1">
-                                                <Users className="h-3 w-3" />
-                                                <span>{sourceContact.relationshipType}</span>
-                                            </div>
-                                        )}
-                                        {sourceContact.relationshipStrength !== undefined && (
-                                            <div className="flex items-center gap-1">
-                                                <TrendingUp className="h-3 w-3" />
-                                                <span>
-                                                    Relationship: {sourceContact.relationshipStrength}/100
-                                                </span>
-                                            </div>
-                                        )}
-                                    </div>
 
-                                    <div className="flex flex-wrap gap-2 mb-3">
-                                        <Badge
-                                            className={getTimingScoreColor(
-                                                sourceContact.optimalTimingScore
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground mb-3">
+                                                {sourceContact.jobTitle && (
+                                                    <div className="flex items-center gap-1">
+                                                        <span>{sourceContact.jobTitle}</span>
+                                                    </div>
+                                                )}
+                                                {sourceContact.company && (
+                                                    <div className="flex items-center gap-1">
+                                                        <Building2 className="h-3 w-3" />
+                                                        <span>{sourceContact.company}</span>
+                                                    </div>
+                                                )}
+                                                {sourceContact.relationshipType && (
+                                                    <div className="flex items-center gap-1">
+                                                        <Users className="h-3 w-3" />
+                                                        <span>{sourceContact.relationshipType}</span>
+                                                    </div>
+                                                )}
+                                                {sourceContact.relationshipStrength !== undefined && (
+                                                    <div className="flex items-center gap-1">
+                                                        <TrendingUp className="h-3 w-3" />
+                                                        <span>
+                                                            Relationship: {sourceContact.relationshipStrength}/100
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="flex flex-wrap gap-2 mb-3">
+                                                {sourceContact.relationshipStrength !== undefined && (
+                                                    <Badge
+                                                        className={getScoreColor(
+                                                            sourceContact.relationshipStrength
+                                                        )}
+                                                    >
+                                                        <TrendingUp className="h-3 w-3 mr-1" />
+                                                        Relationship: {sourceContact.relationshipStrength}/100
+                                                    </Badge>
+                                                )}
+                                                {sourceContact.daysSinceLastContact !== undefined && (
+                                                    <Badge variant="outline">
+                                                        <Clock className="h-3 w-3 mr-1" />
+                                                        {sourceContact.daysSinceLastContact === 0
+                                                            ? 'Contacted today'
+                                                            : sourceContact.daysSinceLastContact < 30
+                                                                ? `Contacted ${sourceContact.daysSinceLastContact} days ago`
+                                                                : `Last contact: ${sourceContact.daysSinceLastContact} days ago`}
+                                                    </Badge>
+                                                )}
+                                                {sourceContact.existingReferralRequests > 0 && (
+                                                    <Badge variant="outline" className="text-orange-600">
+                                                        <AlertCircle className="h-3 w-3 mr-1" />
+                                                        {sourceContact.existingReferralRequests} pending
+                                                        {sourceContact.existingReferralRequests !== 1
+                                                            ? ' requests'
+                                                            : ' request'}
+                                                    </Badge>
+                                                )}
+                                            </div>
+
+                                            {sourceContact.timingReason && (
+                                                <p className="text-xs text-muted-foreground mb-2">
+                                                    💡 {sourceContact.timingReason}
+                                                </p>
                                             )}
-                                        >
-                                            <Sparkles className="h-3 w-3 mr-1" />
-                                            {getTimingScoreLabel(sourceContact.optimalTimingScore)}:{' '}
-                                            {sourceContact.optimalTimingScore}/100
-                                        </Badge>
-                                        {sourceContact.daysSinceLastContact !== undefined && (
-                                            <Badge variant="outline">
-                                                <Clock className="h-3 w-3 mr-1" />
-                                                {sourceContact.daysSinceLastContact === 0
-                                                    ? 'Contacted today'
-                                                    : sourceContact.daysSinceLastContact < 30
-                                                      ? `Contacted ${sourceContact.daysSinceLastContact} days ago`
-                                                      : `Last contact: ${sourceContact.daysSinceLastContact} days ago`}
-                                            </Badge>
-                                        )}
-                                        {sourceContact.existingReferralRequests > 0 && (
-                                            <Badge variant="outline" className="text-orange-600">
-                                                <AlertCircle className="h-3 w-3 mr-1" />
-                                                {sourceContact.existingReferralRequests} pending
-                                                {sourceContact.existingReferralRequests !== 1
-                                                    ? ' requests'
-                                                    : ' request'}
-                                            </Badge>
-                                        )}
+
+                                            {sourceContact.mutualConnections &&
+                                                sourceContact.mutualConnections.length > 0 && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Mutual connections:{' '}
+                                                        {sourceContact.mutualConnections.slice(0, 3).join(', ')}
+                                                        {sourceContact.mutualConnections.length > 3 &&
+                                                            ` +${sourceContact.mutualConnections.length - 3} more`}
+                                                    </p>
+                                                )}
+                                        </div>
+
+                                        <div className="ml-4">
+                                            <Button
+                                                onClick={() => onSelectContact(sourceContact)}
+                                                className="bg-cyan-500 hover:bg-cyan-600 text-white"
+                                            >
+                                                <CheckCircle2 className="h-4 w-4 mr-2" />
+                                                Request Referral
+                                            </Button>
+                                        </div>
                                     </div>
-
-                                    {sourceContact.timingReason && (
-                                        <p className="text-xs text-muted-foreground mb-2">
-                                            💡 {sourceContact.timingReason}
-                                        </p>
-                                    )}
-
-                                    {sourceContact.mutualConnections &&
-                                        sourceContact.mutualConnections.length > 0 && (
-                                            <p className="text-xs text-muted-foreground">
-                                                Mutual connections:{' '}
-                                                {sourceContact.mutualConnections.slice(0, 3).join(', ')}
-                                                {sourceContact.mutualConnections.length > 3 &&
-                                                    ` +${sourceContact.mutualConnections.length - 3} more`}
-                                            </p>
-                                        )}
                                 </div>
-
-                                <div className="ml-4">
-                                    <Button
-                                        onClick={() => onSelectContact(sourceContact)}
-                                        className="bg-cyan-500 hover:bg-cyan-600 text-white"
-                                    >
-                                        <CheckCircle2 className="h-4 w-4 mr-2" />
-                                        Request Referral
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                    })}
-                </div>
+                            );
+                        })}
+                    </div>
                 )}
             </CardContent>
         </Card>

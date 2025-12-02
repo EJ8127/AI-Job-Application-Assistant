@@ -104,8 +104,125 @@ router.get(
   authMiddleware,
   aiController.getInterviewAnalyticsInsights
 );
+router.get(
+  '/interview-analytics/strengths-weaknesses',
+  authMiddleware,
+  aiController.getInterviewStrengthsWeaknesses
+);
+router.get(
+  '/skills-demand-analysis',
+  authMiddleware,
+  aiController.getSkillsDemandAnalysis
+);
+
+// Time management analytics routes (UC-103, Act 3.3)
+router.post(
+  '/time-management/activity',
+  authMiddleware,
+  aiController.saveJobSearchActivity
+);
+router.get(
+  '/time-management/analytics',
+  authMiddleware,
+  aiController.getTimeManagementAnalytics
+);
 
 router.post('/follow-up/generate', authMiddleware, aiController.generateFollowUpEmail);
+
+// Job search performance analytics routes
+router.get(
+  '/job-search-performance',
+  authMiddleware,
+  aiController.getJobSearchPerformance
+);
+
+router.get(
+  '/application-success-rate',
+  authMiddleware,
+  aiController.getApplicationSuccessRate
+);
+
+// Interview response practice routes (UC-084)
+router.post(
+  '/interview-practice/save',
+  authMiddleware,
+  aiController.saveInterviewPractice
+);
+router.get(
+  '/interview-practice/history',
+  authMiddleware,
+  aiController.getInterviewPracticeHistory
+);
+router.get(
+  '/interview-practice/trends',
+  authMiddleware,
+  aiController.getInterviewPracticeTrends
+);
+router.post(
+  '/interview-practice/link',
+  authMiddleware,
+  aiController.linkPracticeToInterview
+);
+router.get(
+  '/interview-practice/correlation',
+  authMiddleware,
+  aiController.getPracticeInterviewCorrelation
+);
+
+// Interview confidence tracking routes (UC-098)
+router.post(
+  '/interview-confidence',
+  authMiddleware,
+  aiController.saveInterviewConfidence
+);
+router.get(
+  '/interview-confidence/trends',
+  authMiddleware,
+  aiController.getInterviewConfidenceTrends
+);
+
+// Interview feedback themes routes (UC-098)
+router.get(
+  '/interview-feedback-themes',
+  authMiddleware,
+  aiController.getInterviewFeedbackThemes
+);
+
+// Job search goals routes (UC-096)
+router.post(
+  '/job-goals',
+  authMiddleware,
+  aiController.createJobSearchGoal
+);
+router.get(
+  '/job-goals',
+  authMiddleware,
+  aiController.getJobSearchGoals
+);
+router.patch(
+  '/job-goals/:id',
+  authMiddleware,
+  aiController.updateJobSearchGoal
+);
+router.get(
+  '/industry-benchmarks',
+  authMiddleware,
+  aiController.getIndustryBenchmarks
+);
+
+// Networking ROI routes (UC-099)
+router.get(
+  '/networking-roi',
+  authMiddleware,
+  aiController.getNetworkingROI
+);
+
+// Salary progression routes (UC-100)
+router.get(
+  '/salary-progression',
+  authMiddleware,
+  aiController.getSalaryProgression
+);
 
 // LinkedIn integration routes
 router.post("/linkedin/message", authMiddleware, aiController.generateLinkedInMessage);
