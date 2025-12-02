@@ -27,11 +27,6 @@ export function SideBar() {
       icon: Home,
     },
     {
-      title: 'Interview Analytics',
-      url: `/interview-analytics`,
-      icon: ChartArea,
-    },
-    {
       title: 'Salary Negotiation',
       url: `/salary-negotiation`,
       icon: DollarSign,
