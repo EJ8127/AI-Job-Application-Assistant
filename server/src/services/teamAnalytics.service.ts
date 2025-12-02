@@ -250,14 +250,22 @@ export const calculateTeamAnalytics = async (
         (completedTasks * 10 + applications * 5 + interviews * 15 + offers * 25)
       );
 
+      // Replace lines 253-268 in teamAnalytics.service.ts with this:
+
+      // Create member identifier (can be anonymized or use real name based on team settings)
       const anonymizedId = crypto
         .createHash("sha256")
         .update(member.userId + teamId)
         .digest("hex")
         .substring(0, 8);
 
+      // Include member name for team analytics (team members can see each other)
+      const memberName = `${member.user.firstName || ""} ${member.user.lastName || ""}`.trim() || "Team Member";
+
       return {
-        memberId: anonymizedId,
+        memberId: anonymizedId, // Keep for backwards compatibility
+        memberName: memberName,  // ✅ Add real name
+        userId: member.userId,   // ✅ Add userId for reference
         role: member.role,
         applicationsSubmitted: applications,
         interviewsScheduled: interviews,
