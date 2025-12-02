@@ -3,7 +3,7 @@ import { prisma } from "../db";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { sendErrorResponse } from "../utils/errorResponse";
 import { validateTeamInvitation } from "../validators/teamInvitation.validator";
-import { sendEmail } from "../services/email";
+import { sendTeamInvitationEmail } from "../services/email";
 import crypto from "crypto";
 
 const INVITATION_EXPIRY_DAYS = 7;
@@ -125,24 +125,21 @@ export const createInvitation = async (
     });
 
     const inviterName = `${invitation.inviter.firstName || ""} ${invitation.inviter.lastName || ""}`.trim() || "Someone";
-    const acceptUrl = `${process.env.FRONTEND_URL || "http://localhost:3000"}/team-invitations/accept/${token}`;
 
     try {
-      await sendEmail({
-        to: email,
-        subject: `You're invited to join ${team.name}`,
-        text: `${inviterName} has invited you to join the team "${team.name}".\n\nAccept the invitation by clicking this link:\n${acceptUrl}\n\nThis invitation expires in ${INVITATION_EXPIRY_DAYS} days.`,
-        html: `
-          <h2>Team Invitation</h2>
-          <p><strong>${inviterName}</strong> has invited you to join the team <strong>${team.name}</strong>.</p>
-          <p><a href="${acceptUrl}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Accept Invitation</a></p>
-          <p>Or copy and paste this link into your browser:</p>
-          <p>${acceptUrl}</p>
-          <p><small>This invitation expires in ${INVITATION_EXPIRY_DAYS} days.</small></p>
-        `,
-      });
+      await sendTeamInvitationEmail(
+        email,
+        team.name,
+        team.type,
+        role || "member",
+        inviterName,
+        token,
+        expiresAt
+      );
+      console.log(`✅ Team invitation email sent to ${email}`);
     } catch (emailError) {
-      console.error("Failed to send invitation email:", emailError);
+      console.error("❌ Failed to send invitation email:", emailError);
+      // Don't fail the request if email fails - invitation is still created
     }
 
     res.status(201).json(invitation);
@@ -442,6 +439,78 @@ export const cancelInvitation = async (
       500,
       "INTERNAL_ERROR",
       "Failed to cancel invitation"
+    );
+  }
+};
+
+/**
+ * Verify invitation by token
+ * GET /api/team-invitations/verify/:token
+ */
+export const verifyInvitation = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { token } = req.params;
+
+    const invitation = await prisma.teamInvitation.findUnique({
+      where: { token },
+      include: {
+        team: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            type: true,
+          },
+        },
+        inviter: {
+          select: {
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
+    if (!invitation) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "Invitation not found");
+      return;
+    }
+
+    if (invitation.status !== "pending") {
+      sendErrorResponse(
+        res,
+        400,
+        "VALIDATION_ERROR",
+        `This invitation has already been ${invitation.status}`
+      );
+      return;
+    }
+
+    if (invitation.expiresAt < new Date()) {
+      await prisma.teamInvitation.update({
+        where: { token },
+        data: { status: "expired" },
+      });
+      sendErrorResponse(
+        res,
+        400,
+        "VALIDATION_ERROR",
+        "This invitation has expired"
+      );
+      return;
+    }
+
+    res.json({ data: invitation });
+  } catch (error) {
+    console.error("Error verifying invitation:", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to verify invitation"
     );
   }
 };

@@ -50,4 +50,9 @@ router.post(
   teamInvitationController.declineInvitation
 );
 
+router.get(
+  "/verify/:token",
+  authMiddleware,
+  teamInvitationController.verifyInvitation
+);
 export default router;

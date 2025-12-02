@@ -14,6 +14,197 @@ const transporter = nodemailer.createTransport({
 });
 
 /**
+ * Send team invitation email
+ */
+export async function sendTeamInvitationEmail(
+    email: string,
+    teamName: string,
+    teamType: string,
+    role: string,
+    inviterName: string,
+    inviteToken: string,
+    expiresAt: Date
+): Promise<void> {
+    const appUrl = process.env.APP_URL || 'http://localhost:3000';
+    const inviteLink = `${appUrl}/teams/invite/${inviteToken}`;
+    const expiryDate = new Date(expiresAt).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+
+    const mailOptions = {
+        from: process.env.EMAIL_FROM,
+        to: email,
+        subject: `You've been invited to join ${teamName}`,
+        html: `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            body { 
+              font-family: Arial, sans-serif; 
+              line-height: 1.6; 
+              color: #333; 
+              margin: 0;
+              padding: 0;
+            }
+            .container { 
+              max-width: 600px; 
+              margin: 0 auto; 
+              padding: 0;
+            }
+            .header { 
+              background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+              color: white; 
+              padding: 40px 20px; 
+              text-align: center;
+              border-radius: 8px 8px 0 0;
+            }
+            .header h1 {
+              margin: 0;
+              font-size: 28px;
+            }
+            .content { 
+              padding: 40px 30px; 
+              background-color: #ffffff;
+            }
+            .team-info {
+              background-color: #f0f9ff;
+              border-left: 4px solid #06b6d4;
+              padding: 20px;
+              margin: 20px 0;
+              border-radius: 4px;
+            }
+            .team-info h2 {
+              margin: 0 0 10px 0;
+              color: #0c4a6e;
+              font-size: 24px;
+            }
+            .info-row {
+              display: flex;
+              justify-content: space-between;
+              padding: 8px 0;
+              border-bottom: 1px solid #e0f2fe;
+            }
+            .info-row:last-child {
+              border-bottom: none;
+            }
+            .info-label {
+              color: #64748b;
+              font-weight: 500;
+            }
+            .info-value {
+              color: #0f172a;
+              font-weight: 600;
+              text-transform: capitalize;
+            }
+            .button {
+              display: inline-block;
+              padding: 16px 40px;
+              background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+              color: white;
+              text-decoration: none;
+              border-radius: 8px;
+              font-weight: bold;
+              font-size: 16px;
+              text-align: center;
+              margin: 20px 0;
+              box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            }
+            .button:hover {
+              box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+            }
+            .warning-box {
+              background-color: #fef3c7;
+              border-left: 4px solid #f59e0b;
+              padding: 15px;
+              margin: 20px 0;
+              border-radius: 4px;
+            }
+            .footer { 
+              text-align: center; 
+              padding: 30px 20px; 
+              font-size: 12px; 
+              color: #64748b;
+              background-color: #f8fafc;
+              border-radius: 0 0 8px 8px;
+            }
+            .footer a {
+              color: #06b6d4;
+              text-decoration: none;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>🎉 You're Invited!</h1>
+            </div>
+            <div class="content">
+              <p style="font-size: 16px; margin-bottom: 10px;">Hi there,</p>
+              <p style="font-size: 16px; line-height: 1.8;">
+                <strong>${inviterName}</strong> has invited you to join their team on ATS for Candidates.
+              </p>
+              
+              <div class="team-info">
+                <h2>${teamName}</h2>
+                <div class="info-row">
+                  <span class="info-label">Team Type:</span>
+                  <span class="info-value">${teamType.replace(/_/g, ' ')}</span>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Your Role:</span>
+                  <span class="info-value">${role}</span>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Invited By:</span>
+                  <span class="info-value">${inviterName}</span>
+                </div>
+              </div>
+
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${inviteLink}" class="button">
+                  Accept Invitation & Join Team
+                </a>
+              </div>
+
+              <div class="warning-box">
+                <strong>⏰ Time Sensitive</strong><br>
+                This invitation expires on <strong>${expiryDate}</strong>. 
+                Make sure to accept it before then!
+              </div>
+
+              <p style="color: #64748b; font-size: 14px; line-height: 1.6; margin-top: 30px;">
+                If the button above doesn't work, copy and paste this link into your browser:
+              </p>
+              <p style="background-color: #f1f5f9; padding: 12px; border-radius: 4px; word-break: break-all; font-size: 12px; color: #475569;">
+                ${inviteLink}
+              </p>
+
+              <p style="color: #64748b; font-size: 14px; margin-top: 30px;">
+                If you weren't expecting this invitation or don't want to join this team, you can safely ignore this email.
+              </p>
+            </div>
+            <div class="footer">
+              <p>This is an automated message from ATS for Candidates.</p>
+              <p style="margin-top: 10px;">
+                <a href="${appUrl}">Visit ATS for Candidates</a>
+              </p>
+              <p style="margin-top: 15px;">&copy; ${new Date().getFullYear()} ATS for Candidates. All rights reserved.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ Team invitation email sent to ${email}`);
+}
+
+/**
  * Send account deletion confirmation email
  */
 export async function sendAccountDeletionEmail(

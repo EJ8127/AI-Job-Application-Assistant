@@ -1,26 +1,27 @@
 'use client';
-
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UserCheck } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
-
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
 import UserFooter from './sidebar-footer';
 import Link from 'next/link';
 
 export function SideBar() {
   const { user } = useAuth();
-  // Standardize menu items so keys are consistent
-  const items = [
+
+  // Personal workspace items
+  const personalItems = [
     {
       title: 'Dashboard',
       url: '/dashboard',
@@ -81,7 +82,53 @@ export function SideBar() {
       url: '/dashboard/linkedin',
       icon: Linkedin,
     }
-  ]
+  ];
+
+  // Team collaboration items
+  const teamItems = [
+    {
+      title: 'Team Dashboard',
+      url: '/teams/dashboard',
+      icon: Home,
+      description: 'Team overview & metrics'
+    },
+    {
+      title: 'Team Members',
+      url: '/teams/members',
+      icon: Users,
+      description: 'Manage team members'
+    },
+    {
+      title: 'Shared Jobs',
+      url: '/teams/shared-jobs',
+      icon: Share2,
+      description: 'Collaborate on opportunities'
+    },
+    {
+      title: 'Team Tasks',
+      url: '/teams/tasks',
+      icon: ListChecks,
+      description: 'Task management'
+    },
+    {
+      title: 'Mentor Dashboard',
+      url: '/teams/mentor',
+      icon: GraduationCap,
+      description: 'Guide & support mentees'
+    },
+    {
+      title: 'Team Analytics',
+      url: '/teams/analytics',
+      icon: ChartArea,
+      description: 'Performance & insights'
+    },
+    {
+      title: 'Team Settings',
+      url: '/teams/settings',
+      icon: Settings,
+      description: 'Settings & billing'
+    },
+  ];
 
   return (
     <Sidebar>
@@ -98,11 +145,35 @@ export function SideBar() {
           JobBuddy
         </Link>
       </SidebarHeader>
+
       <SidebarContent>
+        {/* Personal Workspace */}
         <SidebarGroup>
+          <SidebarGroupLabel>Personal Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
+              {personalItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild>
+                    <Link href={item.url}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator />
+
+        {/* Team Collaboration */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Team Collaboration</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {teamItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <Link href={item.url}>
@@ -116,6 +187,7 @@ export function SideBar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
       <SidebarFooter className="bg-gradient-to-t from-[#3BAFBA] to-[#E0F7F7] p-3">
         <UserFooter />
       </SidebarFooter>
