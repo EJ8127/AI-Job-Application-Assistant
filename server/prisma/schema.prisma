@@ -42,16 +42,16 @@ model UserProfile {
   companyFollows                CompanyFollows[]
   education                     Education[]
   informationalInterviews       InformationalInterview[]
-  interview_confidence_tracking interview_confidence_tracking[]
-  interview_feedback_themes     interview_feedback_themes[]
-  interview_practice_link       interview_practice_link[]
-  interview_response_practice   interview_response_practice[]
+  interviewConfidenceTracking  InterviewConfidenceTracking[]
+  interviewFeedbackThemes      InterviewFeedbackTheme[]
+  interviewPracticeLinks       InterviewPracticeLink[]
+  interviewResponsePractices   InterviewResponsePractice[]
   jobComments                   JobComment[]
   job_match_analysis            job_match_analysis[]
   job_match_preferences         job_match_preferences?
   jobOpportunities              JobOpportunity[]
-  job_search_goals              job_search_goals[]
-  networking_activity_log       networking_activity_log[]
+  jobSearchGoals                JobSearchGoal[]
+  networkingActivityLogs        NetworkingActivityLog[]
   networkingEvents              NetworkingEvent[]
   practice_sessions             practice_sessions[]
   professionalContacts          ProfessionalContact[]
@@ -59,7 +59,7 @@ model UserProfile {
   reference_requests            reference_requests[]
   referralRequests              ReferralRequest[]
   relationship_reminders        relationship_reminders[]
-  salary_offers                 salary_offers[]
+  salaryOffers                  SalaryOffer[]
   sharedJobs                    SharedJobOpportunity[]
   skills                        Skill[]
   skills_gap_analysis           skills_gap_analysis[]
@@ -74,13 +74,6 @@ model UserProfile {
   assignedTasks                 TeamTask[]                      @relation("TaskAssignee")
   ownedTeams                    Team[]                          @relation("TeamOwner")
   workExperiences               WorkExperience[]
-  interviewResponsePractices    InterviewResponsePractice[]
-  jobSearchGoals                JobSearchGoal[]
-  salaryOffers                  SalaryOffer[]
-  interviewConfidenceTracking  InterviewConfidenceTracking[]
-  networkingActivityLogs       NetworkingActivityLog[]
-  interviewPracticeLinks       InterviewPracticeLink[]
-  interviewFeedbackThemes      InterviewFeedbackTheme[]
   jobSearchActivityLogs         JobSearchActivityLog[]
 
   @@index([userId], map: "idx_user_profiles_user_id")
@@ -233,45 +226,29 @@ model JobOpportunity {
   updatedAt                   DateTime?                     @default(now()) @map("updated_at") @db.Timestamp(6)
   currentStatus               application_status?           @default(interested) @map("current_status")
   companyId                   String?                       @map("company_id") @db.Uuid
-  application_method          String?
-  application_source          String?
   resume_customized           Boolean?                      @default(false)
   cover_letter_customized     Boolean?                      @default(false)
   application_timestamp       DateTime?                     @db.Timestamp(6)
-  role_category               String?                       @db.VarChar(50)
-  offer_received              Boolean?                      @default(false)
-  offer_amount                Decimal?                      @db.Decimal(12, 2)
   offer_currency              String?                       @default("USD") @db.VarChar(10)
-  offer_date                  DateTime?                     @db.Date
-  negotiation_attempted       Boolean?                      @default(false)
-  negotiation_successful      Boolean?                      @default(false)
-  company_size                String?                       @db.VarChar(50)
-  posting_date                DateTime?                     @db.Date
-  application_date            DateTime?                     @db.Date
   applicationHistory          ApplicationHistory[]
-  application_materials       application_materials[]
+  applicationMaterials        ApplicationMaterial[]
   cover_letters               cover_letters[]
-  interview_feedback_themes   interview_feedback_themes[]
+  interviewFeedbackThemes   InterviewFeedbackTheme[]
   interview_insights          interview_insights?
-  interview_practice_link     interview_practice_link[]
+  interviewPracticeLinks     InterviewPracticeLink[]
   interviews                  interviews[]
   jobContacts                 JobContact[]
   job_match_analysis          job_match_analysis[]
   companyRef                  Company?                      @relation(fields: [companyId], references: [id], onUpdate: NoAction)
   user_profiles               UserProfile                   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  networking_activity_log     networking_activity_log[]
+  networkingActivityLogs     NetworkingActivityLog[]
   reference_requests          reference_requests[]
   referralRequests            ReferralRequest[]
-  salary_offers               salary_offers[]
+  salaryOffers               SalaryOffer[]
   sharedWith                  SharedJobOpportunity[]
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
-  applicationMaterials        ApplicationMaterial[]
-  interviewPracticeLinks      InterviewPracticeLink[]
-  salaryOffers                SalaryOffer[]
-  interviewFeedbackThemes     InterviewFeedbackTheme[]
-  networkingActivityLogs      NetworkingActivityLog[]
   jobSearchActivityLogs       JobSearchActivityLog[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
@@ -302,7 +279,7 @@ model ResumeTemplate {
   isActive              Boolean                 @default(true) @map("is_active")
   createdAt             DateTime?               @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt             DateTime?               @default(now()) @map("updated_at") @db.Timestamp(6)
-  application_materials application_materials[]
+  applicationMaterials ApplicationMaterial[]
   resumes               Resume[]
 
   @@index([isActive], map: "idx_resume_templates_is_active")
@@ -321,7 +298,6 @@ model Resume {
   createdAt                   DateTime?               @default(now()) @map("created_at") @db.Timestamp(6)
   customization_level         String?                 @default("full") @map("customization_level") @db.VarChar(20)
   job_specific_customizations Json?                   @default("{}") @map("job_specific_customizations")
-  application_materials       application_materials[]
   applicationMaterials        ApplicationMaterial[]
   template                    ResumeTemplate          @relation(fields: [templateId], references: [id], onUpdate: NoAction)
 
@@ -377,7 +353,6 @@ model cover_letters {
   updated_at                  DateTime?               @default(now()) @db.Timestamp(6)
   customization_level         String?                 @default("full") @map("customization_level") @db.VarChar(20)
   job_specific_customizations Json?                   @default("{}") @map("job_specific_customizations")
-  application_materials       application_materials[]
   applicationMaterials        ApplicationMaterial[]   @relation("CoverLetterMaterials")
   job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
 
@@ -567,16 +542,13 @@ model interviews {
   feedback_themes                 Json?                           @default("[]")
   improvement_areas               Json?                           @default("[]")
   mock_interview_session_id       String?
-  interview_confidence_tracking   interview_confidence_tracking[]
+  interviewConfidenceTracking   InterviewConfidenceTracking[]
   interview_feedback              interview_feedback[]
-  interview_feedback_themes       interview_feedback_themes[]
-  interview_practice_link         interview_practice_link[]
+  interviewFeedbackThemes         InterviewFeedbackTheme[]
+  interviewPracticeLinks         InterviewPracticeLink[]
   interview_predictions           interview_predictions[]
   job_opportunity                 JobOpportunity                  @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   practice_sessions               practice_sessions?              @relation(fields: [mock_interview_session_id], references: [id], onUpdate: NoAction)
-  interviewPracticeLinks           InterviewPracticeLink[]
-  interviewFeedbackThemes         InterviewFeedbackTheme[]
-  interviewConfidenceTracking     InterviewConfidenceTracking[]
 }
 
 model CompanyFollows {
@@ -631,7 +603,6 @@ model ProfessionalContact {
   updatedAt                 DateTime?                   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   interactions              ContactInteraction[]
   informationalInterviews   InformationalInterview[]
-  networking_activity_log   networking_activity_log[]
   networkingActivityLogs    NetworkingActivityLog[]
   eventConnections          NetworkingEventConnection[]
   companyRef                Company?                    @relation(fields: [linkedCompanyId], references: [id], onUpdate: NoAction)
@@ -741,7 +712,6 @@ model NetworkingEvent {
   linkedJobIds            String[]                    @map("linked_job_ids")
   createdAt               DateTime?                   @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt               DateTime?                   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  networking_activity_log networking_activity_log[]
   networkingActivityLogs  NetworkingActivityLog[]
   eventConnections        NetworkingEventConnection[]
   userProfile             UserProfile                 @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
@@ -1072,71 +1042,6 @@ model relationship_reminders {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model application_materials {
-  id                               String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  job_id                           String
-  resume_id                        String?
-  cover_letter_id                  String?
-  resume_template_id               String?
-  cover_letter_tone                String?         @db.VarChar(50)
-  resume_customization_level       String?         @default("none") @db.VarChar(20)
-  cover_letter_customization_level String?         @default("none") @db.VarChar(20)
-  customization_time_minutes       Int?
-  materials_created_at             DateTime?       @db.Timestamp(6)
-  application_submitted_at         DateTime?       @db.Timestamp(6)
-  got_response                     Boolean?        @default(false)
-  response_received_at             DateTime?       @db.Timestamp(6)
-  created_at                       DateTime?       @default(now()) @db.Timestamp(6)
-  updated_at                       DateTime?       @default(now()) @db.Timestamp(6)
-  cover_letters                    cover_letters?  @relation(fields: [cover_letter_id], references: [id], onUpdate: NoAction)
-  job_opportunity                  JobOpportunity  @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  resumes                          Resume?         @relation(fields: [resume_id], references: [id], onUpdate: NoAction)
-  resume_templates                 ResumeTemplate? @relation(fields: [resume_template_id], references: [id], onUpdate: NoAction)
-
-  @@index([cover_letter_id], map: "idx_application_materials_cover_letter_id")
-  @@index([resume_customization_level, cover_letter_customization_level], map: "idx_application_materials_customization")
-  @@index([job_id], map: "idx_application_materials_job_id")
-  @@index([got_response], map: "idx_application_materials_response")
-  @@index([resume_id], map: "idx_application_materials_resume_id")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model industry_benchmarks {
-  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  industry        String    @db.VarChar(100)
-  role_level      String?   @db.VarChar(50)
-  metric_type     String    @db.VarChar(50)
-  benchmark_value Decimal   @db.Decimal(5, 2)
-  sample_size     Int?
-  last_updated    DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
-  source          String?   @db.VarChar(255)
-
-  @@unique([industry, role_level, metric_type])
-  @@index([industry], map: "idx_benchmarks_industry")
-  @@index([industry, role_level], map: "idx_benchmarks_industry_role")
-  @@index([metric_type], map: "idx_benchmarks_metric_type")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model interview_confidence_tracking {
-  id                      String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  interview_id            String?
-  user_id                 String
-  confidence_level_before Int?
-  confidence_level_after  Int?
-  anxiety_level_before    Int?
-  anxiety_level_after     Int?
-  preparation_hours       Decimal?    @db.Decimal(4, 2)
-  notes                   String?
-  created_at              DateTime?   @default(now()) @db.Timestamp(6)
-  updated_at              DateTime?   @default(now()) @db.Timestamp(6)
-  interviews              interviews? @relation(fields: [interview_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user_profiles           UserProfile @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([interview_id], map: "idx_confidence_interview_id")
-  @@index([user_id, created_at(sort: Desc)], map: "idx_confidence_user_created")
-  @@index([user_id], map: "idx_confidence_user_id")
-}
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model interview_feedback {
@@ -1156,48 +1061,6 @@ model interview_feedback {
   @@index([feedback_type], map: "idx_interview_feedback_type")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model interview_feedback_themes {
-  id                String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  interview_id      String?
-  job_id            String?
-  user_id           String
-  theme_category    String          @db.VarChar(50)
-  theme_description String?
-  severity          String?         @db.VarChar(20)
-  source            String?         @db.VarChar(50)
-  created_at        DateTime?       @default(now()) @db.Timestamp(6)
-  interviews        interviews?     @relation(fields: [interview_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  job_opportunity   JobOpportunity? @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user_profiles     UserProfile     @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([theme_category], map: "idx_feedback_themes_category")
-  @@index([interview_id], map: "idx_feedback_themes_interview_id")
-  @@index([job_id], map: "idx_feedback_themes_job_id")
-  @@index([user_id, theme_category], map: "idx_feedback_themes_user_category")
-  @@index([user_id], map: "idx_feedback_themes_user_id")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model interview_practice_link {
-  id                     String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id                String
-  mock_session_id        String?
-  real_interview_id      String?
-  job_id                 String?
-  practice_score         Int?
-  real_interview_outcome String?         @db.VarChar(50)
-  improvement_delta      Int?
-  created_at             DateTime?       @default(now()) @db.Timestamp(6)
-  updated_at             DateTime?       @default(now()) @db.Timestamp(6)
-  job_opportunity        JobOpportunity? @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  interviews             interviews?     @relation(fields: [real_interview_id], references: [id], onUpdate: NoAction)
-  user_profiles          UserProfile     @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([real_interview_id], map: "idx_practice_link_interview_id")
-  @@index([job_id], map: "idx_practice_link_job_id")
-  @@index([user_id], map: "idx_practice_link_user_id")
-}
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model interview_predictions {
@@ -1216,103 +1079,7 @@ model interview_predictions {
   @@index([interview_id], map: "idx_interview_predictions_interview_id")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model interview_response_practice {
-  id                      String             @id @default(dbgenerated("uuid_generate_v4()"))
-  user_id                 String
-  question                String
-  response                String
-  feedback                Json               @default("{}")
-  scores                  Json               @default("{}")
-  clarity_score           Decimal?           @db.Decimal(5, 2)
-  professionalism_score   Decimal?           @db.Decimal(5, 2)
-  structure_score         Decimal?           @db.Decimal(5, 2)
-  storytelling_score      Decimal?           @db.Decimal(5, 2)
-  improvement_suggestions Json?              @default("[]")
-  practice_session_id     String?
-  time_spent_seconds      Int?
-  word_count              Int?
-  created_at              DateTime?          @default(now()) @db.Timestamp(6)
-  updated_at              DateTime?          @default(now()) @db.Timestamp(6)
-  question_category       String?            @db.VarChar(50)
-  job_title               String?            @db.VarChar(255)
-  company_name            String?            @db.VarChar(255)
-  score                   Int?
-  strengths               Json?              @default("[]")
-  improvements            Json?              @default("[]")
-  star_framework_used     Boolean?           @default(false)
-  detailed_feedback       String?
-  alternative_approaches  Json?              @default("[]")
-  time_limit_minutes      Int?
-  time_taken_seconds      Int?
-  completed_within_time   Boolean?
-  practice_sessions       practice_sessions? @relation(fields: [practice_session_id], references: [id], onUpdate: NoAction)
-  user_profiles           UserProfile        @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([question_category], map: "idx_interview_practice_category")
-  @@index([created_at], map: "idx_interview_practice_created_at")
-  @@index([user_id, created_at(sort: Desc)], map: "idx_interview_practice_user_created")
-  @@index([user_id], map: "idx_interview_practice_user_id")
-  @@index([created_at(sort: Desc)], map: "idx_interview_response_practice_created_at")
-  @@index([user_id, created_at(sort: Desc)], map: "idx_interview_response_practice_scores")
-  @@index([practice_session_id], map: "idx_interview_response_practice_session_id")
-  @@index([user_id], map: "idx_interview_response_practice_user_id")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model job_search_goals {
-  id            String      @id @default(dbgenerated("uuid_generate_v4()"))
-  user_id       String
-  goal_type     String
-  goal_name     String?
-  target_value  Int
-  current_value Int         @default(0)
-  start_date    DateTime    @default(dbgenerated("CURRENT_DATE")) @db.Date
-  end_date      DateTime    @db.Date
-  is_active     Boolean?    @default(true)
-  achieved_at   DateTime?   @db.Timestamp(6)
-  created_at    DateTime?   @default(now()) @db.Timestamp(6)
-  updated_at    DateTime?   @default(now()) @db.Timestamp(6)
-  status        String?     @default("active") @db.VarChar(20)
-  target_date   DateTime?   @db.Date
-  unit          String?     @db.VarChar(50)
-  goal_title    String      @default("") @db.VarChar(255)
-  user_profiles UserProfile @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([status], map: "idx_job_goals_status")
-  @@index([target_date], map: "idx_job_goals_target_date")
-  @@index([user_id], map: "idx_job_goals_user_id")
-  @@index([user_id, status], map: "idx_job_goals_user_status")
-  @@index([start_date, end_date], map: "idx_job_search_goals_date_range")
-  @@index([goal_type], map: "idx_job_search_goals_type")
-  @@index([user_id], map: "idx_job_search_goals_user_id")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model networking_activity_log {
-  id                    String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id               String
-  activity_type         String               @db.VarChar(50)
-  contact_id            String?
-  event_id              String?
-  job_id                String?
-  activity_date         DateTime             @db.Timestamp(6)
-  time_invested_minutes Int?
-  outcome               String?              @db.VarChar(50)
-  value_generated       String?              @db.VarChar(50)
-  notes                 String?
-  created_at            DateTime?            @default(now()) @db.Timestamp(6)
-  professional_contacts ProfessionalContact? @relation(fields: [contact_id], references: [id], onUpdate: NoAction)
-  networking_events     NetworkingEvent?     @relation(fields: [event_id], references: [id], onUpdate: NoAction)
-  job_opportunity       JobOpportunity?      @relation(fields: [job_id], references: [id], onUpdate: NoAction)
-  user_profiles         UserProfile          @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([contact_id], map: "idx_networking_activity_contact_id")
-  @@index([activity_date], map: "idx_networking_activity_date")
-  @@index([activity_type], map: "idx_networking_activity_type")
-  @@index([user_id, activity_date(sort: Desc)], map: "idx_networking_activity_user_date")
-  @@index([user_id], map: "idx_networking_activity_user_id")
-}
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model practice_sessions {
@@ -1327,7 +1094,7 @@ model practice_sessions {
   duration_seconds            Int?
   created_at                  DateTime?                     @default(now()) @db.Timestamp(6)
   updated_at                  DateTime?                     @default(now()) @db.Timestamp(6)
-  interview_response_practice interview_response_practice[]
+  interviewResponsePractices InterviewResponsePractice[]
   interviews                  interviews[]
   user_profiles               UserProfile                   @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1336,68 +1103,6 @@ model practice_sessions {
   @@index([user_id], map: "idx_practice_sessions_user_id")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model salary_market_benchmarks {
-  id               String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  industry         String    @db.VarChar(100)
-  role_title       String?   @db.VarChar(255)
-  role_level       String    @db.VarChar(50)
-  location_city    String?   @db.VarChar(100)
-  location_state   String?   @db.VarChar(100)
-  location_country String?   @default("USA") @db.VarChar(100)
-  percentile_25    Decimal   @db.Decimal(12, 2)
-  percentile_50    Decimal   @db.Decimal(12, 2)
-  percentile_75    Decimal   @db.Decimal(12, 2)
-  percentile_90    Decimal?  @db.Decimal(12, 2)
-  currency         String?   @default("USD") @db.VarChar(10)
-  sample_size      Int?
-  data_source      String?   @db.VarChar(255)
-  last_updated     DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
-  source           String?   @db.VarChar(255)
-
-  @@unique([industry, role_level, location_city, location_state, location_country, role_title])
-  @@index([industry], map: "idx_salary_benchmarks_industry")
-  @@index([location_city, location_state, location_country], map: "idx_salary_benchmarks_location")
-  @@index([role_level], map: "idx_salary_benchmarks_role_level")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model salary_offers {
-  id                              String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id                         String
-  job_id                          String?
-  base_salary                     Decimal         @db.Decimal(12, 2)
-  currency                        String?         @default("USD") @db.VarChar(10)
-  bonus_amount                    Decimal?        @db.Decimal(12, 2)
-  equity_value                    Decimal?        @db.Decimal(12, 2)
-  equity_type                     String?         @db.VarChar(50)
-  benefits_value                  Decimal?        @db.Decimal(12, 2)
-  total_compensation              Decimal         @db.Decimal(12, 2)
-  offer_date                      DateTime        @db.Date
-  industry                        String?         @db.VarChar(100)
-  role_level                      String?         @db.VarChar(50)
-  location_city                   String?         @db.VarChar(100)
-  location_state                  String?         @db.VarChar(100)
-  location_country                String?         @default("USA") @db.VarChar(100)
-  negotiation_attempted           Boolean?        @default(false)
-  negotiation_successful          Boolean?        @default(false)
-  offer_accepted                  Boolean?        @default(false)
-  market_percentile               Int?
-  created_at                      DateTime?       @default(now()) @db.Timestamp(6)
-  updated_at                      DateTime?       @default(now()) @db.Timestamp(6)
-  initial_offer_amount            Decimal?        @db.Decimal(12, 2)
-  final_offer_amount              Decimal?        @db.Decimal(12, 2)
-  negotiation_increase_percentage Decimal?        @db.Decimal(5, 2)
-  offer_declined                  Boolean?        @default(false)
-  decline_reason                  String?
-  job_opportunity                 JobOpportunity? @relation(fields: [job_id], references: [id], onUpdate: NoAction)
-  user_profiles                   UserProfile     @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([industry], map: "idx_salary_offers_industry")
-  @@index([job_id], map: "idx_salary_offers_job_id")
-  @@index([offer_date], map: "idx_salary_offers_offer_date")
-  @@index([user_id], map: "idx_salary_offers_user_id")
-}
 
 enum application_status {
   interested
@@ -1560,9 +1265,11 @@ model InterviewResponsePractice {
   timeLimitMinutes    Int?        @map("time_limit_minutes")
   timeTakenSeconds    Int?        @map("time_taken_seconds")
   completedWithinTime Boolean?    @map("completed_within_time")
+  practiceSessionId   String?     @map("practice_session_id")
   createdAt           DateTime?   @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt           DateTime?   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   userProfile         UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  practiceSession     practice_sessions? @relation(fields: [practiceSessionId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([userId], map: "idx_interview_practice_user_id")
   @@index([createdAt], map: "idx_interview_practice_created_at")
@@ -1630,6 +1337,7 @@ model ApplicationMaterial {
   jobOpportunity            JobOpportunity        @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   resume                    Resume?               @relation(fields: [resumeId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   coverLetter               cover_letters?        @relation("CoverLetterMaterials", fields: [coverLetterId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  resumeTemplate            ResumeTemplate?       @relation(fields: [resumeTemplateId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([jobId], map: "idx_application_materials_job_id")
   @@index([resumeId], map: "idx_application_materials_resume_id")
