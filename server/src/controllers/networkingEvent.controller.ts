@@ -59,6 +59,12 @@ export const createNetworkingEvent = async (
         if (body.followUpActions) eventData.followUpActions = body.followUpActions;
         if (body.followUpCompleted !== undefined) eventData.followUpCompleted = body.followUpCompleted;
         if (body.roiNotes !== undefined) eventData.roiNotes = body.roiNotes;
+        if (body.costInvested !== undefined && body.costInvested !== null) {
+            eventData.costInvested = body.costInvested;
+        }
+        if (body.timeInvestedHours !== undefined && body.timeInvestedHours !== null) {
+            eventData.timeInvestedHours = body.timeInvestedHours;
+        }
         if (body.linkedJobIds) eventData.linkedJobIds = body.linkedJobIds;
 
         const networkingEvent = await prisma.networkingEvent.create({
@@ -249,6 +255,12 @@ export const updateNetworkingEvent = async (
         if (body.followUpActions !== undefined) updateData.followUpActions = body.followUpActions;
         if (body.followUpCompleted !== undefined) updateData.followUpCompleted = body.followUpCompleted;
         if (body.roiNotes !== undefined) updateData.roiNotes = body.roiNotes;
+        if (body.costInvested !== undefined) {
+            updateData.costInvested = body.costInvested !== null ? body.costInvested : null;
+        }
+        if (body.timeInvestedHours !== undefined) {
+            updateData.timeInvestedHours = body.timeInvestedHours !== null ? body.timeInvestedHours : null;
+        }
         if (body.linkedJobIds !== undefined) updateData.linkedJobIds = body.linkedJobIds;
 
         const updated = await prisma.networkingEvent.update({
@@ -386,6 +398,33 @@ export const addEventConnection = async (
                 },
             },
         });
+
+        // If a contactId is provided, create a contact interaction for this networking event
+        if (body.contactId && event) {
+            try {
+                await prisma.contactInteraction.create({
+                    data: {
+                        contactId: body.contactId,
+                        interactionType: 'networking_event',
+                        interactionDate: event.eventDate || new Date(),
+                        notes: body.notes || `Met at ${event.eventName || 'networking event'}`,
+                        outcome: 'positive', // Default to positive for networking events
+                        relationshipChange: 1, // Small positive change
+                    },
+                });
+
+                // Update contact's last contact date
+                await prisma.professionalContact.update({
+                    where: { id: body.contactId },
+                    data: {
+                        lastContactDate: event.eventDate || new Date(),
+                    },
+                });
+            } catch (interactionError) {
+                // Log error but don't fail the connection creation
+                console.error('[Failed to create contact interaction for event connection]', interactionError);
+            }
+        }
 
         res.status(201).json(connection);
     } catch (error) {

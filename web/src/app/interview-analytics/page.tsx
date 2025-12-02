@@ -3,15 +3,10 @@
 import { SideBar } from "@/components/app-sidebar"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import InterviewAnalyticsDashboard from "@/components/jobs/interviewAnalytics";
+import InterviewPreparationDashboard from "@/components/jobs/InterviewPreparationDashboard";
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function InterviewAnalyticsPage({ children }: { children?: React.ReactNode }) {
   const { user, loading } = useAuth();
-  const params = useParams();
-  const urlUid = params.uid as string;
-  const [shouldRedirect, setShouldRedirect] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -21,14 +16,26 @@ export default function profile({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (!user) {
+    if (typeof window !== 'undefined') {
+      window.location.href = '/';
+    }
+    return null;
+  }
 
   return (
     <SidebarProvider>
       <SideBar />
       <main className="w-full">
-        <SidebarTrigger />
-        <div className="container mx-auto  px-4 space-y-6">
-          <InterviewAnalyticsDashboard />
+        <div className="flex items-center justify-between p-4 border-b">
+          <div>
+            <SidebarTrigger />
+          </div>
+        </div>
+        <div className="flex-1 p-6 overflow-y-auto">
+          <div className="container mx-auto max-w-7xl">
+            <InterviewPreparationDashboard />
+          </div>
         </div>
       </main>
     </SidebarProvider>

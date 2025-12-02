@@ -1,14 +1,13 @@
 "use client";
 
-import JobStatisticsDashboard from "./jobs/JobsAnalytics";
 import UpcomingDeadlines from "./jobs/UpComingDeadlines";
+import Act3AnalyticsDashboard from "./jobs/Act3AnalyticsDashboard";
 
 export default function Dashboard() {
   return (
-    <div>
+    <div className="space-y-6">
       <UpcomingDeadlines />
-      <JobStatisticsDashboard />
+      <Act3AnalyticsDashboard />
     </div>
-
   );
 }
