@@ -280,9 +280,8 @@ const SalaryNegotiationDashboard = () => {
 
   const tabs = [
     { id: 'market', name: 'Market Research', icon: TrendingUp },
-    { id: 'talking', name: 'Talking Points', icon: MessageSquare },
     { id: 'evaluation', name: 'Offer Evaluation', icon: Calculator },
-    { id: 'counter', name: 'Counteroffer', icon: Target }
+    { id: 'talking', name: 'Talking Points', icon: MessageSquare },
   ];
 
   return (
