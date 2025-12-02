@@ -106,44 +106,73 @@ export default function SharedJobs({ teamId }: SharedJobsProps) {
   }, [teamId]);
 
   const fetchSharedJobs = async () => {
-    setLoading(true);
-    try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+  setLoading(true);
+  try {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    
+    console.log('🔍 Fetching shared jobs...');
+    console.log('🔍 URL:', `${API_BASE_URL}/teams/${teamId}/shared-jobs`);
+    
+    const response = await fetch(`${API_BASE_URL}/teams/${teamId}/shared-jobs`, {
+      credentials: 'include',
+    });
+
+    console.log('📦 Response status:', response.status);
+
+    if (response.ok) {
+      const data = await response.json();
+      console.log('📊 Raw backend data:', data);
       
-      console.log('🔍 Fetching shared jobs...');
-      console.log('🔍 URL:', `${API_BASE_URL}/teams/${teamId}/shared-jobs`);
-      console.log('🔍 teamId:', teamId);
+      // Backend returns array of SharedJobOpportunity with nested job, sharer, comments
+      const jobsArray = Array.isArray(data) ? data : data.data || [];
+      console.log('✅ Found', jobsArray.length, 'shared jobs');
       
-      const response = await fetch(`${API_BASE_URL}/teams/${teamId}/shared-jobs`, {
-        credentials: 'include',
+      // Transform backend format to UI format
+      const transformedJobs = jobsArray.map((item: any) => {
+        // Format salary
+        const salary = item.job?.salaryMin && item.job?.salaryMax 
+          ? `$${parseInt(item.job.salaryMin).toLocaleString()} - $${parseInt(item.job.salaryMax).toLocaleString()}`
+          : item.job?.salary || null;
+        
+        return {
+          id: item.id,
+          jobTitle: item.job?.title || 'Unknown Position',
+          company: item.job?.company || 'Unknown Company',
+          location: item.job?.location,
+          salary: salary,
+          jobUrl: item.job?.jobUrl,
+          description: item.job?.description,
+          sharedBy: {
+            userId: item.sharer?.userId || item.sharedBy,
+            firstName: item.sharer?.firstName || 'Team',
+            lastName: item.sharer?.lastName || 'Member'
+          },
+          sharedAt: item.sharedAt,
+          comments: item.comments?.map((comment: any) => ({
+            id: comment.id,
+            content: comment.content,
+            userId: comment.user?.userId || comment.userId,
+            userName: `${comment.user?.firstName || ''} ${comment.user?.lastName || ''}`.trim() || 'Unknown User',
+            createdAt: comment.createdAt
+          })) || []
+        };
       });
-
-      console.log('📦 Response status:', response.status);
-      console.log('📦 Response OK:', response.ok);
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log('📊 Shared jobs data:', data);
-        console.log('📊 Data type:', typeof data);
-        console.log('📊 Is array:', Array.isArray(data));
-        
-        const jobsArray = Array.isArray(data) ? data : data.data || [];
-        console.log('✅ Jobs array:', jobsArray);
-        console.log('✅ Jobs count:', jobsArray.length);
-        
-        setJobs(jobsArray);
-      } else {
-        const errorText = await response.text();
-        console.error('❌ Failed to fetch shared jobs:', response.status, errorText);
-        setJobs([]);
-      }
-    } catch (error) {
-      console.error('❌ Error fetching shared jobs:', error);
+      
+      console.log('✅ Transformed jobs:', transformedJobs);
+      setJobs(transformedJobs);
+    } else {
+      const errorText = await response.text();
+      console.error('❌ Failed to fetch shared jobs:', response.status, errorText);
       setJobs([]);
-    } finally {
-      setLoading(false);
     }
-  };
+  } catch (error) {
+    console.error('❌ Error fetching shared jobs:', error);
+    setJobs([]);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const fetchMyJobs = async () => {
     setLoadingMyJobs(true);
