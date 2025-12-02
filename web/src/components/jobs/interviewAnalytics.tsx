@@ -339,7 +339,18 @@ const loadAllData = async () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Offer Rate</p>
-                    <p className="text-3xl font-bold text-green-600">{((overview?.conversionFunnel.offer / (overview?.totalJobs - overview?.conversionFunnel.interested)) * 100).toFixed(2)}%</p>
+                    <p className="text-3xl font-bold text-green-600">
+                      {(() => {
+                        const offer = overview?.conversionFunnel.offer ?? 0;
+                        const total = overview?.totalJobs ?? 0;
+                        const interested = overview?.conversionFunnel.interested ?? 0;
+
+                        const denom = total - interested;
+                        const percent = denom > 0 ? (offer / denom) * 100 : 0;
+
+                        return percent.toFixed(2);
+                      })()}%
+                  </p>
                   </div>
                   <Award className="text-green-600" size={32} />
                 </div>
@@ -416,12 +427,32 @@ const loadAllData = async () => {
                   <div className="text-center p-4 bg-green-50 rounded-lg">
                     <CheckCircle2 className="mx-auto mb-2 text-green-600" size={24} />
                     <p className="text-sm text-gray-600">Overall Interview Success Rate</p>
-                    <p className="text-2xl font-bold text-green-600">{((overview?.conversionFunnel.offer / (overview?.totalInterviews)) * 100).toFixed(2)}%</p>
+                    <p className="text-3xl font-bold text-green-600">
+                      {(() => {
+                        const offer = overview?.conversionFunnel.offer ?? 0;
+                        const interviews = overview?.conversionFunnel.interview ?? 0;
+
+                        const percent = interviews > 0 ? (offer / interviews) * 100 : 0;
+
+                        return percent.toFixed(2);
+                      })()}%
+                  </p>
                   </div>
                   <div className="text-center p-4 bg-red-50 rounded-lg">
                     <XCircle className="mx-auto mb-2 text-red-600" size={24} />
                     <p className="text-sm text-gray-600">Overall Job Rejection Rate</p>
-                    <p className="text-2xl font-bold text-red-600">{((overview?.conversionFunnel.rejected / (overview?.totalJobs - overview?.conversionFunnel.interested)) * 100).toFixed(2)}%</p>
+                    <p className="text-3xl font-bold text-red-600">
+                      {(() => {
+                        const rejected = overview?.conversionFunnel.rejected ?? 0;
+                        const total = overview?.totalJobs ?? 0;
+                        const interested = overview?.conversionFunnel.interested ?? 0;
+                        const denom = total - interested;
+
+                        const percent = denom > 0 ? (rejected / denom) * 100 : 0;
+
+                        return percent.toFixed(2);
+                      })()}%
+                  </p>
                   </div>
                 </div>
               </div>
