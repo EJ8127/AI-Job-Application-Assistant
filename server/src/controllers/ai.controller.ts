@@ -3812,13 +3812,22 @@ export const getInterviewFormatAnalysis = async (
     const insights = await prisma.interviews.findMany({
       where: {
         job_id: { in: jobIds }
+      },
+      orderBy: {
+        scheduled_date: 'desc' // Get most recent interview first
       }
     });
 
     console.log('insights:', insights);
 
-    // Map insights to jobs
-    const insightsMap = new Map(insights.map(i => [i.job_id, i]));
+    // Map insights to jobs - group by job_id to handle multiple interviews per job
+    const insightsByJob = new Map<string, typeof insights>();
+    insights.forEach(insight => {
+      if (!insightsByJob.has(insight.job_id)) {
+        insightsByJob.set(insight.job_id, []);
+      }
+      insightsByJob.get(insight.job_id)!.push(insight);
+    });
 
     // Analyze by format
     const formatMap = new Map<string, {
@@ -3829,13 +3838,26 @@ export const getInterviewFormatAnalysis = async (
     }>();
 
     jobs.forEach(job => {
-      const insight = insightsMap.get(job.id);
+      const jobInterviews = insightsByJob.get(job.id) || [];
       
-      // Determine format from insights or default
-    
-      // Use most common format or first one
-      const format = insight?.interview_type || 'unknown';
-      console.log(`Job ${job.id} format:`, format);
+      // Determine format from interviews - use most recent interview's type
+      // Normalize format names: 'in-person' -> 'onsite', 'video' -> 'video', 'phone' -> 'phone'
+      let format = 'unknown';
+      if (jobInterviews.length > 0) {
+        const mostRecentInterview = jobInterviews[0]; // Already sorted by scheduled_date desc
+        const rawFormat = mostRecentInterview.interview_type;
+        // Normalize format names
+        if (rawFormat === 'in-person' || rawFormat === 'onsite') {
+          format = 'onsite';
+        } else if (rawFormat === 'video' || rawFormat === 'virtual') {
+          format = 'video';
+        } else if (rawFormat === 'phone' || rawFormat === 'telephone') {
+          format = 'phone';
+        } else if (rawFormat) {
+          format = rawFormat.toLowerCase();
+        }
+      }
+      console.log(`Job ${job.id} format:`, format, `(from ${jobInterviews.length} interview(s))`);
       
       // Only count jobs that reached interview stage
       const hasInterview = job.applicationHistory.some(h => 
@@ -4642,9 +4664,15 @@ export const getApplicationSuccessRate = async (
         ? Math.round((jobsReachedStage.phoneScreen.size / jobsReachedStage.applied.size) * 100) 
         : 0, // 0% if no jobs reached phone screen (stage was skipped)
       phoneScreenToInterview: jobsReachedStage.phoneScreen.size > 0 
-        ? Math.round((jobsReachedStage.interview.size / jobsReachedStage.phoneScreen.size) * 100) 
+        ? (() => {
+            // Only count interviews that actually came from phone screens (intersection)
+            const interviewsFromPhoneScreens = Array.from(jobsReachedStage.phoneScreen).filter(
+              jobId => jobsReachedStage.interview.has(jobId)
+            ).length;
+            return Math.round((interviewsFromPhoneScreens / jobsReachedStage.phoneScreen.size) * 100);
+          })()
         : (jobsReachedStage.applied.size > 0 && jobsReachedStage.phoneScreen.size === 0 && jobsReachedStage.interview.size > 0
-            ? Math.round((jobsReachedStage.interview.size / jobsReachedStage.applied.size) * 100) // Calculate from Applied if Phone Screen was skipped
+            ? 100 // If Phone Screen was skipped, all interviews that reached interview stage converted (100%)
             : 0),
       interviewToOffer: jobsReachedStage.interview.size > 0 
         ? Math.round((jobsReachedStage.offer.size / jobsReachedStage.interview.size) * 100) 

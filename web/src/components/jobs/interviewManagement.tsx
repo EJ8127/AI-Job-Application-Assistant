@@ -180,23 +180,23 @@ export default function InterviewManagement({
         jobId: jobId,
         scheduledDate: scheduledDateTime,  
         interviewType: formData.interview_type,  
-        duration_minutes: formData.duration_minutes,  
+        durationMinutes: formData.duration_minutes,  
         status: formData.status,
         location: formData.location || undefined,
-        meeting_link: formData.meeting_link || undefined,  
-        phone_number: formData.phone_number || undefined,  
-        interviewer_name: formData.interviewer_name || undefined,  
+        meetingLink: formData.meeting_link || undefined,  
+        phoneNumber: formData.phone_number || undefined,  
+        interviewerName: formData.interviewer_name || undefined,  
       };
 
       const updatePayload = {
-        scheduled_date: scheduledDateTime,  
-        interview_type: formData.interview_type,  
-        duration_minutes: formData.duration_minutes,  
+        scheduledDate: scheduledDateTime,  
+        interviewType: formData.interview_type,  
+        durationMinutes: formData.duration_minutes,  
         status: formData.status,
         location: formData.location || undefined,
-        meeting_link: formData.meeting_link || undefined,  
-        phone_number: formData.phone_number || undefined,  
-        interviewer_name: formData.interviewer_name || undefined,  
+        meetingLink: formData.meeting_link || undefined,  
+        phoneNumber: formData.phone_number || undefined,  
+        interviewerName: formData.interviewer_name || undefined,  
       };
 
       if (isEditing && interview) {
