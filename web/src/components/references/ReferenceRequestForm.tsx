@@ -333,7 +333,7 @@ export default function ReferenceRequestForm({
                 <Button type="button" variant="outline" onClick={onCancel}>
                     Cancel
                 </Button>
-                <Button type="submit" disabled={loading}>
+                <Button type="submit" disabled={loading} className="bg-cyan-600 hover:bg-cyan-700">
                     {loading ? 'Creating...' : 'Create Request'}
                 </Button>
             </div>

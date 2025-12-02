@@ -23,8 +23,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
     getProfessionalReferences,
     deleteProfessionalReference,
+    getReferenceRequests,
     type ProfessionalReference,
     type ReferencesResponse,
+    type ReferenceRequest,
 } from '@/lib/reference.api';
 import ReferenceForm from './ReferenceForm';
 import ReferenceCard from './ReferenceCard';
@@ -53,6 +55,8 @@ export default function ReferenceManagement() {
     const [totalReferences, setTotalReferences] = useState(0);
     const [error, setError] = useState('');
     const [activeTab, setActiveTab] = useState('references');
+    const [allRequests, setAllRequests] = useState<ReferenceRequest[]>([]);
+    const [overallResponseRate, setOverallResponseRate] = useState(0);
 
     useEffect(() => {
         if (user) {
@@ -82,10 +86,39 @@ export default function ReferenceManagement() {
             setReferences(response.references);
             setTotalPages(response.pagination.totalPages);
             setTotalReferences(response.pagination.total);
+
+            // Load all requests to calculate accurate overall response rate
+            await loadAllRequests();
         } catch (error) {
             setError('Failed to load references');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const loadAllRequests = async () => {
+        try {
+            // Fetch all requests (no pagination limit to get complete data)
+            const response = await getReferenceRequests({ limit: 1000 });
+            setAllRequests(response.requests);
+
+            // Calculate overall response rate directly from request data
+            const totalRequests = response.requests.length;
+            const completedRequests = response.requests.filter(req => req.status === 'completed').length;
+
+            const responseRate = totalRequests > 0
+                ? Math.round((completedRequests / totalRequests) * 100)
+                : 0;
+
+            console.log(`[Frontend] Overall Response Rate Calculation:`);
+            console.log(`  - Total requests: ${totalRequests}`);
+            console.log(`  - Completed requests: ${completedRequests}`);
+            console.log(`  - Response rate: ${responseRate}%`);
+            console.log(`  - All statuses:`, response.requests.map(r => r.status));
+
+            setOverallResponseRate(responseRate);
+        } catch (error) {
+            console.error('Failed to load all requests:', error);
         }
     };
 
@@ -274,20 +307,7 @@ export default function ReferenceManagement() {
                                             <div>
                                                 <p className="text-sm text-gray-600">Avg Response Rate</p>
                                                 <p className="text-2xl font-bold text-yellow-600">
-                                                    {(() => {
-                                                        const totalRequests = references.reduce((sum, r) => sum + (r.timesUsed || (r as any).times_used || 0), 0);
-                                                        if (totalRequests === 0) return 0;
-
-                                                        // Calculate total completed requests across all references
-                                                        const totalCompleted = references.reduce((sum, r) => {
-                                                            const timesUsed = r.timesUsed || (r as any).times_used || 0;
-                                                            const responseRate = (r.successRate || r.success_rate) ?? 0;
-                                                            // If response rate is X%, that means X% of requests were completed
-                                                            return sum + Math.round((timesUsed * responseRate) / 100);
-                                                        }, 0);
-
-                                                        return Math.round((totalCompleted / totalRequests) * 100);
-                                                    })()}%
+                                                    {overallResponseRate}%
                                                 </p>
                                             </div>
                                             <Star className="w-8 h-8 text-yellow-500" />
@@ -301,7 +321,7 @@ export default function ReferenceManagement() {
                                 <h2 className="text-xl font-semibold">
                                     Your References ({totalReferences})
                                 </h2>
-                                <Button onClick={handleAddNew}>
+                                <Button onClick={handleAddNew} className="bg-cyan-600 hover:bg-cyan-700">
                                     <Plus className="w-4 h-4 mr-2" />
                                     Add Reference
                                 </Button>
@@ -322,7 +342,7 @@ export default function ReferenceManagement() {
                                         <p className="text-gray-600 mb-4">
                                             Add your first professional reference to get started
                                         </p>
-                                        <Button onClick={handleAddNew}>
+                                        <Button onClick={handleAddNew} className="bg-cyan-600 hover:bg-cyan-700">
                                             <Plus className="w-4 h-4 mr-2" />
                                             Add Your First Reference
                                         </Button>

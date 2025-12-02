@@ -218,7 +218,7 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                             <SelectItem value="expired">Expired</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button onClick={() => setShowForm(true)}>
+                    <Button onClick={() => setShowForm(true)} className="bg-cyan-600 hover:bg-cyan-700">
                         <Plus className="w-4 h-4 mr-2" />
                         New Request
                     </Button>
@@ -240,7 +240,7 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                         <p className="text-gray-600 mb-4">
                             Create your first reference request to get started
                         </p>
-                        <Button onClick={() => setShowForm(true)}>
+                        <Button onClick={() => setShowForm(true)} className="bg-cyan-600 hover:bg-cyan-700">
                             <Plus className="w-4 h-4 mr-2" />
                             Create Reference Request
                         </Button>
@@ -273,10 +273,10 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                                         )}
                                         <div className="flex items-center text-sm text-gray-600">
                                             <Calendar className="w-4 h-4 mr-2" />
-                                            Requested: {new Date(request.requestDate).toLocaleDateString()}
-                                            {request.dueDate && (
+                                            Requested: {new Date(request.requestDate || (request as any).request_date).toLocaleDateString()}
+                                            {(request.dueDate || (request as any).due_date) && (
                                                 <span className="ml-4">
-                                                    Due: {new Date(request.dueDate).toLocaleDateString()}
+                                                    Due: {new Date(request.dueDate || (request as any).due_date).toLocaleDateString()}
                                                 </span>
                                             )}
                                         </div>
@@ -302,6 +302,7 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                                                 <Button
                                                     size="sm"
                                                     onClick={() => handleOpenCompleteDialog(request)}
+                                                    className="bg-cyan-600 hover:bg-cyan-700"
                                                 >
                                                     <CheckCircle2 className="w-4 h-4 mr-2" />
                                                     Complete
@@ -390,6 +391,7 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                         onSuccess={() => {
                             setShowForm(false);
                             loadRequests();
+                            onRequestUpdated?.(); // Refresh references list
                         }}
                         onCancel={() => setShowForm(false)}
                     />
@@ -462,7 +464,7 @@ export default function ReferenceRequestList({ references, onRequestUpdated }: R
                             <Button variant="outline" onClick={() => setShowCompleteDialog(false)}>
                                 Cancel
                             </Button>
-                            <Button onClick={handleComplete}>
+                            <Button onClick={handleComplete} className="bg-cyan-600 hover:bg-cyan-700">
                                 Complete Request
                             </Button>
                         </div>

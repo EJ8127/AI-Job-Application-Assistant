@@ -109,6 +109,45 @@ export const createReferenceRequest = async (
             },
         });
 
+        // Recalculate response rate after creating new request
+        const referenceWithRequests = await prisma.professional_references.findUnique({
+            where: { id: body.referenceId },
+            include: {
+                reference_requests: {
+                    select: {
+                        status: true,
+                    },
+                },
+            },
+        });
+
+        if (referenceWithRequests) {
+            const totalRequests = referenceWithRequests.reference_requests.length;
+            const completedRequests = referenceWithRequests.reference_requests.filter(
+                req => req.status === 'completed'
+            ).length;
+
+            const responseRate = totalRequests > 0
+                ? Math.round((completedRequests / totalRequests) * 100)
+                : 0;
+
+            console.log(`[Response Rate DEBUG] After creating request:`);
+            console.log(`  - Total requests found: ${totalRequests}`);
+            console.log(`  - Completed requests: ${completedRequests}`);
+            console.log(`  - Calculation: ${completedRequests}/${totalRequests} = ${(completedRequests / totalRequests * 100).toFixed(2)}%`);
+            console.log(`  - Rounded response rate: ${responseRate}%`);
+            console.log(`  - All request statuses:`, referenceWithRequests.reference_requests.map(r => r.status));
+
+            await prisma.professional_references.update({
+                where: { id: body.referenceId },
+                data: {
+                    success_rate: responseRate,
+                },
+            });
+
+            console.log(`[Response Rate] Updated success_rate to ${responseRate}%`);
+        }
+
         // Send email notification to the reference if requested
         if (body.sendEmail !== false) {
             try {

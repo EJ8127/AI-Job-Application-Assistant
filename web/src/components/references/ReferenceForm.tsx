@@ -414,7 +414,7 @@ export default function ReferenceForm({
                         <Button type="button" variant="outline" onClick={onCancel}>
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={loading}>
+                        <Button type="submit" disabled={loading} className="bg-cyan-600 hover:bg-cyan-700">
                             {loading ? 'Saving...' : reference ? 'Update Reference' : 'Add Reference'}
                         </Button>
                     </div>
