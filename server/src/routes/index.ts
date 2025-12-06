@@ -34,6 +34,7 @@ import { authMiddleware } from "../middleware/auth.middleware";
 import salaryNegotiationRoutes from './salaryNegotiation.routes';
 import professionalReferenceRoutes from './professionalReference.routes';
 import referenceRequestRoutes from './referenceRequest.routes';
+import blsBenchmarksRoutes from './blsBenchmarks.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -64,6 +65,7 @@ router.use("/relationship-maintenance", relationshipMaintenanceRoutes);
 router.use("/contact-discovery", contactDiscoveryRoutes);
 router.use("/professional-references", professionalReferenceRoutes);
 router.use("/reference-requests", referenceRequestRoutes);
+router.use("/bls-benchmarks", blsBenchmarksRoutes);
 
 // Team collaboration routes
 router.use("/teams", teamRoutes);
