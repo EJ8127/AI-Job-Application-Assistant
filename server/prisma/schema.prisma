@@ -1664,4 +1664,37 @@ enum ab_test_status {
   paused
   completed
   archived
+  // BLS-specific fields
+  socCode         String?   @map("soc_code") @db.VarChar(10)
+  socTitle        String?   @map("soc_title") @db.VarChar(255)
+  metroAreaCode   String?   @map("metro_area_code") @db.VarChar(10)
+  metroAreaName   String?   @map("metro_area_name") @db.VarChar(255)
+  dataYear        Int?      @map("data_year")
+  employmentCount Int?      @map("employment_count")
+
+  @@unique([industry, roleLevel, locationCity, locationState, locationCountry])
+  @@index([industry], map: "idx_salary_benchmarks_industry")
+  @@index([roleLevel], map: "idx_salary_benchmarks_role_level")
+  @@index([locationCity, locationState, locationCountry], map: "idx_salary_benchmarks_location")
+  @@index([socCode], map: "idx_salary_benchmarks_soc_code")
+  @@index([metroAreaCode], map: "idx_salary_benchmarks_metro_area")
+  @@map("salary_market_benchmarks")
+}
+
+model SocCodeMapping {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()"))
+  jobTitle        String    @map("job_title") @db.VarChar(255)
+  normalizedTitle String    @map("normalized_title") @db.VarChar(255)
+  socCode         String    @map("soc_code") @db.VarChar(10)
+  socTitle        String    @map("soc_title") @db.VarChar(255)
+  confidence      Decimal?  @db.Decimal(3, 2)
+  mappingSource   String    @default("gemini") @map("mapping_source") @db.VarChar(50)
+  usageCount      Int       @default(1) @map("usage_count")
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@unique([normalizedTitle])
+  @@index([jobTitle], map: "idx_soc_mapping_job_title")
+  @@index([socCode], map: "idx_soc_mapping_soc_code")
+  @@map("soc_code_mappings")
 }

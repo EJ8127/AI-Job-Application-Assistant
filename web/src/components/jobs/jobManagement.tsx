@@ -14,6 +14,7 @@ import JobMatchScore, { JobMatchScoreData } from './JobMatchScore';
 import SkillsGapAnalysis, { SkillsGapData } from './SkillsGapAnalysis';
 import InterviewPrepDashboard, { InterviewInsightsData } from './InterviewPrepDashboard';
 import SkillsGapTrends from './SkillsGapTrends';
+import SalaryBenchmarkCard from './SalaryBenchmarkCard';
 import { Job, ApplicationHistoryEntry } from '@/types/jobs.types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -1501,10 +1502,14 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 }
               }}
             >
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-5">
                 <TabsTrigger value="match">Job Match</TabsTrigger>
                 <TabsTrigger value="skills">Skills Gap</TabsTrigger>
                 <TabsTrigger value="interview">Interview Prep</TabsTrigger>
+                <TabsTrigger value="salary-benchmarks">
+                  <DollarSign className="w-4 h-4 mr-1" />
+                  Salary Data
+                </TabsTrigger>
                 <TabsTrigger value="referral">Referrals</TabsTrigger>
               </TabsList>
 
@@ -1672,6 +1677,18 @@ const [exportingComparison, setExportingComparison] = useState(false);
               error={insightsError}
               onRefresh={() => loadInterviewInsights(selectedJob.id, true)}
             />
+          </TabsContent>
+
+          <TabsContent value="salary-benchmarks" className="mt-6">
+            {selectedJob && (
+              <SalaryBenchmarkCard
+                jobId={selectedJob.id}
+                jobTitle={selectedJob.title}
+                location={selectedJob.location}
+                postedSalaryMin={selectedJob.salaryMin || undefined}
+                postedSalaryMax={selectedJob.salaryMax || undefined}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="referral" className="mt-6 space-y-6">
