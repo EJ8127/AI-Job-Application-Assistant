@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
+import { aiService } from '../services/aiService';
 
 function extractUserId(req: Request): string | null {
     const anyReq = req as any;
@@ -356,6 +357,8 @@ export async function getResumesByAuthUser(req: Request, res: Response) {
             name: r.name,
             userId: r.userId,
             isDefault: r.isDefault,
+            isArchived: r.isArchived,
+            currentVersion: r.currentVersion,
             createdAt: r.createdAt,
             lastModified: r.lastModified,
             template: {
@@ -482,9 +485,42 @@ export async function updateResume(req: Request, res: Response) {
         const { id } = req.params;
         const { name, content } = req.body;
 
+        // Get current resume to check if content changed
+        const currentResume = await prisma.resume.findUnique({
+            where: { id },
+            select: { content: true, name: true, currentVersion: true },
+        });
+
+        if (!currentResume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
         let updateData: any = {};
         if (name !== undefined) updateData.name = name;
         if (content !== undefined) updateData.content = content;
+
+        // Check if content actually changed (to avoid creating versions for no-op saves)
+        const contentChanged = content !== undefined &&
+            JSON.stringify(content) !== JSON.stringify(currentResume.content);
+
+        // If content changed, create a new version
+        if (contentChanged) {
+            const newVersionNumber = (currentResume.currentVersion || 0) + 1;
+
+            // Create version record with the NEW content
+            await prisma.resumeVersion.create({
+                data: {
+                    resumeId: id,
+                    versionNumber: newVersionNumber,
+                    content: content,
+                    name: name || currentResume.name,
+                    changeNotes: 'Auto-saved',
+                },
+            });
+
+            // Update version counter
+            updateData.currentVersion = newVersionNumber;
+        }
 
         const updated = await prisma.resume.update({
             where: { id },
@@ -506,6 +542,7 @@ export async function updateResume(req: Request, res: Response) {
                 preview: updated.template.previewUrl,
             },
             content: updated.content,
+            currentVersion: updated.currentVersion,
         });
     } catch (err: any) {
         return res.status(500).json({
@@ -571,6 +608,530 @@ export async function setDefaultResume(req: Request, res: Response) {
     } catch (err: any) {
         return res.status(500).json({
             error: 'Failed to set default resume',
+            details: err?.message,
+        });
+    }
+}
+
+// ============================================
+// VERSION MANAGEMENT
+// ============================================
+
+export async function getResumeVersions(req: Request, res: Response) {
+    try {
+        const { id } = req.params;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+            select: { userId: true },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to view this resume' });
+        }
+
+        const versions = await prisma.resumeVersion.findMany({
+            where: { resumeId: id },
+            orderBy: { versionNumber: 'desc' },
+            select: {
+                id: true,
+                versionNumber: true,
+                name: true,
+                changeNotes: true,
+                createdAt: true,
+            },
+        });
+
+        return res.status(200).json(versions);
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to fetch resume versions',
+            details: err?.message,
+        });
+    }
+}
+
+export async function getResumeVersion(req: Request, res: Response) {
+    try {
+        const { id, versionId } = req.params;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+            select: { userId: true },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to view this resume' });
+        }
+
+        const version = await prisma.resumeVersion.findUnique({
+            where: { id: versionId },
+        });
+
+        if (!version || version.resumeId !== id) {
+            return res.status(404).json({ error: 'Version not found' });
+        }
+
+        return res.status(200).json(version);
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to fetch resume version',
+            details: err?.message,
+        });
+    }
+}
+
+export async function saveResumeVersion(req: Request, res: Response) {
+    try {
+        const { id } = req.params;
+        const { changeNotes } = req.body;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+            include: { template: true },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to modify this resume' });
+        }
+
+        // Create a new version with current content
+        const newVersion = await prisma.resumeVersion.create({
+            data: {
+                resumeId: id,
+                versionNumber: resume.currentVersion,
+                content: resume.content as any,
+                name: resume.name,
+                changeNotes: changeNotes || null,
+            },
+        });
+
+        // Increment the version number on the resume
+        await prisma.resume.update({
+            where: { id },
+            data: {
+                currentVersion: resume.currentVersion + 1,
+                lastModified: new Date(),
+            },
+        });
+
+        return res.status(201).json({
+            id: newVersion.id,
+            versionNumber: newVersion.versionNumber,
+            name: newVersion.name,
+            changeNotes: newVersion.changeNotes,
+            createdAt: newVersion.createdAt,
+        });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to save resume version',
+            details: err?.message,
+        });
+    }
+}
+
+export async function restoreResumeVersion(req: Request, res: Response) {
+    try {
+        const { id, versionId } = req.params;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+            include: { template: true },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to modify this resume' });
+        }
+
+        const version = await prisma.resumeVersion.findUnique({
+            where: { id: versionId },
+        });
+
+        if (!version || version.resumeId !== id) {
+            return res.status(404).json({ error: 'Version not found' });
+        }
+
+        // Get the highest version number to avoid conflicts
+        const latestVersion = await prisma.resumeVersion.findFirst({
+            where: { resumeId: id },
+            orderBy: { versionNumber: 'desc' },
+            select: { versionNumber: true },
+        });
+        const nextVersionNumber = (latestVersion?.versionNumber || resume.currentVersion || 0) + 1;
+
+        // Save current state as a new version before restoring
+        await prisma.resumeVersion.create({
+            data: {
+                resumeId: id,
+                versionNumber: nextVersionNumber,
+                content: resume.content as any,
+                name: resume.name,
+                changeNotes: `Auto-saved before restoring to version ${version.versionNumber}`,
+            },
+        });
+
+        // Restore the content from the selected version
+        const updated = await prisma.resume.update({
+            where: { id },
+            data: {
+                content: version.content as any,
+                name: version.name,
+                currentVersion: nextVersionNumber + 1,
+                lastModified: new Date(),
+            },
+            include: { template: true },
+        });
+
+        return res.status(200).json({
+            id: updated.id,
+            name: updated.name,
+            userId: updated.userId,
+            isDefault: updated.isDefault,
+            createdAt: updated.createdAt,
+            lastModified: updated.lastModified,
+            currentVersion: updated.currentVersion,
+            template: {
+                id: updated.template.id,
+                name: updated.template.name,
+                type: updated.template.type,
+                preview: updated.template.previewUrl,
+            },
+            content: updated.content,
+            restoredFromVersion: version.versionNumber,
+        });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to restore resume version',
+            details: err?.message,
+        });
+    }
+}
+
+export async function archiveResume(req: Request, res: Response) {
+    try {
+        const { id } = req.params;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to modify this resume' });
+        }
+
+        const updated = await prisma.resume.update({
+            where: { id },
+            data: { isArchived: true },
+        });
+
+        return res.status(200).json({ message: 'Resume archived', id: updated.id });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to archive resume',
+            details: err?.message,
+        });
+    }
+}
+
+export async function unarchiveResume(req: Request, res: Response) {
+    try {
+        const { id } = req.params;
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await prisma.resume.findUnique({
+            where: { id },
+        });
+
+        if (!resume) {
+            return res.status(404).json({ error: 'Resume not found' });
+        }
+
+        if (resume.userId !== userId) {
+            return res.status(403).json({ error: 'Not authorized to modify this resume' });
+        }
+
+        const updated = await prisma.resume.update({
+            where: { id },
+            data: { isArchived: false },
+        });
+
+        return res.status(200).json({ message: 'Resume unarchived', id: updated.id });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to unarchive resume',
+            details: err?.message,
+        });
+    }
+}
+
+// Get performance stats for all resumes (job application outcomes)
+export async function getResumePerformanceStats(req: Request, res: Response) {
+    try {
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        // Get all resumes for the user
+        const resumes = await prisma.resume.findMany({
+            where: { userId, isArchived: false },
+            select: { id: true, name: true },
+        });
+
+        // Get all jobs with their resume links and current status
+        const jobs = await prisma.jobOpportunity.findMany({
+            where: {
+                userId,
+                resumeId: { not: null }
+            },
+            select: {
+                id: true,
+                resumeId: true,
+                currentStatus: true,
+                createdAt: true,
+            },
+        });
+
+        // Calculate stats for each resume
+        const resumeStats = resumes.map(resume => {
+            const resumeJobs = jobs.filter(j => j.resumeId === resume.id);
+            const totalApplications = resumeJobs.length;
+
+            // Count different outcomes based on currentStatus
+            const responses = resumeJobs.filter(j =>
+                j.currentStatus && ['rejected', 'interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+
+            const interviews = resumeJobs.filter(j =>
+                j.currentStatus && ['interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+
+            const offers = resumeJobs.filter(j =>
+                j.currentStatus && ['offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+
+            const responseRate = totalApplications > 0 ? Math.round((responses / totalApplications) * 100) : 0;
+            const interviewRate = totalApplications > 0 ? Math.round((interviews / totalApplications) * 100) : 0;
+            const offerRate = totalApplications > 0 ? Math.round((offers / totalApplications) * 100) : 0;
+
+            return {
+                resumeId: resume.id,
+                resumeName: resume.name,
+                totalApplications,
+                responses,
+                interviews,
+                offers,
+                responseRate,
+                interviewRate,
+                offerRate,
+            };
+        });
+
+        // Also include stats for jobs without a resume linked
+        const unlinkedJobs = jobs.filter(j => !j.resumeId);
+
+        // Overall stats
+        const totalJobs = jobs.length;
+        const totalResponses = jobs.filter(j =>
+            j.currentStatus && ['rejected', 'interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+        ).length;
+        const totalInterviews = jobs.filter(j =>
+            j.currentStatus && ['interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+        ).length;
+        const totalOffers = jobs.filter(j =>
+            j.currentStatus && ['offer', 'accepted'].includes(j.currentStatus)
+        ).length;
+
+        return res.status(200).json({
+            resumeStats: resumeStats.filter(r => r.totalApplications > 0), // Only show resumes that have been used
+            allResumes: resumeStats, // Include all resumes for selection purposes
+            overall: {
+                totalApplications: totalJobs,
+                responses: totalResponses,
+                interviews: totalInterviews,
+                offers: totalOffers,
+                responseRate: totalJobs > 0 ? Math.round((totalResponses / totalJobs) * 100) : 0,
+                interviewRate: totalJobs > 0 ? Math.round((totalInterviews / totalJobs) * 100) : 0,
+                offerRate: totalJobs > 0 ? Math.round((totalOffers / totalJobs) * 100) : 0,
+            },
+            unlinkedJobsCount: unlinkedJobs.length,
+        });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to get resume performance stats',
+            details: err?.message,
+        });
+    }
+}
+
+export async function getDocumentPerformanceInsights(req: Request, res: Response) {
+    try {
+        const userId = extractUserId(req);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resumes = await prisma.resume.findMany({
+            where: { userId, isArchived: false },
+            select: {
+                id: true,
+                name: true,
+                content: true,
+                template: { select: { type: true } }
+            },
+        });
+
+        const coverLetters = await prisma.cover_letters.findMany({
+            where: { user_id: userId, is_archived: false },
+            select: {
+                id: true,
+                title: true,
+                content: true,
+                tone: true,
+            },
+        });
+
+        const jobs = await prisma.jobOpportunity.findMany({
+            where: { userId },
+            select: {
+                id: true,
+                title: true,
+                company: true,
+                industry: true,
+                resumeId: true,
+                coverLetterId: true,
+                currentStatus: true,
+                createdAt: true,
+            },
+        });
+
+        const resumePerformance = resumes.map(resume => {
+            const resumeJobs = jobs.filter(j => j.resumeId === resume.id);
+            const totalApps = resumeJobs.length;
+            const interviews = resumeJobs.filter(j =>
+                j.currentStatus && ['interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+            const offers = resumeJobs.filter(j =>
+                j.currentStatus && ['offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+
+            const content = resume.content as any;
+            const hasObjective = !!(content?.summary || content?.objective);
+            const experienceCount = content?.workExperience?.length || 0;
+            const skillsCount = content?.skillsList?.length || content?.skills?.length || 0;
+            const educationCount = content?.education?.length || 0;
+
+            return {
+                id: resume.id,
+                name: resume.name,
+                templateType: resume.template?.type || 'unknown',
+                totalApplications: totalApps,
+                interviewRate: totalApps > 0 ? Math.round((interviews / totalApps) * 100) : 0,
+                offerRate: totalApps > 0 ? Math.round((offers / totalApps) * 100) : 0,
+                structure: { hasObjective, experienceCount, skillsCount, educationCount },
+                industries: [...new Set(resumeJobs.map(j => j.industry))],
+            };
+        });
+
+        const coverLetterPerformance = coverLetters.map(cl => {
+            const clJobs = jobs.filter(j => j.coverLetterId === cl.id);
+            const totalApps = clJobs.length;
+            const interviews = clJobs.filter(j =>
+                j.currentStatus && ['interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+            const offers = clJobs.filter(j =>
+                j.currentStatus && ['offer', 'accepted'].includes(j.currentStatus)
+            ).length;
+
+            const content = cl.content as any;
+            const contentLength = typeof content === 'string' ? content.length : JSON.stringify(content).length;
+
+            return {
+                id: cl.id,
+                name: cl.title,
+                tone: cl.tone,
+                totalApplications: totalApps,
+                interviewRate: totalApps > 0 ? Math.round((interviews / totalApps) * 100) : 0,
+                offerRate: totalApps > 0 ? Math.round((offers / totalApps) * 100) : 0,
+                contentLength,
+                industries: [...new Set(clJobs.map(j => j.industry))],
+            };
+        });
+
+        const analysisContext = {
+            resumePerformance: resumePerformance.filter(r => r.totalApplications > 0),
+            coverLetterPerformance: coverLetterPerformance.filter(c => c.totalApplications > 0),
+            totalJobs: jobs.length,
+            overallStats: {
+                totalInterviews: jobs.filter(j =>
+                    j.currentStatus && ['interview', 'phone_screen', 'offer', 'accepted'].includes(j.currentStatus)
+                ).length,
+                totalOffers: jobs.filter(j =>
+                    j.currentStatus && ['offer', 'accepted'].includes(j.currentStatus)
+                ).length,
+            }
+        };
+
+        if (analysisContext.resumePerformance.length === 0 && analysisContext.coverLetterPerformance.length === 0) {
+            return res.status(200).json({
+                insights: null,
+                message: 'Not enough data to generate insights. Link documents to job applications and track outcomes to get AI-powered insights.',
+            });
+        }
+
+        const insights = await aiService.generateDocumentPerformanceInsights(analysisContext);
+
+        return res.status(200).json({
+            insights,
+            analyzedResumes: analysisContext.resumePerformance.length,
+            analyzedCoverLetters: analysisContext.coverLetterPerformance.length,
+        });
+    } catch (err: any) {
+        return res.status(500).json({
+            error: 'Failed to generate document insights',
             details: err?.message,
         });
     }

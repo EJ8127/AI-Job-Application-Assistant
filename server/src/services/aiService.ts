@@ -2617,6 +2617,149 @@ The counteroffer should be ambitious but reasonable, backed by market data and v
   return response.content;
 }
 
+// Generate insights about document performance
+async generateDocumentPerformanceInsights(context: {
+  resumePerformance: Array<{
+    id: string;
+    name: string;
+    templateType: string;
+    totalApplications: number;
+    interviewRate: number;
+    offerRate: number;
+    structure: {
+      hasObjective: boolean;
+      experienceCount: number;
+      skillsCount: number;
+      educationCount: number;
+    };
+    industries: string[];
+  }>;
+  coverLetterPerformance: Array<{
+    id: string;
+    name: string;
+    tone: string | null;
+    totalApplications: number;
+    interviewRate: number;
+    offerRate: number;
+    contentLength: number;
+    industries: string[];
+  }>;
+  totalJobs: number;
+  overallStats: {
+    totalInterviews: number;
+    totalOffers: number;
+  };
+}): Promise<{
+  summary: string;
+  resumeInsights: Array<{
+    finding: string;
+    recommendation: string;
+    impact: 'high' | 'medium' | 'low';
+  }>;
+  coverLetterInsights: Array<{
+    finding: string;
+    recommendation: string;
+    impact: 'high' | 'medium' | 'low';
+  }>;
+  successFactors: string[];
+  improvementAreas: string[];
+}> {
+  const prompt = `You are an expert career coach and resume/cover letter specialist. Analyze the following document performance data and provide actionable insights about what elements drive success (higher interview and offer rates).
+
+## Performance Data
+
+### Resume Performance:
+${context.resumePerformance.map(r => `
+- "${r.name}" (${r.templateType} template):
+  - Applications: ${r.totalApplications}
+  - Interview Rate: ${r.interviewRate}%
+  - Offer Rate: ${r.offerRate}%
+  - Has Summary/Objective: ${r.structure.hasObjective}
+  - Experience Entries: ${r.structure.experienceCount}
+  - Skills Listed: ${r.structure.skillsCount}
+  - Education Entries: ${r.structure.educationCount}
+  - Industries Applied: ${r.industries.join(', ') || 'Various'}
+`).join('\n')}
+
+### Cover Letter Performance:
+${context.coverLetterPerformance.map(cl => `
+- "${cl.name}" (${cl.tone || 'neutral'} tone):
+  - Applications: ${cl.totalApplications}
+  - Interview Rate: ${cl.interviewRate}%
+  - Offer Rate: ${cl.offerRate}%
+  - Content Length: ${cl.contentLength} characters
+  - Industries Applied: ${cl.industries.join(', ') || 'Various'}
+`).join('\n')}
+
+### Overall Stats:
+- Total Job Applications: ${context.totalJobs}
+- Total Interviews: ${context.overallStats.totalInterviews}
+- Total Offers: ${context.overallStats.totalOffers}
+
+## Analysis Instructions:
+1. Compare performance across different documents to identify patterns
+2. Look for correlations between document characteristics (format, length, structure) and success rates
+3. Identify what elements in top-performing documents may be driving success
+4. Provide specific, actionable recommendations for improvement
+5. Consider industry-specific patterns if visible
+
+Provide your analysis in JSON format with:
+- summary: A 2-3 sentence overview of the key findings
+- resumeInsights: Array of insights about resume performance (finding, recommendation, impact level)
+- coverLetterInsights: Array of insights about cover letter performance (finding, recommendation, impact level)
+- successFactors: List of elements that appear to drive success
+- improvementAreas: List of areas that need improvement`;
+
+  const schema = {
+    type: 'object' as const,
+    properties: {
+      summary: { type: 'string' },
+      resumeInsights: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            finding: { type: 'string' },
+            recommendation: { type: 'string' },
+            impact: { type: 'string', enum: ['high', 'medium', 'low'] }
+          },
+          required: ['finding', 'recommendation', 'impact']
+        }
+      },
+      coverLetterInsights: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            finding: { type: 'string' },
+            recommendation: { type: 'string' },
+            impact: { type: 'string', enum: ['high', 'medium', 'low'] }
+          },
+          required: ['finding', 'recommendation', 'impact']
+        }
+      },
+      successFactors: { type: 'array', items: { type: 'string' } },
+      improvementAreas: { type: 'array', items: { type: 'string' } }
+    },
+    required: ['summary', 'resumeInsights', 'coverLetterInsights', 'successFactors', 'improvementAreas']
+  };
+
+  const response = await this.llmProvider.generate<{
+    summary: string;
+    resumeInsights: Array<{ finding: string; recommendation: string; impact: 'high' | 'medium' | 'low' }>;
+    coverLetterInsights: Array<{ finding: string; recommendation: string; impact: 'high' | 'medium' | 'low' }>;
+    successFactors: string[];
+    improvementAreas: string[];
+  }>({
+    prompt,
+    jsonSchema: schema,
+    temperature: 0.5,
+    maxTokens: 2000,
+  });
+
+  return response.content;
+}
+
 }
 
 export const aiService = new AIService();
