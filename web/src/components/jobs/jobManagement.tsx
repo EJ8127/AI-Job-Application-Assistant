@@ -45,6 +45,8 @@ import ReferralSourcesSelector from './ReferralSourcesSelector';
 import ReferralRequestForm from './ReferralRequestForm';
 import ReferralTracking from './ReferralTracking';
 import ReferralAnalytics from './ReferralAnalytics';
+import { resumeApi } from '@/lib/resume.api';
+import { getCoverLettersByUserId } from '@/lib/coverLetter.api';
 import {
   researchCompany,
   researchAndSaveCompany,
@@ -109,8 +111,29 @@ export default function JobOpportunitiesManager() {
     if (user?.uid) {
       loadJobs();
       loadNewsAlerts();
+      loadDocuments();
     }
   }, [user]);
+
+  // Load resumes and cover letters for A/B test integration
+  const loadDocuments = async () => {
+    if (!user?.uid) return;
+    try {
+      const resumeData = await resumeApi.getResumes();
+      setResumes(Array.isArray(resumeData) ? resumeData : []);
+
+      const coverLetterResponse = await getCoverLettersByUserId(user.uid);
+      let coverLetterData: any[] = [];
+      if (Array.isArray(coverLetterResponse)) {
+        coverLetterData = coverLetterResponse;
+      } else if (coverLetterResponse?.data && Array.isArray(coverLetterResponse.data)) {
+        coverLetterData = coverLetterResponse.data;
+      }
+      setCoverLetters(coverLetterData);
+    } catch (error) {
+      console.error('Error loading documents:', error);
+    }
+  };
 
   // Refresh news alerts periodically (every 5 minutes)
   useEffect(() => {
@@ -189,8 +212,13 @@ export default function JobOpportunitiesManager() {
     postingUrl: '', deadline: '', description: '', industry: 'Technology',
     jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
     applicationSource: '', applicationMethod: '',
-    offerReceived: false, offerAmount: '', offerDate: ''
+    offerReceived: false, offerAmount: '', offerDate: '',
+    resumeId: '', coverLetterId: ''
   });
+
+  // Resume and cover letter state for A/B testing integration
+  const [resumes, setResumes] = useState<any[]>([]);
+  const [coverLetters, setCoverLetters] = useState<any[]>([]);
   const [filters, setFilters] = useState<JobFilters>({
     searchTerm: '',
     industry: 'all',
@@ -307,7 +335,8 @@ const [exportingComparison, setExportingComparison] = useState(false);
       else if (url) inferredSource = 'Job Board';
     }
     
-    setFormData({
+    setFormData(prev => ({
+      ...prev,
       title: extracted.title || '',
       company: extracted.company || '',
       location: extracted.location || '',
@@ -325,8 +354,11 @@ const [exportingComparison, setExportingComparison] = useState(false);
       applicationMethod: jobUrl ? 'direct' : '', // Map to database constraint value
       offerReceived: false,
       offerAmount: '',
-      offerDate: ''
-    });
+      offerDate: '',
+      // Preserve resume/cover letter selections
+      resumeId: prev.resumeId,
+      coverLetterId: prev.coverLetterId
+    }));
 
     setSuccessMessage('Job data extracted successfully! Review and save.');
     setTimeout(() => setSuccessMessage(''), 5000);
@@ -559,7 +591,11 @@ const [exportingComparison, setExportingComparison] = useState(false);
         offer_received: formData.offerReceived,
         offer_amount: formData.offerReceived && formData.offerAmount ? formData.offerAmount : undefined,
         offer_date: formData.offerReceived && formData.offerDate ? new Date(formData.offerDate).toISOString() : undefined,
+        resumeId: formData.resumeId || undefined,
+        coverLetterId: formData.coverLetterId || undefined,
       };
+
+      console.log('[Job Create] Submitting with resumeId:', formData.resumeId, 'coverLetterId:', formData.coverLetterId);
 
       // Create the job and get the response with the new job ID
       const newJob = await createJobOpportunity(jobData) as Job;
@@ -600,7 +636,8 @@ const [exportingComparison, setExportingComparison] = useState(false);
       postingUrl: '', deadline: '', description: '', industry: 'Technology',
       jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
       applicationSource: '', applicationMethod: '',
-      offerReceived: false, offerAmount: '', offerDate: ''
+      offerReceived: false, offerAmount: '', offerDate: '',
+      resumeId: '', coverLetterId: ''
     });
     setShowForm(false);
   };
@@ -1010,7 +1047,9 @@ const [exportingComparison, setExportingComparison] = useState(false);
       applicationMethod: jobAny.application_method || '',
       offerReceived: jobAny.offer_received || false,
       offerAmount: jobAny.offer_amount ? String(jobAny.offer_amount) : '',
-      offerDate: jobAny.offer_date ? jobAny.offer_date.split('T')[0] : ''
+      offerDate: jobAny.offer_date ? jobAny.offer_date.split('T')[0] : '',
+      resumeId: jobAny.resumeId || '',
+      coverLetterId: jobAny.coverLetterId || ''
     });
     setViewMode('edit');
   };
@@ -1106,6 +1145,8 @@ const [exportingComparison, setExportingComparison] = useState(false);
         offer_received: formData.offerReceived,
         offer_amount: formData.offerReceived && formData.offerAmount ? formData.offerAmount : undefined,
         offer_date: formData.offerReceived && formData.offerDate ? new Date(formData.offerDate).toISOString() : undefined,
+        resumeId: formData.resumeId || undefined,
+        coverLetterId: formData.coverLetterId || undefined,
       };
 
       await updateJobOpportunity(selectedJobId, updateData);
@@ -1127,7 +1168,8 @@ const [exportingComparison, setExportingComparison] = useState(false);
       postingUrl: '', deadline: '', description: '', industry: 'Technology',
       jobType: 'Full-time', personalNotes: '', salaryNegotiationNotes: '', interviewNotes: '',
       applicationSource: '', applicationMethod: '',
-      offerReceived: false, offerAmount: '', offerDate: ''
+      offerReceived: false, offerAmount: '', offerDate: '',
+      resumeId: '', coverLetterId: ''
     });
   };
 
@@ -2079,6 +2121,24 @@ const [exportingComparison, setExportingComparison] = useState(false);
                     <option value="other">Other</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Resume Used</label>
+                  <select name="resumeId" value={formData.resumeId} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select a resume (optional)</option>
+                    {(resumes || []).map(resume => <option key={resume.id} value={resume.id}>{resume.name}</option>)}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Links to A/B testing if this resume is part of an active test</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Cover Letter Used</label>
+                  <select name="coverLetterId" value={formData.coverLetterId} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select a cover letter (optional)</option>
+                    {(coverLetters || []).map(cl => <option key={cl.id} value={cl.id}>{cl.title || cl.name}</option>)}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Links to A/B testing if this cover letter is part of an active test</p>
+                </div>
               </div>
 
               <div>
@@ -2363,6 +2423,24 @@ const [exportingComparison, setExportingComparison] = useState(false);
                     className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                     {JOB_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Resume Used</label>
+                  <select name="resumeId" value={formData.resumeId} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select a resume (optional)</option>
+                    {(resumes || []).map(resume => <option key={resume.id} value={resume.id}>{resume.name}</option>)}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Links to A/B testing if this resume is part of an active test</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Cover Letter Used</label>
+                  <select name="coverLetterId" value={formData.coverLetterId} onChange={handleChange}
+                    className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select a cover letter (optional)</option>
+                    {(coverLetters || []).map(cl => <option key={cl.id} value={cl.id}>{cl.title || cl.name}</option>)}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">Links to A/B testing if this cover letter is part of an active test</p>
                 </div>
               </div>
 

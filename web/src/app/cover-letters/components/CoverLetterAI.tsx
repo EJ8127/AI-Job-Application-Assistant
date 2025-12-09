@@ -4,13 +4,14 @@ import { useState, useEffect, useMemo } from "react";
 import { generateAICoverLetter } from "@/lib/api/ai";
 import { getJobOpportunitiesByUserId } from "@/lib/jobs.api";
 import { saveCoverLetter, updateCoverLetter } from "@/lib/coverLetter.api";
-import { Download, Edit3, Link2, Save, RefreshCw, Copy, FileText, Mail, Printer, Clock, Lightbulb, BookOpen, CheckCircle2, X } from "lucide-react";
+import { Download, Edit3, Link2, Save, RefreshCw, Copy, FileText, Mail, Printer, Clock, Lightbulb, BookOpen, CheckCircle2, X, History } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import jsPDF from "jspdf";
 import { Document, Packer, Paragraph, TextRun, AlignmentType, HeadingLevel } from "docx";
 import { saveAs } from "file-saver";
 import RichTextEditor from "./RichTextEditor";
 import ExperienceHighlighting from "./ExperienceHighlighting";
+import VersionHistory from "@/components/VersionHistory";
 
 interface Job {
   id: string;
@@ -1888,6 +1889,10 @@ ${letterheadName || "Your Name"}`;
             {savedCoverLetterId ? (
               // Show both Save (update) and Save As New buttons for existing letters
               <>
+                <VersionHistory
+                  documentType="cover-letter"
+                  documentId={savedCoverLetterId}
+                />
                 <button
                   onClick={handleSaveCoverLetter}
                   disabled={saving || !coverLetter}

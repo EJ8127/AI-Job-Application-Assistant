@@ -34,6 +34,7 @@ import { authMiddleware } from "../middleware/auth.middleware";
 import salaryNegotiationRoutes from './salaryNegotiation.routes';
 import professionalReferenceRoutes from './professionalReference.routes';
 import referenceRequestRoutes from './referenceRequest.routes';
+import abTestRoutes from './abTest.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -74,6 +75,9 @@ router.use("/teams", teamFeedbackRoutes);
 router.use("/teams", teamActivityRoutes);
 router.use("/teams", teamAnalyticsRoutes);
 router.use("/team-invitations", teamInvitationRoutes);
+
+// A/B Testing routes
+router.use("/ab-tests", abTestRoutes);
 
 export default router;
 
