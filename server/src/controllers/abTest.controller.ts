@@ -501,7 +501,7 @@ function calculateStatisticalSignificance(variants: any[]) {
     const p2 = treatmentResults.filter((r: any) => r.responseReceived).length / n2;
 
     const pooledP = (p1 * n1 + p2 * n2) / (n1 + n2);
-    const se = Math.sqrt(pooledP * (1 - pooledP) * (1/n1 + 1/n2));
+    const se = Math.sqrt(pooledP * (1 - pooledP) * (1 / n1 + 1 / n2));
 
     if (se === 0) {
         return {
@@ -535,12 +535,12 @@ function calculateStatisticalSignificance(variants: any[]) {
 
 // Standard normal cumulative distribution function
 function normalCDF(x: number): number {
-    const a1 =  0.254829592;
+    const a1 = 0.254829592;
     const a2 = -0.284496736;
-    const a3 =  1.421413741;
+    const a3 = 1.421413741;
     const a4 = -1.453152027;
-    const a5 =  1.061405429;
-    const p  =  0.3275911;
+    const a5 = 1.061405429;
+    const p = 0.3275911;
 
     const sign = x < 0 ? -1 : 1;
     x = Math.abs(x) / Math.sqrt(2);

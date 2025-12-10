@@ -38,9 +38,14 @@ model UserProfile {
   profileVisibility           String?                       @default("private") @map("profile_visibility") @db.VarChar(50)
   createdAt                   DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                   DateTime?                     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
+  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
+  githubUsername              String?                       @map("github_username") @db.VarChar(100)
   certifications              Certification[]
   companyFollows              CompanyFollows[]
   education                   Education[]
+  githubRepositories          GitHubRepository[]
+  gmail_integrations          gmail_integrations?
   informationalInterviews     InformationalInterview[]
   interviewConfidenceTracking InterviewConfidenceTracking[]
   interviewFeedbackThemes     InterviewFeedbackTheme[]
@@ -137,16 +142,17 @@ model Education {
 }
 
 model Skill {
-  id                String      @id @default(dbgenerated("uuid_generate_v4()"))
-  userId            String      @map("user_id")
-  skillName         String      @map("skill_name") @db.VarChar(100)
-  skillCategory     String?     @map("skill_category") @db.VarChar(100)
-  proficiencyLevel  String?     @map("proficiency_level") @db.VarChar(50)
-  yearsOfExperience Decimal?    @map("years_of_experience") @db.Decimal(4, 1)
-  displayOrder      Int?        @default(0) @map("display_order")
-  createdAt         DateTime?   @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime?   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  userProfile       UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  id                String            @id @default(dbgenerated("uuid_generate_v4()"))
+  userId            String            @map("user_id")
+  skillName         String            @map("skill_name") @db.VarChar(100)
+  skillCategory     String?           @map("skill_category") @db.VarChar(100)
+  proficiencyLevel  String?           @map("proficiency_level") @db.VarChar(50)
+  yearsOfExperience Decimal?          @map("years_of_experience") @db.Decimal(4, 1)
+  displayOrder      Int?              @default(0) @map("display_order")
+  createdAt         DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  repositorySkills  RepositorySkill[]
+  userProfile       UserProfile       @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([userId, skillName])
   @@index([skillCategory], map: "idx_skills_category")
@@ -254,6 +260,7 @@ model JobOpportunity {
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
+  tracked_emails              tracked_emails[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -302,12 +309,12 @@ model Resume {
   createdAt                   DateTime?             @default(now()) @map("created_at") @db.Timestamp(6)
   customization_level         String?               @default("full") @map("customization_level") @db.VarChar(20)
   job_specific_customizations Json?                 @default("{}") @map("job_specific_customizations")
+  abTestGroup                 String?               @map("ab_test_group") @db.VarChar(50)
   currentVersion              Int                   @default(1) @map("current_version")
   isArchived                  Boolean               @default(false) @map("is_archived")
-  abTestGroup                 String?               @map("ab_test_group") @db.VarChar(50)
   applicationMaterials        ApplicationMaterial[]
-  template                    ResumeTemplate        @relation(fields: [templateId], references: [id], onUpdate: NoAction)
   versions                    ResumeVersion[]
+  template                    ResumeTemplate        @relation(fields: [templateId], references: [id], onUpdate: NoAction)
   jobsUsedIn                  JobOpportunity[]
 
   @@index([templateId], map: "idx_resumes_template_id")
@@ -316,22 +323,6 @@ model Resume {
   @@index([customization_level], map: "idx_resumes_customization")
   @@index([abTestGroup], map: "idx_resumes_ab_test_group")
   @@map("resumes")
-}
-
-model ResumeVersion {
-  id            String    @id @default(dbgenerated("uuid_generate_v4()"))
-  resumeId      String    @map("resume_id")
-  versionNumber Int       @map("version_number")
-  content       Json
-  name          String    @db.VarChar(255)
-  changeNotes   String?   @map("change_notes")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  resume        Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@unique([resumeId, versionNumber])
-  @@index([resumeId], map: "idx_resume_versions_resume_id")
-  @@index([createdAt], map: "idx_resume_versions_created_at")
-  @@map("resume_versions")
 }
 
 model ApplicationHistory {
@@ -368,45 +359,29 @@ model JobContact {
 }
 
 model cover_letters {
-  id                          String                @id @default(dbgenerated("uuid_generate_v4()"))
+  id                          String                  @id @default(dbgenerated("uuid_generate_v4()"))
   user_id                     String
   job_id                      String?
-  title                       String                @db.VarChar(255)
+  title                       String                  @db.VarChar(255)
   content                     Json
-  tone                        String?               @db.VarChar(50)
-  culture                     String?               @db.VarChar(50)
-  created_at                  DateTime?             @default(now()) @db.Timestamp(6)
-  updated_at                  DateTime?             @default(now()) @db.Timestamp(6)
-  customization_level         String?               @default("full") @map("customization_level") @db.VarChar(20)
-  job_specific_customizations Json?                 @default("{}") @map("job_specific_customizations")
-  current_version             Int                   @default(1)
-  is_archived                 Boolean               @default(false)
-  ab_test_group               String?               @db.VarChar(50)
-  applicationMaterials        ApplicationMaterial[] @relation("CoverLetterMaterials")
-  job_opportunity             JobOpportunity?       @relation(fields: [job_id], references: [id], onUpdate: NoAction)
+  tone                        String?                 @db.VarChar(50)
+  culture                     String?                 @db.VarChar(50)
+  created_at                  DateTime?               @default(now()) @db.Timestamp(6)
+  updated_at                  DateTime?               @default(now()) @db.Timestamp(6)
+  customization_level         String?                 @default("full") @map("customization_level") @db.VarChar(20)
+  job_specific_customizations Json?                   @default("{}") @map("job_specific_customizations")
+  ab_test_group               String?                 @db.VarChar(50)
+  current_version             Int                     @default(1)
+  is_archived                 Boolean                 @default(false)
+  applicationMaterials        ApplicationMaterial[]   @relation("CoverLetterMaterials")
   versions                    CoverLetterVersion[]
-  jobsUsedIn                  JobOpportunity[]      @relation("JobCoverLetter")
+  job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
+  jobsUsedIn                  JobOpportunity[]        @relation("JobCoverLetter")
 
   @@index([job_id], map: "idx_cover_letters_job_id")
   @@index([user_id], map: "idx_cover_letters_user_id")
   @@index([customization_level], map: "idx_cover_letters_customization")
   @@index([ab_test_group], map: "idx_cover_letters_ab_test_group")
-}
-
-model CoverLetterVersion {
-  id              String        @id @default(dbgenerated("uuid_generate_v4()"))
-  coverLetterId   String        @map("cover_letter_id")
-  versionNumber   Int           @map("version_number")
-  content         Json
-  title           String        @db.VarChar(255)
-  changeNotes     String?       @map("change_notes")
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
-  coverLetter     cover_letters @relation(fields: [coverLetterId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@unique([coverLetterId, versionNumber])
-  @@index([coverLetterId], map: "idx_cover_letter_versions_cover_letter_id")
-  @@index([createdAt], map: "idx_cover_letter_versions_created_at")
-  @@map("cover_letter_versions")
 }
 
 model Company {
@@ -1401,50 +1376,253 @@ model SalaryOffer {
 }
 
 model SalaryMarketBenchmark {
-  id               String    @id @default(dbgenerated("uuid_generate_v4()"))
-  industry         String    @db.VarChar(100)
-  roleTitle        String?   @map("role_title") @db.VarChar(255)
-  roleLevel        String    @map("role_level") @db.VarChar(50)
-  locationCity     String?   @map("location_city") @db.VarChar(100)
-  locationState    String?   @map("location_state") @db.VarChar(100)
-  locationCountry  String    @default("USA") @map("location_country") @db.VarChar(100)
-  percentile25     Decimal   @map("percentile_25") @db.Decimal(12, 2)
-  percentile50     Decimal   @map("percentile_50") @db.Decimal(12, 2)
-  percentile75     Decimal   @map("percentile_75") @db.Decimal(12, 2)
-  percentile90     Decimal?  @map("percentile_90") @db.Decimal(12, 2)
-  sampleSize       Int?      @map("sample_size")
-  lastUpdated      DateTime? @default(now()) @map("last_updated") @db.Date
-  source           String?   @db.VarChar(255)
-  data_year        Int?
-  employment_count Int?
-  metro_area_code  String?   @db.VarChar(10)
-  metro_area_name  String?   @db.VarChar(255)
-  soc_code         String?   @db.VarChar(10)
-  soc_title        String?   @db.VarChar(255)
+  id              String    @id @default(dbgenerated("uuid_generate_v4()"))
+  industry        String    @db.VarChar(100)
+  roleTitle       String?   @map("role_title") @db.VarChar(255)
+  roleLevel       String    @map("role_level") @db.VarChar(50)
+  locationCity    String?   @map("location_city") @db.VarChar(100)
+  locationState   String?   @map("location_state") @db.VarChar(100)
+  locationCountry String    @default("USA") @map("location_country") @db.VarChar(100)
+  percentile25    Decimal   @map("percentile_25") @db.Decimal(12, 2)
+  percentile50    Decimal   @map("percentile_50") @db.Decimal(12, 2)
+  percentile75    Decimal   @map("percentile_75") @db.Decimal(12, 2)
+  percentile90    Decimal?  @map("percentile_90") @db.Decimal(12, 2)
+  sampleSize      Int?      @map("sample_size")
+  lastUpdated     DateTime? @default(now()) @map("last_updated") @db.Date
+  source          String?   @db.VarChar(255)
+  dataYear        Int?      @map("data_year")
+  employmentCount Int?      @map("employment_count")
+  metroAreaCode   String?   @map("metro_area_code") @db.VarChar(10)
+  metroAreaName   String?   @map("metro_area_name") @db.VarChar(255)
+  socCode         String?   @map("soc_code") @db.VarChar(10)
+  socTitle        String?   @map("soc_title") @db.VarChar(255)
 
   @@unique([industry, roleLevel, locationCity, locationState, locationCountry])
   @@index([industry], map: "idx_salary_benchmarks_industry")
   @@index([roleLevel], map: "idx_salary_benchmarks_role_level")
   @@index([locationCity, locationState, locationCountry], map: "idx_salary_benchmarks_location")
-  @@index([metro_area_code], map: "idx_salary_benchmarks_metro_area")
-  @@index([soc_code], map: "idx_salary_benchmarks_soc_code")
+  @@index([socCode], map: "idx_salary_benchmarks_soc_code")
+  @@index([metroAreaCode], map: "idx_salary_benchmarks_metro_area")
   @@map("salary_market_benchmarks")
 }
 
-model soc_code_mappings {
-  id               String    @id @default(dbgenerated("uuid_generate_v4()"))
-  job_title        String    @db.VarChar(255)
-  normalized_title String    @unique @db.VarChar(255)
-  soc_code         String    @db.VarChar(10)
-  soc_title        String    @db.VarChar(255)
-  confidence       Decimal?  @db.Decimal(3, 2)
-  mapping_source   String    @default("gemini") @db.VarChar(50)
-  usage_count      Int       @default(1)
-  created_at       DateTime? @default(now()) @db.Timestamp(6)
-  updated_at       DateTime? @default(now()) @db.Timestamp(6)
+model SocCodeMapping {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()"))
+  jobTitle        String    @map("job_title") @db.VarChar(255)
+  normalizedTitle String    @unique @map("normalized_title") @db.VarChar(255)
+  socCode         String    @map("soc_code") @db.VarChar(10)
+  socTitle        String    @map("soc_title") @db.VarChar(255)
+  confidence      Decimal?  @db.Decimal(3, 2)
+  mappingSource   String    @default("gemini") @map("mapping_source") @db.VarChar(50)
+  usageCount      Int       @default(1) @map("usage_count")
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  @@index([job_title], map: "idx_soc_mapping_job_title")
-  @@index([soc_code], map: "idx_soc_mapping_soc_code")
+  @@index([jobTitle], map: "idx_soc_mapping_job_title")
+  @@index([socCode], map: "idx_soc_mapping_soc_code")
+  @@map("soc_code_mappings")
+}
+
+model ABTestResult {
+  id               String        @id @default(dbgenerated("uuid_generate_v4()"))
+  variantId        String        @map("variant_id")
+  jobId            String        @map("job_id")
+  applicationDate  DateTime      @map("application_date") @db.Timestamp(6)
+  responseReceived Boolean       @default(false) @map("response_received")
+  responseDate     DateTime?     @map("response_date") @db.Timestamp(6)
+  responseType     String?       @map("response_type") @db.VarChar(50)
+  daysToResponse   Int?          @map("days_to_response")
+  interviewInvite  Boolean       @default(false) @map("interview_invite")
+  offerReceived    Boolean       @default(false) @map("offer_received")
+  notes            String?
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  variant          ABTestVariant @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([jobId], map: "idx_ab_test_results_job_id")
+  @@index([responseReceived], map: "idx_ab_test_results_response")
+  @@index([variantId], map: "idx_ab_test_results_variant_id")
+  @@map("ab_test_results")
+}
+
+model ABTestVariant {
+  id            String         @id @default(dbgenerated("uuid_generate_v4()"))
+  testId        String         @map("test_id")
+  name          String         @db.VarChar(100)
+  description   String?
+  resumeId      String?        @map("resume_id")
+  coverLetterId String?        @map("cover_letter_id")
+  isControl     Boolean        @default(false) @map("is_control")
+  weight        Int            @default(50)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  results       ABTestResult[]
+  test          ABTest         @relation(fields: [testId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([coverLetterId], map: "idx_ab_test_variants_cover_letter_id")
+  @@index([resumeId], map: "idx_ab_test_variants_resume_id")
+  @@index([testId], map: "idx_ab_test_variants_test_id")
+  @@map("ab_test_variants")
+}
+
+
+model ABTest {
+  id               String          @id @default(dbgenerated("uuid_generate_v4()"))
+  userId           String          @map("user_id")
+  name             String          @db.VarChar(255)
+  description      String?
+  testType         ab_test_type    @map("test_type")
+  status           ab_test_status  @default(draft)
+  startDate        DateTime?       @map("start_date") @db.Timestamp(6)
+  endDate          DateTime?       @map("end_date") @db.Timestamp(6)
+  minSampleSize    Int             @default(10) @map("min_sample_size")
+  confidenceLevel  Decimal         @default(0.95) @map("confidence_level") @db.Decimal(3, 2)
+  winningVariantId String?         @map("winning_variant_id")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  variants         ABTestVariant[]
+
+  @@index([status], map: "idx_ab_tests_status")
+  @@index([testType], map: "idx_ab_tests_type")
+  @@index([userId], map: "idx_ab_tests_user_id")
+  @@map("ab_tests")
+}
+
+model CoverLetterVersion {
+  id            String        @id @default(dbgenerated("uuid_generate_v4()"))
+  coverLetterId String        @map("cover_letter_id")
+  versionNumber Int           @map("version_number")
+  content       Json
+  title         String        @db.VarChar(255)
+  changeNotes   String?       @map("change_notes")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  coverLetter   cover_letters @relation(fields: [coverLetterId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([coverLetterId, versionNumber])
+  @@index([coverLetterId], map: "idx_cover_letter_versions_cover_letter_id")
+  @@index([createdAt], map: "idx_cover_letter_versions_created_at")
+  @@map("cover_letter_versions")
+}
+
+
+model ResumeVersion {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()"))
+  resumeId      String   @map("resume_id")
+  versionNumber Int      @map("version_number")
+  content       Json
+  name          String   @db.VarChar(255)
+  changeNotes   String?  @map("change_notes")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  resume        Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([resumeId, versionNumber])
+  @@index([createdAt], map: "idx_resume_versions_created_at")
+  @@index([resumeId], map: "idx_resume_versions_resume_id")
+  @@map("resume_versions")
+}
+
+model GitHubRepository {
+  id               String            @id @default(dbgenerated("uuid_generate_v4()"))
+  userProfileId    String            @map("user_profile_id")
+  githubRepoId     BigInt            @map("github_repo_id")
+  name             String            @db.VarChar(255)
+  fullName         String            @map("full_name") @db.VarChar(255)
+  description      String?
+  htmlUrl          String            @map("html_url") @db.VarChar(500)
+  homepage         String?           @db.VarChar(500)
+  stars            Int               @default(0)
+  forks            Int               @default(0)
+  watchers         Int               @default(0)
+  openIssues       Int               @default(0) @map("open_issues")
+  primaryLanguage  String?           @map("primary_language") @db.VarChar(100)
+  languages        Json?
+  topics           String[]
+  license          String?           @db.VarChar(100)
+  isFeatured       Boolean           @default(false) @map("is_featured")
+  displayOrder     Int?              @map("display_order")
+  isPrivate        Boolean           @default(false) @map("is_private")
+  isFork           Boolean           @default(false) @map("is_fork")
+  isArchived       Boolean           @default(false) @map("is_archived")
+  lastCommitAt     DateTime?         @map("last_commit_at") @db.Timestamp(6)
+  githubCreatedAt  DateTime          @map("github_created_at") @db.Timestamp(6)
+  githubUpdatedAt  DateTime          @map("github_updated_at") @db.Timestamp(6)
+  createdAt        DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  userProfile      UserProfile       @relation(fields: [userProfileId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  repositorySkills RepositorySkill[]
+
+  @@unique([userProfileId, githubRepoId])
+  @@index([userProfileId], map: "idx_github_repos_user_id")
+  @@index([isFeatured], map: "idx_github_repos_featured")
+  @@index([githubRepoId], map: "idx_github_repos_github_id")
+  @@map("github_repositories")
+}
+
+model RepositorySkill {
+  id           String           @id @default(dbgenerated("uuid_generate_v4()"))
+  repositoryId String           @map("repository_id")
+  skillId      String           @map("skill_id")
+  createdAt    DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
+  repository   GitHubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  skill        Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([repositoryId, skillId])
+  @@index([repositoryId], map: "idx_repo_skills_repo_id")
+  @@index([skillId], map: "idx_repo_skills_skill_id")
+  @@map("repository_skills")
+}
+
+model gmail_integrations {
+  id               String           @id @default(dbgenerated("uuid_generate_v4()"))
+  user_id          String           @unique
+  access_token     String
+  refresh_token    String
+  token_expiry     DateTime         @db.Timestamp(6)
+  email            String           @db.VarChar(255)
+  is_active        Boolean          @default(true)
+  scanning_enabled Boolean          @default(true)
+  scan_frequency   String           @default("daily") @db.VarChar(20)
+  last_scan_at     DateTime?        @db.Timestamp(6)
+  created_at       DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at       DateTime?        @default(now()) @db.Timestamp(6)
+  user_profiles    UserProfile      @relation(fields: [user_id], references: [userId], onDelete: Cascade)
+  tracked_emails   tracked_emails[]
+
+  @@index([is_active], map: "idx_gmail_integration_is_active")
+  @@index([user_id], map: "idx_gmail_integration_user_id")
+}
+
+model tracked_emails {
+  id                   String             @id @default(dbgenerated("uuid_generate_v4()"))
+  gmail_integration_id String
+  gmail_message_id     String             @db.VarChar(255)
+  thread_id            String?            @db.VarChar(255)
+  subject              String             @db.VarChar(500)
+  sender               String             @db.VarChar(255)
+  sender_name          String?            @db.VarChar(255)
+  snippet              String?            @db.VarChar(1000)
+  body_preview         String?
+  received_at          DateTime           @db.Timestamp(6)
+  email_type           String             @default("unknown") @db.VarChar(50)
+  confidence           Decimal?           @db.Decimal(3, 2)
+  suggested_status     String?            @db.VarChar(50)
+  suggested_action     String?            @db.VarChar(255)
+  company_detected     String?            @db.VarChar(255)
+  is_processed         Boolean            @default(false)
+  is_read              Boolean            @default(false)
+  is_archived          Boolean            @default(false)
+  job_opportunity_id   String?
+  linked_manually      Boolean            @default(false)
+  created_at           DateTime?          @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?          @default(now()) @db.Timestamp(6)
+  gmail_integrations   gmail_integrations @relation(fields: [gmail_integration_id], references: [id], onDelete: Cascade)
+  job_opportunity      JobOpportunity?    @relation(fields: [job_opportunity_id], references: [id])
+
+  @@unique([gmail_integration_id, gmail_message_id])
+  @@index([gmail_integration_id], map: "idx_tracked_email_integration_id")
+  @@index([is_processed], map: "idx_tracked_email_is_processed")
+  @@index([job_opportunity_id], map: "idx_tracked_email_job_id")
+  @@index([received_at], map: "idx_tracked_email_received_at")
+  @@index([email_type], map: "idx_tracked_email_type")
 }
 
 enum application_status {
@@ -1587,114 +1765,16 @@ enum reminder_type {
   custom
 }
 
-
-
-model ABTest {
-  id                  String          @id @default(dbgenerated("uuid_generate_v4()"))
-  userId              String          @map("user_id")
-  name                String          @db.VarChar(255)
-  description         String?
-  testType            ab_test_type    @map("test_type")
-  status              ab_test_status  @default(draft)
-  startDate           DateTime?       @map("start_date") @db.Timestamp(6)
-  endDate             DateTime?       @map("end_date") @db.Timestamp(6)
-  minSampleSize       Int             @default(10) @map("min_sample_size")
-  confidenceLevel     Decimal         @default(0.95) @map("confidence_level") @db.Decimal(3, 2)
-  winningVariantId    String?         @map("winning_variant_id")
-  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  variants            ABTestVariant[]
-
-  @@index([userId], map: "idx_ab_tests_user_id")
-  @@index([status], map: "idx_ab_tests_status")
-  @@index([testType], map: "idx_ab_tests_type")
-  @@map("ab_tests")
-}
-
-model ABTestVariant {
-  id                  String              @id @default(dbgenerated("uuid_generate_v4()"))
-  testId              String              @map("test_id")
-  name                String              @db.VarChar(100)
-  description         String?
-  resumeId            String?             @map("resume_id")
-  coverLetterId       String?             @map("cover_letter_id")
-  isControl           Boolean             @default(false) @map("is_control")
-  weight              Int                 @default(50)
-  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamp(6)
-  test                ABTest              @relation(fields: [testId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  results             ABTestResult[]
-
-  @@index([testId], map: "idx_ab_test_variants_test_id")
-  @@index([resumeId], map: "idx_ab_test_variants_resume_id")
-  @@index([coverLetterId], map: "idx_ab_test_variants_cover_letter_id")
-  @@map("ab_test_variants")
-}
-
-model ABTestResult {
-  id                      String          @id @default(dbgenerated("uuid_generate_v4()"))
-  variantId               String          @map("variant_id")
-  jobId                   String          @map("job_id")
-  applicationDate         DateTime        @map("application_date") @db.Timestamp(6)
-  responseReceived        Boolean         @default(false) @map("response_received")
-  responseDate            DateTime?       @map("response_date") @db.Timestamp(6)
-  responseType            String?         @map("response_type") @db.VarChar(50)
-  daysToResponse          Int?            @map("days_to_response")
-  interviewInvite         Boolean         @default(false) @map("interview_invite")
-  offerReceived           Boolean         @default(false) @map("offer_received")
-  notes                   String?
-  createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt               DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  variant                 ABTestVariant   @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([variantId], map: "idx_ab_test_results_variant_id")
-  @@index([jobId], map: "idx_ab_test_results_job_id")
-  @@index([responseReceived], map: "idx_ab_test_results_response")
-  @@map("ab_test_results")
-}
-
-enum ab_test_type {
-  resume
-  cover_letter
-  both
-}
-
 enum ab_test_status {
   draft
   active
   paused
   completed
   archived
-  // BLS-specific fields
-  socCode         String?   @map("soc_code") @db.VarChar(10)
-  socTitle        String?   @map("soc_title") @db.VarChar(255)
-  metroAreaCode   String?   @map("metro_area_code") @db.VarChar(10)
-  metroAreaName   String?   @map("metro_area_name") @db.VarChar(255)
-  dataYear        Int?      @map("data_year")
-  employmentCount Int?      @map("employment_count")
-
-  @@unique([industry, roleLevel, locationCity, locationState, locationCountry])
-  @@index([industry], map: "idx_salary_benchmarks_industry")
-  @@index([roleLevel], map: "idx_salary_benchmarks_role_level")
-  @@index([locationCity, locationState, locationCountry], map: "idx_salary_benchmarks_location")
-  @@index([socCode], map: "idx_salary_benchmarks_soc_code")
-  @@index([metroAreaCode], map: "idx_salary_benchmarks_metro_area")
-  @@map("salary_market_benchmarks")
 }
 
-model SocCodeMapping {
-  id              String    @id @default(dbgenerated("uuid_generate_v4()"))
-  jobTitle        String    @map("job_title") @db.VarChar(255)
-  normalizedTitle String    @map("normalized_title") @db.VarChar(255)
-  socCode         String    @map("soc_code") @db.VarChar(10)
-  socTitle        String    @map("soc_title") @db.VarChar(255)
-  confidence      Decimal?  @db.Decimal(3, 2)
-  mappingSource   String    @default("gemini") @map("mapping_source") @db.VarChar(50)
-  usageCount      Int       @default(1) @map("usage_count")
-  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt       DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-
-  @@unique([normalizedTitle])
-  @@index([jobTitle], map: "idx_soc_mapping_job_title")
-  @@index([socCode], map: "idx_soc_mapping_soc_code")
-  @@map("soc_code_mappings")
+enum ab_test_type {
+  resume
+  cover_letter
+  both
 }
