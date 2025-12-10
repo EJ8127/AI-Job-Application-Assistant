@@ -628,3 +628,73 @@ export interface CounterOfferStrategy {
   walkAwayPoint: number;
   script: string;
 }
+
+// ============================================
+// Application Quality Score Types
+// ============================================
+
+export interface ApplicationQualityInput {
+  jobDescription: string;
+  jobTitle?: string;
+  companyName?: string;
+  resumeContent: any; // Can be JSON object or string
+  coverLetterContent: any; // Can be JSON object or string
+  userSkills?: Array<{
+    skillName: string;
+    proficiencyLevel?: string;
+  }>;
+  userExperience?: Array<{
+    companyName: string;
+    positionTitle: string;
+    startDate: string;
+    endDate?: string;
+    description: string;
+  }>;
+  jobRequirements?: string;
+}
+
+export interface ApplicationQualityOutput {
+  applicationQualityScore: number; // 0-100
+  resumeQualityMetrics: {
+    score: number; // 0-100
+    matchedKeywords: string[];
+    missingKeywords: string[];
+    formattingIssues: string[];
+    strengths: string[];
+    weaknesses: string[];
+  };
+  coverLetterQualityMetrics: {
+    score: number; // 0-100
+    companyReferences: string[];
+    tone: string;
+    formattingIssues: string[];
+    strengths: string[];
+    weaknesses: string[];
+  };
+  alignmentMetrics: {
+    score: number; // 0-100
+    requirementsAddressed: string[];
+    requirementsMissing: string[];
+    consistencyCheck: string;
+  };
+  qualityFlags: Array<{
+    severity: "critical" | "high" | "medium" | "low";
+    category: "typo" | "grammar" | "formatting" | "content" | "structure" | "tone";
+    description: string;
+    location: string; // "resume" | "cover_letter"
+    suggestion: string;
+  }>;
+  improvementRecommendations: Array<{
+    title: string;
+    description: string;
+    impact: "high" | "medium" | "low";
+    priority: "critical" | "high" | "medium" | "low";
+    estimatedTimeMinutes: number;
+    affectedDocument: "resume" | "cover_letter" | "both";
+  }>;
+  comparisonStats: {
+    percentileRanking: number; // 0-100
+    keyDifferentiators: string[];
+    competitiveAdvantage: string;
+  };
+}

@@ -94,6 +94,8 @@ import {
   SkillsGapOutput,
   InterviewInsightsInput,
   InterviewInsightsOutput,
+  ApplicationQualityInput,
+  ApplicationQualityOutput,
 } from "../types/ai.types";
 import {
   buildCompanyResearchPrompt,
@@ -119,6 +121,11 @@ import {
   interviewInsightsSystemPrompt,
 } from "./llm/prompts/interviewInsights.prompts";
 import { interviewInsightsSchema } from "./llm/schemas/interviewInsights.schema";
+import {
+  buildApplicationQualityPrompt,
+  applicationQualitySystemPrompt,
+} from "./llm/prompts/applicationQuality.prompts";
+import { applicationQualitySchema } from "./llm/schemas/applicationQuality.schema";
 import { buildAnalysisPrompt } from "./llm/prompts/interviewPrep.prompts";
 import {
   buildReferralTemplatePrompt,
@@ -672,6 +679,31 @@ GUIDELINES:
     } catch (error) {
       console.error("[AI Service - Interview Insights Error]", error);
       throw new Error("Failed to get interview insights");
+    }
+  }
+
+  /**
+   * Analyze application quality for a job opportunity
+   * Evaluates resume, cover letter, and overall alignment with job requirements
+   */
+  async analyzeApplicationQuality(
+    input: ApplicationQualityInput
+  ): Promise<ApplicationQualityOutput> {
+    try {
+      const prompt = buildApplicationQualityPrompt(input);
+
+      const response = await this.llmProvider.generate<ApplicationQualityOutput>({
+        prompt,
+        systemPrompt: applicationQualitySystemPrompt,
+        jsonSchema: applicationQualitySchema,
+        temperature: 0.4, // Lower temperature for more consistent quality assessment
+        maxTokens: 8000, // Large token count for detailed analysis
+      });
+
+      return response.content;
+    } catch (error) {
+      console.error("[AI Service - Application Quality Error]", error);
+      throw new Error("Failed to analyze application quality");
     }
   }
 

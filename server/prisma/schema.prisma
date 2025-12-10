@@ -474,6 +474,14 @@ model job_match_analysis {
   created_at              DateTime?      @default(now()) @db.Timestamp(6)
   updated_at              DateTime?      @default(now()) @db.Timestamp(6)
   weights_used            Json?
+  // Application Quality Score Fields
+  application_quality_score       Int?
+  resume_quality_metrics          Json?
+  cover_letter_quality_metrics    Json?
+  alignment_metrics               Json?
+  quality_improvement_suggestions Json?
+  quality_flags                   Json?
+  comparison_stats                Json?
   job_opportunity         JobOpportunity @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user_profiles           UserProfile    @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 

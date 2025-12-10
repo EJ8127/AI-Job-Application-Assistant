@@ -15,6 +15,7 @@ import SkillsGapAnalysis, { SkillsGapData } from './SkillsGapAnalysis';
 import InterviewPrepDashboard, { InterviewInsightsData } from './InterviewPrepDashboard';
 import SkillsGapTrends from './SkillsGapTrends';
 import SalaryBenchmarkCard from './SalaryBenchmarkCard';
+import { ApplicationQualityScore } from './ApplicationQualityScore';
 import { Job, ApplicationHistoryEntry } from '@/types/jobs.types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -1517,8 +1518,9 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 }
               }}
             >
-              <TabsList className="grid w-full grid-cols-5">
+              <TabsList className="grid w-full grid-cols-6">
                 <TabsTrigger value="match">Job Match</TabsTrigger>
+                <TabsTrigger value="quality">App Quality</TabsTrigger>
                 <TabsTrigger value="skills">Skills Gap</TabsTrigger>
                 <TabsTrigger value="interview">Interview Prep</TabsTrigger>
                 <TabsTrigger value="salary-benchmarks">
@@ -1668,6 +1670,19 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="quality" className="mt-6">
+            {selectedJob && (
+              <ApplicationQualityScore
+                jobId={selectedJob.id}
+                resumeId={formData.resumeId || undefined}
+                coverLetterId={formData.coverLetterId || undefined}
+                onScoreUpdate={(score) => {
+                  console.log('Application quality score updated:', score);
+                }}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="skills" className="mt-6">

@@ -7423,3 +7423,238 @@ export const getSalaryProgression = async (
     );
   }
 };
+
+/**
+ * Analyze application quality for a job opportunity
+ * Evaluates resume, cover letter, and overall package quality
+ * Implements caching: updates existing job_match_analysis record with quality scores
+ */
+export const analyzeApplicationQuality = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    const { jobId, resumeId, coverLetterId, forceRefresh } = req.body;
+
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
+      return;
+    }
+
+    if (!jobId) {
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "Job ID is required", [
+        { field: "jobId", message: "Job ID is required" },
+      ]);
+      return;
+    }
+
+    // Check cache first (unless forceRefresh is true)
+    if (!forceRefresh) {
+      const cachedAnalysis = await prisma.job_match_analysis.findFirst({
+        where: {
+          job_id: jobId,
+          user_id: userId,
+          application_quality_score: { not: null },
+        },
+        orderBy: {
+          analysis_date: "desc",
+        },
+      });
+
+      // Cache is valid if less than 24 hours old
+      if (cachedAnalysis && cachedAnalysis.analysis_date) {
+        const now = new Date();
+        const cacheExpiryDate = new Date(now);
+        cacheExpiryDate.setHours(cacheExpiryDate.getHours() - 24);
+        const analysisDate = new Date(cachedAnalysis.analysis_date);
+
+        if (analysisDate >= cacheExpiryDate) {
+          const cachedData = {
+            applicationQualityScore: cachedAnalysis.application_quality_score,
+            resumeQualityMetrics: cachedAnalysis.resume_quality_metrics,
+            coverLetterQualityMetrics:
+              cachedAnalysis.cover_letter_quality_metrics,
+            alignmentMetrics: cachedAnalysis.alignment_metrics,
+            qualityFlags: cachedAnalysis.quality_flags,
+            improvementRecommendations:
+              cachedAnalysis.quality_improvement_suggestions,
+            comparisonStats: cachedAnalysis.comparison_stats,
+          };
+
+          res.status(200).json({
+            success: true,
+            data: cachedData,
+            cached: true,
+            analysisDate: cachedAnalysis.analysis_date,
+          });
+          return;
+        }
+      }
+    }
+
+    // Fetch job opportunity
+    const job = await prisma.jobOpportunity.findUnique({
+      where: { id: jobId },
+    });
+
+    if (!job) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "Job opportunity not found");
+      return;
+    }
+
+    // Fetch resume
+    const resumeToUse = resumeId || job.resumeId;
+    let resumeContent: any = null;
+
+    if (resumeToUse) {
+      const resume = await prisma.resume.findUnique({
+        where: { id: resumeToUse },
+      });
+      if (resume) {
+        resumeContent = resume.content;
+      }
+    }
+
+    if (!resumeContent) {
+      sendErrorResponse(
+        res,
+        400,
+        "VALIDATION_ERROR",
+        "Resume not found for this job opportunity",
+        [{ field: "resumeId", message: "Resume is required for quality analysis" }]
+      );
+      return;
+    }
+
+    // Fetch cover letter
+    // If coverLetterId is explicitly null, don't use job's cover letter (user selected "none")
+    // If coverLetterId is undefined, fall back to job's cover letter
+    const coverLetterToUse = coverLetterId === null ? null : (coverLetterId || job.coverLetterId);
+    let coverLetterContent: any = null;
+
+    if (coverLetterToUse) {
+      const coverLetter = await prisma.cover_letters.findUnique({
+        where: { id: coverLetterToUse },
+      });
+      if (coverLetter) {
+        coverLetterContent = coverLetter.content;
+      }
+    }
+
+    // Fetch user profile for additional context
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId },
+      include: {
+        workExperiences: {
+          orderBy: { displayOrder: "asc" },
+        },
+        skills: {
+          orderBy: { displayOrder: "asc" },
+        },
+      },
+    });
+
+    if (!userProfile) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "User profile not found");
+      return;
+    }
+
+    // Prepare AI input
+    const aiInput = {
+      jobDescription: job.description || "",
+      jobTitle: job.title,
+      companyName: job.company,
+      resumeContent,
+      coverLetterContent: coverLetterContent || "No cover letter provided",
+      userSkills: userProfile.skills.map((skill) => ({
+        skillName: skill.skillName,
+        proficiencyLevel: skill.proficiencyLevel || undefined,
+      })),
+      userExperience: userProfile.workExperiences.map((exp) => ({
+        companyName: exp.companyName,
+        positionTitle: exp.positionTitle,
+        startDate: exp.startDate?.toISOString() || "",
+        endDate: exp.endDate?.toISOString(),
+        description: exp.description || "",
+      })),
+      jobRequirements: job.personalNotes || undefined,
+    };
+
+    // Call AI service
+    const analysisResult = await aiService.analyzeApplicationQuality(aiInput);
+
+    // Save or update analysis in database
+    // First, check if there's an existing job_match_analysis record to update
+    const existingAnalysis = await prisma.job_match_analysis.findFirst({
+      where: {
+        job_id: jobId,
+        user_id: userId,
+      },
+      orderBy: {
+        analysis_date: "desc",
+      },
+    });
+
+    let savedAnalysis;
+
+    if (existingAnalysis) {
+      // Update existing record with quality scores
+      savedAnalysis = await prisma.job_match_analysis.update({
+        where: { id: existingAnalysis.id },
+        data: {
+          application_quality_score: analysisResult.applicationQualityScore,
+          resume_quality_metrics: analysisResult.resumeQualityMetrics as any,
+          cover_letter_quality_metrics:
+            analysisResult.coverLetterQualityMetrics as any,
+          alignment_metrics: analysisResult.alignmentMetrics as any,
+          quality_flags: analysisResult.qualityFlags as any,
+          quality_improvement_suggestions:
+            analysisResult.improvementRecommendations as any,
+          comparison_stats: analysisResult.comparisonStats as any,
+          updated_at: new Date(),
+        },
+      });
+    } else {
+      // Create new record (this should rarely happen, usually job match analysis exists first)
+      savedAnalysis = await prisma.job_match_analysis.create({
+        data: {
+          job_id: jobId,
+          user_id: userId,
+          overall_match_score: 0, // Placeholder, should be filled by job matching analysis
+          category_scores: {},
+          strengths: [],
+          gaps: [],
+          improvement_suggestions: [],
+          matched_skills: [],
+          missing_skills: [],
+          application_quality_score: analysisResult.applicationQualityScore,
+          resume_quality_metrics: analysisResult.resumeQualityMetrics as any,
+          cover_letter_quality_metrics:
+            analysisResult.coverLetterQualityMetrics as any,
+          alignment_metrics: analysisResult.alignmentMetrics as any,
+          quality_flags: analysisResult.qualityFlags as any,
+          quality_improvement_suggestions:
+            analysisResult.improvementRecommendations as any,
+          comparison_stats: analysisResult.comparisonStats as any,
+        },
+      });
+    }
+
+    // Return result
+    res.status(200).json({
+      success: true,
+      data: analysisResult,
+      cached: false,
+      analysisDate: savedAnalysis.updated_at || savedAnalysis.created_at,
+    });
+  } catch (error) {
+    console.error("[Analyze Application Quality Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to analyze application quality"
+    );
+  }
+};
