@@ -11,6 +11,9 @@ import WorkHistory from "@/components/workHistory";
 import CertificationList from "@/components/CertificationList";
 import EducationList from "@/components/educationHistory";
 import ProjectPortfolio from "@/components/ProjectsList";
+import FeaturedRepositories from "@/components/FeaturedRepositories";
+import GitHubConnect from "@/components/GitHubConnect";
+import RepositorySelector from "@/components/RepositorySelector";
 
 interface ProfileContentProps {
   userId: string;
@@ -19,6 +22,7 @@ interface ProfileContentProps {
 export default function ProfileContent({ userId }: ProfileContentProps) {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
+  const [isGitHubConnected, setIsGitHubConnected] = useState(false);
 
   // Fetch skills from database when component mounts
   useEffect(() => {
@@ -146,10 +150,26 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
         </TabsContent>
 
         {/* PROJECTS */}
-        <TabsContent value="projects" className="space-y-4 mt-6">
+        <TabsContent value="projects" className="space-y-6 mt-6">
+          {/* GitHub Integration Section */}
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-2">GitHub Integration</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Connect your GitHub account to showcase your best repositories
+              </p>
+            </div>
+            <GitHubConnect onConnectionChange={setIsGitHubConnected} />
+            {isGitHubConnected && <RepositorySelector />}
+          </div>
+
+          {/* Featured GitHub Repositories */}
+          <FeaturedRepositories userId={userId} isOwnProfile={true} />
+
+          {/* Other Projects */}
           <Card>
             <CardHeader>
-              <CardTitle>Projects</CardTitle>
+              <CardTitle>Other Projects</CardTitle>
             </CardHeader>
             <CardContent>
               <ProjectPortfolio />

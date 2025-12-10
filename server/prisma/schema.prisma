@@ -1464,7 +1464,6 @@ model ABTestVariant {
   @@map("ab_test_variants")
 }
 
-
 model ABTest {
   id               String          @id @default(dbgenerated("uuid_generate_v4()"))
   userId           String          @map("user_id")
@@ -1502,7 +1501,6 @@ model CoverLetterVersion {
   @@index([createdAt], map: "idx_cover_letter_versions_created_at")
   @@map("cover_letter_versions")
 }
-
 
 model ResumeVersion {
   id            String   @id @default(dbgenerated("uuid_generate_v4()"))

@@ -22,6 +22,8 @@ Node.js/Express server using Supabase (PostgreSQL), Prisma ORM, Firebase Auth, a
    - `JWT_SECRET`, `JWT_EXPIRY` - JWT configuration
    - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_FROM` - SMTP settings
    - `CLIENT_URL` - Frontend URL for CORS
+   - `API_URL` - Backend API URL (e.g., http://localhost:5000) - Required for GitHub OAuth
+   - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` - GitHub OAuth App credentials
    - `PORT` - Server port (default: 5000)
 
 3. **Sync Prisma schema with database**
