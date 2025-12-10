@@ -12,10 +12,17 @@ import { AuthRequest } from "../middleware/auth.middleware";
 export const githubAuth = async (req: Request, res: Response): Promise<void> => {
   try {
     const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID;
+    const API_URL = process.env.API_URL;
     const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
 
     if (!GITHUB_CLIENT_ID) {
       sendErrorResponse(res, 500, "CONFIG_ERROR", "GitHub Client ID not configured");
+      return;
+    }
+
+    if (!API_URL) {
+      console.error("[GitHub Auth Error] API_URL environment variable is not set");
+      sendErrorResponse(res, 500, "CONFIG_ERROR", "API_URL not configured. Please set API_URL in your .env file");
       return;
     }
 
@@ -44,10 +51,11 @@ export const githubAuth = async (req: Request, res: Response): Promise<void> => 
       maxAge: 10 * 60 * 1000, // 10 minutes
     });
 
-    const redirectUri = `${process.env.API_URL || "http://localhost:5000"}/api/auth/github/callback`;
+    const redirectUri = `${API_URL}/api/auth/github/callback`;
     const scope = "read:user user:email"; // Only read access to public data
     const authUrl = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&scope=${scope}`;
 
+    console.log(`[GitHub Auth] Redirecting to GitHub with callback URI: ${redirectUri}`);
     res.redirect(authUrl);
   } catch (error) {
     console.error("[GitHub Auth Error]", error);

@@ -24,9 +24,6 @@ model UserProfile {
   willingToRelocate           Boolean?                      @default(false) @map("willing_to_relocate")
   linkedinUrl                 String?                       @map("linkedin_url") @db.VarChar(255)
   githubUrl                   String?                       @map("github_url") @db.VarChar(255)
-  githubUsername              String?                       @map("github_username") @db.VarChar(100)
-  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
-  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
   portfolioUrl                String?                       @map("portfolio_url") @db.VarChar(255)
   websiteUrl                  String?                       @map("website_url") @db.VarChar(255)
   yearsOfExperience           Decimal?                      @map("years_of_experience") @db.Decimal(4, 1)
@@ -41,9 +38,14 @@ model UserProfile {
   profileVisibility           String?                       @default("private") @map("profile_visibility") @db.VarChar(50)
   createdAt                   DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                   DateTime?                     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
+  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
+  githubUsername              String?                       @map("github_username") @db.VarChar(100)
   certifications              Certification[]
   companyFollows              CompanyFollows[]
   education                   Education[]
+  githubRepositories          GitHubRepository[]
+  gmail_integrations          gmail_integrations?
   informationalInterviews     InformationalInterview[]
   interviewConfidenceTracking InterviewConfidenceTracking[]
   interviewFeedbackThemes     InterviewFeedbackTheme[]
@@ -78,7 +80,6 @@ model UserProfile {
   assignedTasks               TeamTask[]                    @relation("TaskAssignee")
   ownedTeams                  Team[]                        @relation("TeamOwner")
   workExperiences             WorkExperience[]
-  githubRepositories          GitHubRepository[]
 
   @@index([userId], map: "idx_user_profiles_user_id")
   @@map("user_profiles")
@@ -141,17 +142,17 @@ model Education {
 }
 
 model Skill {
-  id                String      @id @default(dbgenerated("uuid_generate_v4()"))
-  userId            String      @map("user_id")
-  skillName         String      @map("skill_name") @db.VarChar(100)
-  skillCategory     String?     @map("skill_category") @db.VarChar(100)
-  proficiencyLevel  String?     @map("proficiency_level") @db.VarChar(50)
-  yearsOfExperience Decimal?    @map("years_of_experience") @db.Decimal(4, 1)
-  displayOrder      Int?        @default(0) @map("display_order")
-  createdAt         DateTime?   @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime?   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  userProfile       UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  id                String            @id @default(dbgenerated("uuid_generate_v4()"))
+  userId            String            @map("user_id")
+  skillName         String            @map("skill_name") @db.VarChar(100)
+  skillCategory     String?           @map("skill_category") @db.VarChar(100)
+  proficiencyLevel  String?           @map("proficiency_level") @db.VarChar(50)
+  yearsOfExperience Decimal?          @map("years_of_experience") @db.Decimal(4, 1)
+  displayOrder      Int?              @default(0) @map("display_order")
+  createdAt         DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   repositorySkills  RepositorySkill[]
+  userProfile       UserProfile       @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([userId, skillName])
   @@index([skillCategory], map: "idx_skills_category")
@@ -255,6 +256,7 @@ model JobOpportunity {
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
+  tracked_emails              tracked_emails[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -1505,6 +1507,111 @@ model resume_versions {
   @@index([resume_id], map: "idx_resume_versions_resume_id")
 }
 
+model GitHubRepository {
+  id               String            @id @default(dbgenerated("uuid_generate_v4()"))
+  userProfileId    String            @map("user_profile_id")
+  githubRepoId     BigInt            @map("github_repo_id")
+  name             String            @db.VarChar(255)
+  fullName         String            @map("full_name") @db.VarChar(255)
+  description      String?
+  htmlUrl          String            @map("html_url") @db.VarChar(500)
+  homepage         String?           @db.VarChar(500)
+  stars            Int               @default(0)
+  forks            Int               @default(0)
+  watchers         Int               @default(0)
+  openIssues       Int               @default(0) @map("open_issues")
+  primaryLanguage  String?           @map("primary_language") @db.VarChar(100)
+  languages        Json?
+  topics           String[]
+  license          String?           @db.VarChar(100)
+  isFeatured       Boolean           @default(false) @map("is_featured")
+  displayOrder     Int?              @map("display_order")
+  isPrivate        Boolean           @default(false) @map("is_private")
+  isFork           Boolean           @default(false) @map("is_fork")
+  isArchived       Boolean           @default(false) @map("is_archived")
+  lastCommitAt     DateTime?         @map("last_commit_at") @db.Timestamp(6)
+  githubCreatedAt  DateTime          @map("github_created_at") @db.Timestamp(6)
+  githubUpdatedAt  DateTime          @map("github_updated_at") @db.Timestamp(6)
+  createdAt        DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  userProfile      UserProfile       @relation(fields: [userProfileId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  repositorySkills RepositorySkill[]
+
+  @@unique([userProfileId, githubRepoId])
+  @@index([userProfileId], map: "idx_github_repos_user_id")
+  @@index([isFeatured], map: "idx_github_repos_featured")
+  @@index([githubRepoId], map: "idx_github_repos_github_id")
+  @@map("github_repositories")
+}
+
+model RepositorySkill {
+  id           String           @id @default(dbgenerated("uuid_generate_v4()"))
+  repositoryId String           @map("repository_id")
+  skillId      String           @map("skill_id")
+  createdAt    DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
+  repository   GitHubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  skill        Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([repositoryId, skillId])
+  @@index([repositoryId], map: "idx_repo_skills_repo_id")
+  @@index([skillId], map: "idx_repo_skills_skill_id")
+  @@map("repository_skills")
+}
+
+model gmail_integrations {
+  id               String           @id @default(dbgenerated("uuid_generate_v4()"))
+  user_id          String           @unique
+  access_token     String
+  refresh_token    String
+  token_expiry     DateTime         @db.Timestamp(6)
+  email            String           @db.VarChar(255)
+  is_active        Boolean          @default(true)
+  scanning_enabled Boolean          @default(true)
+  scan_frequency   String           @default("daily") @db.VarChar(20)
+  last_scan_at     DateTime?        @db.Timestamp(6)
+  created_at       DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at       DateTime?        @default(now()) @db.Timestamp(6)
+  user_profiles    UserProfile      @relation(fields: [user_id], references: [userId], onDelete: Cascade)
+  tracked_emails   tracked_emails[]
+
+  @@index([is_active], map: "idx_gmail_integration_is_active")
+  @@index([user_id], map: "idx_gmail_integration_user_id")
+}
+
+model tracked_emails {
+  id                   String             @id @default(dbgenerated("uuid_generate_v4()"))
+  gmail_integration_id String
+  gmail_message_id     String             @db.VarChar(255)
+  thread_id            String?            @db.VarChar(255)
+  subject              String             @db.VarChar(500)
+  sender               String             @db.VarChar(255)
+  sender_name          String?            @db.VarChar(255)
+  snippet              String?            @db.VarChar(1000)
+  body_preview         String?
+  received_at          DateTime           @db.Timestamp(6)
+  email_type           String             @default("unknown") @db.VarChar(50)
+  confidence           Decimal?           @db.Decimal(3, 2)
+  suggested_status     String?            @db.VarChar(50)
+  suggested_action     String?            @db.VarChar(255)
+  company_detected     String?            @db.VarChar(255)
+  is_processed         Boolean            @default(false)
+  is_read              Boolean            @default(false)
+  is_archived          Boolean            @default(false)
+  job_opportunity_id   String?
+  linked_manually      Boolean            @default(false)
+  created_at           DateTime?          @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?          @default(now()) @db.Timestamp(6)
+  gmail_integrations   gmail_integrations @relation(fields: [gmail_integration_id], references: [id], onDelete: Cascade)
+  job_opportunity      JobOpportunity?    @relation(fields: [job_opportunity_id], references: [id])
+
+  @@unique([gmail_integration_id, gmail_message_id])
+  @@index([gmail_integration_id], map: "idx_tracked_email_integration_id")
+  @@index([is_processed], map: "idx_tracked_email_is_processed")
+  @@index([job_opportunity_id], map: "idx_tracked_email_job_id")
+  @@index([received_at], map: "idx_tracked_email_received_at")
+  @@index([email_type], map: "idx_tracked_email_type")
+}
+
 enum application_status {
   interested
   applied
@@ -1657,64 +1764,4 @@ enum ab_test_type {
   resume
   cover_letter
   both
-}
-
-model GitHubRepository {
-  id                String            @id @default(dbgenerated("uuid_generate_v4()"))
-  userProfileId     String            @map("user_profile_id")
-  userProfile       UserProfile       @relation(fields: [userProfileId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-
-  githubRepoId      BigInt            @map("github_repo_id")
-  name              String            @db.VarChar(255)
-  fullName          String            @map("full_name") @db.VarChar(255)
-  description       String?
-  htmlUrl           String            @map("html_url") @db.VarChar(500)
-  homepage          String?           @db.VarChar(500)
-
-  stars             Int               @default(0)
-  forks             Int               @default(0)
-  watchers          Int               @default(0)
-  openIssues        Int               @default(0) @map("open_issues")
-
-  primaryLanguage   String?           @map("primary_language") @db.VarChar(100)
-  languages         Json?
-  topics            String[]
-  license           String?           @db.VarChar(100)
-
-  isFeatured        Boolean           @default(false) @map("is_featured")
-  displayOrder      Int?              @map("display_order")
-
-  isPrivate         Boolean           @default(false) @map("is_private")
-  isFork            Boolean           @default(false) @map("is_fork")
-  isArchived        Boolean           @default(false) @map("is_archived")
-
-  lastCommitAt      DateTime?         @map("last_commit_at") @db.Timestamp(6)
-  githubCreatedAt   DateTime          @map("github_created_at") @db.Timestamp(6)
-  githubUpdatedAt   DateTime          @map("github_updated_at") @db.Timestamp(6)
-
-  createdAt         DateTime?         @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt         DateTime?         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-
-  repositorySkills  RepositorySkill[]
-
-  @@unique([userProfileId, githubRepoId])
-  @@index([userProfileId], map: "idx_github_repos_user_id")
-  @@index([isFeatured], map: "idx_github_repos_featured")
-  @@index([githubRepoId], map: "idx_github_repos_github_id")
-  @@map("github_repositories")
-}
-
-model RepositorySkill {
-  id           String           @id @default(dbgenerated("uuid_generate_v4()"))
-  repositoryId String           @map("repository_id")
-  repository   GitHubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  skillId      String           @map("skill_id")
-  skill        Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  createdAt    DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
-
-  @@unique([repositoryId, skillId])
-  @@index([repositoryId], map: "idx_repo_skills_repo_id")
-  @@index([skillId], map: "idx_repo_skills_skill_id")
-  @@map("repository_skills")
 }
