@@ -68,6 +68,7 @@ import {
 } from '@/lib/company.api';
 import { CompanyNewsArticle } from './CompanyNewsFeed';
 import InterviewFollowUp from './intervewFollowUp';
+import JobEmailsCard from './JobEmailsCard';
 
 
 
@@ -1357,9 +1358,23 @@ const [exportingComparison, setExportingComparison] = useState(false);
               </div>
             )}
 
-            
+
           </CardContent>
         </Card>
+
+        {/* Related Emails Card */}
+        {selectedJob && (
+          <JobEmailsCard
+            jobId={selectedJob.id}
+            jobTitle={selectedJob.title}
+            company={selectedJob.company}
+            currentStatus={selectedJob.currentStatus || "interested"}
+            onStatusUpdate={(newStatus) => {
+              // Update job status when user applies suggestion
+              updateJobOpportunity(selectedJob.id, { currentStatus: newStatus });
+            }}
+          />
+        )}
 
         {/* Company Information & News - Tabbed Interface */}
         <Tabs defaultValue="profile" className="w-full">
