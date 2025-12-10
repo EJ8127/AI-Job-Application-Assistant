@@ -35,9 +35,13 @@ import salaryNegotiationRoutes from './salaryNegotiation.routes';
 import professionalReferenceRoutes from './professionalReference.routes';
 import referenceRequestRoutes from './referenceRequest.routes';
 import blsBenchmarksRoutes from './blsBenchmarks.routes';
+import githubRoutes from './github.routes';
+import repositoryRoutes from './repository.routes';
 const router = Router();
 
 router.use('/auth', authRoutes);
+router.use('/', githubRoutes);
+router.use('/', repositoryRoutes);
 router.use('/users', userRoutes);
 router.use('/user-profiles', userProfileRoutes);
 router.use('/work-experiences', workExperienceRoutes);
