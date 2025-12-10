@@ -34,11 +34,17 @@ import { authMiddleware } from "../middleware/auth.middleware";
 import salaryNegotiationRoutes from './salaryNegotiation.routes';
 import professionalReferenceRoutes from './professionalReference.routes';
 import referenceRequestRoutes from './referenceRequest.routes';
+import abTestRoutes from './abTest.routes';
 import blsBenchmarksRoutes from './blsBenchmarks.routes';
 import gmailRoutes from './gmail.routes';
+import githubRoutes from './github.routes';
+import repositoryRoutes from './repository.routes';
+
 const router = Router();
 
 router.use('/auth', authRoutes);
+router.use('/', githubRoutes);
+router.use('/', repositoryRoutes);
 router.use('/users', userRoutes);
 router.use('/user-profiles', userProfileRoutes);
 router.use('/work-experiences', workExperienceRoutes);
@@ -78,6 +84,9 @@ router.use("/teams", teamFeedbackRoutes);
 router.use("/teams", teamActivityRoutes);
 router.use("/teams", teamAnalyticsRoutes);
 router.use("/team-invitations", teamInvitationRoutes);
+
+// A/B Testing routes
+router.use("/ab-tests", abTestRoutes);
 
 export default router;
 

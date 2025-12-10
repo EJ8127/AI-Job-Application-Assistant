@@ -1,5 +1,5 @@
 'use client';
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Sidebar,
@@ -12,15 +12,21 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import UserFooter from './sidebar-footer';
 import Link from 'next/link';
+import { useState } from 'react';
 
 export function SideBar() {
   const { user } = useAuth();
+  const [documentsOpen, setDocumentsOpen] = useState(true);
 
-  // Personal workspace items
+  // Personal workspace items (excluding Documents which is now a submenu)
   const personalItems = [
     {
       title: 'Dashboard',
@@ -41,16 +47,6 @@ export function SideBar() {
       title: "Calendar",
       url: `/calender/${user?.uid}`,
       icon: Calendar,
-    },
-    {
-      title: 'Resumes',
-      url: '/dashboard/resumes',
-      icon: FileText,
-    },
-    {
-      title: 'Cover Letters',
-      url: '/cover-letters',
-      icon: Mail,
     },
     {
       title: 'Job Status Tracker',
@@ -87,6 +83,30 @@ export function SideBar() {
       url: '/dashboard/emails',
       icon: Inbox,
     }
+  ];
+
+  // Documents submenu items
+  const documentItems = [
+    {
+      title: 'Resumes',
+      url: '/dashboard/resumes',
+      icon: FileText,
+    },
+    {
+      title: 'Cover Letters',
+      url: '/cover-letters',
+      icon: Mail,
+    },
+    {
+      title: 'Library',
+      url: '/dashboard/documents/library',
+      icon: Library,
+    },
+    {
+      title: 'Performance',
+      url: '/dashboard/documents/performance',
+      icon: TrendingUp,
+    },
   ];
 
   // Team collaboration items
@@ -157,7 +177,47 @@ export function SideBar() {
           <SidebarGroupLabel>Personal Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {personalItems.map((item) => (
+              {/* Regular items before Documents */}
+              {personalItems.slice(0, 4).map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild>
+                    <Link href={item.url}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+
+              {/* Documents Submenu */}
+              <Collapsible open={documentsOpen} onOpenChange={setDocumentsOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton>
+                      <FolderOpen />
+                      <span>Documents</span>
+                      <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {documentItems.map((item) => (
+                        <SidebarMenuSubItem key={item.title}>
+                          <SidebarMenuSubButton asChild>
+                            <Link href={item.url}>
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.title}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
+              {/* Remaining items after Documents */}
+              {personalItems.slice(4).map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <Link href={item.url}>
