@@ -15,7 +15,7 @@ export const apiClient = {
     // Handle 401 - Redirect to login
     if (response.status === 401) {
       window.location.href = "/";
-      //throw new Error("Unauthorized");
+      throw new Error("Unauthorized");
     }
 
     if (!response.ok) {

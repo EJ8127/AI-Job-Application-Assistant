@@ -236,6 +236,10 @@ model JobOpportunity {
   company_size                String?                       @map("company_size") @db.VarChar(50)
   posting_date                DateTime?                     @map("posting_date") @db.Date
   application_date            DateTime?                     @map("application_date") @db.Date
+  resumeId                    String?                       @map("resume_id")
+  coverLetterId               String?                       @map("cover_letter_id")
+  resumeUsed                  Resume?                       @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
+  coverLetterUsed             cover_letters?                @relation("JobCoverLetter", fields: [coverLetterId], references: [id], onUpdate: NoAction)
   applicationHistory          ApplicationHistory[]
   applicationMaterials        ApplicationMaterial[]
   cover_letters               cover_letters[]
@@ -305,18 +309,19 @@ model Resume {
   createdAt                   DateTime?             @default(now()) @map("created_at") @db.Timestamp(6)
   customization_level         String?               @default("full") @map("customization_level") @db.VarChar(20)
   job_specific_customizations Json?                 @default("{}") @map("job_specific_customizations")
-  ab_test_group               String?               @db.VarChar(50)
-  current_version             Int                   @default(1)
-  is_archived                 Boolean               @default(false)
+  abTestGroup                 String?               @map("ab_test_group") @db.VarChar(50)
+  currentVersion              Int                   @default(1) @map("current_version")
+  isArchived                  Boolean               @default(false) @map("is_archived")
   applicationMaterials        ApplicationMaterial[]
-  resume_versions             resume_versions[]
+  versions                    ResumeVersion[]
   template                    ResumeTemplate        @relation(fields: [templateId], references: [id], onUpdate: NoAction)
+  jobsUsedIn                  JobOpportunity[]
 
   @@index([templateId], map: "idx_resumes_template_id")
   @@index([userId, isDefault], map: "idx_resumes_user_default")
   @@index([userId], map: "idx_resumes_user_id")
   @@index([customization_level], map: "idx_resumes_customization")
-  @@index([ab_test_group], map: "idx_resumes_ab_test_group")
+  @@index([abTestGroup], map: "idx_resumes_ab_test_group")
   @@map("resumes")
 }
 
@@ -369,8 +374,9 @@ model cover_letters {
   current_version             Int                     @default(1)
   is_archived                 Boolean                 @default(false)
   applicationMaterials        ApplicationMaterial[]   @relation("CoverLetterMaterials")
-  cover_letter_versions       cover_letter_versions[]
+  versions                    CoverLetterVersion[]
   job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
+  jobsUsedIn                  JobOpportunity[]        @relation("JobCoverLetter")
 
   @@index([job_id], map: "idx_cover_letters_job_id")
   @@index([user_id], map: "idx_cover_letters_user_id")
@@ -1417,94 +1423,99 @@ model SocCodeMapping {
   @@map("soc_code_mappings")
 }
 
-model ab_test_results {
-  id                String           @id @default(dbgenerated("uuid_generate_v4()"))
-  variant_id        String
-  job_id            String
-  application_date  DateTime         @db.Timestamp(6)
-  response_received Boolean          @default(false)
-  response_date     DateTime?        @db.Timestamp(6)
-  response_type     String?          @db.VarChar(50)
-  days_to_response  Int?
-  interview_invite  Boolean          @default(false)
-  offer_received    Boolean          @default(false)
-  notes             String?
-  created_at        DateTime         @default(now()) @db.Timestamp(6)
-  updated_at        DateTime         @default(now()) @db.Timestamp(6)
-  ab_test_variants  ab_test_variants @relation(fields: [variant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model ABTestResult {
+  id               String        @id @default(dbgenerated("uuid_generate_v4()"))
+  variantId        String        @map("variant_id")
+  jobId            String        @map("job_id")
+  applicationDate  DateTime      @map("application_date") @db.Timestamp(6)
+  responseReceived Boolean       @default(false) @map("response_received")
+  responseDate     DateTime?     @map("response_date") @db.Timestamp(6)
+  responseType     String?       @map("response_type") @db.VarChar(50)
+  daysToResponse   Int?          @map("days_to_response")
+  interviewInvite  Boolean       @default(false) @map("interview_invite")
+  offerReceived    Boolean       @default(false) @map("offer_received")
+  notes            String?
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  variant          ABTestVariant @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([job_id], map: "idx_ab_test_results_job_id")
-  @@index([response_received], map: "idx_ab_test_results_response")
-  @@index([variant_id], map: "idx_ab_test_results_variant_id")
+  @@index([jobId], map: "idx_ab_test_results_job_id")
+  @@index([responseReceived], map: "idx_ab_test_results_response")
+  @@index([variantId], map: "idx_ab_test_results_variant_id")
+  @@map("ab_test_results")
 }
 
-model ab_test_variants {
-  id              String            @id @default(dbgenerated("uuid_generate_v4()"))
-  test_id         String
-  name            String            @db.VarChar(100)
-  description     String?
-  resume_id       String?
-  cover_letter_id String?
-  is_control      Boolean           @default(false)
-  weight          Int               @default(50)
-  created_at      DateTime          @default(now()) @db.Timestamp(6)
-  ab_test_results ab_test_results[]
-  ab_tests        ab_tests          @relation(fields: [test_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model ABTestVariant {
+  id            String         @id @default(dbgenerated("uuid_generate_v4()"))
+  testId        String         @map("test_id")
+  name          String         @db.VarChar(100)
+  description   String?
+  resumeId      String?        @map("resume_id")
+  coverLetterId String?        @map("cover_letter_id")
+  isControl     Boolean        @default(false) @map("is_control")
+  weight        Int            @default(50)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  results       ABTestResult[]
+  test          ABTest         @relation(fields: [testId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([cover_letter_id], map: "idx_ab_test_variants_cover_letter_id")
-  @@index([resume_id], map: "idx_ab_test_variants_resume_id")
-  @@index([test_id], map: "idx_ab_test_variants_test_id")
+  @@index([coverLetterId], map: "idx_ab_test_variants_cover_letter_id")
+  @@index([resumeId], map: "idx_ab_test_variants_resume_id")
+  @@index([testId], map: "idx_ab_test_variants_test_id")
+  @@map("ab_test_variants")
 }
 
-model ab_tests {
-  id                 String             @id @default(dbgenerated("uuid_generate_v4()"))
-  user_id            String
-  name               String             @db.VarChar(255)
-  description        String?
-  test_type          ab_test_type
-  status             ab_test_status     @default(draft)
-  start_date         DateTime?          @db.Timestamp(6)
-  end_date           DateTime?          @db.Timestamp(6)
-  min_sample_size    Int                @default(10)
-  confidence_level   Decimal            @default(0.95) @db.Decimal(3, 2)
-  winning_variant_id String?
-  created_at         DateTime           @default(now()) @db.Timestamp(6)
-  updated_at         DateTime           @default(now()) @db.Timestamp(6)
-  ab_test_variants   ab_test_variants[]
+model ABTest {
+  id               String          @id @default(dbgenerated("uuid_generate_v4()"))
+  userId           String          @map("user_id")
+  name             String          @db.VarChar(255)
+  description      String?
+  testType         ab_test_type    @map("test_type")
+  status           ab_test_status  @default(draft)
+  startDate        DateTime?       @map("start_date") @db.Timestamp(6)
+  endDate          DateTime?       @map("end_date") @db.Timestamp(6)
+  minSampleSize    Int             @default(10) @map("min_sample_size")
+  confidenceLevel  Decimal         @default(0.95) @map("confidence_level") @db.Decimal(3, 2)
+  winningVariantId String?         @map("winning_variant_id")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  variants         ABTestVariant[]
 
   @@index([status], map: "idx_ab_tests_status")
-  @@index([test_type], map: "idx_ab_tests_type")
-  @@index([user_id], map: "idx_ab_tests_user_id")
+  @@index([testType], map: "idx_ab_tests_type")
+  @@index([userId], map: "idx_ab_tests_user_id")
+  @@map("ab_tests")
 }
 
-model cover_letter_versions {
-  id              String        @id @default(dbgenerated("uuid_generate_v4()"))
-  cover_letter_id String
-  version_number  Int
-  content         Json
-  title           String        @db.VarChar(255)
-  change_notes    String?
-  created_at      DateTime      @default(now()) @db.Timestamp(6)
-  cover_letters   cover_letters @relation(fields: [cover_letter_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model CoverLetterVersion {
+  id            String        @id @default(dbgenerated("uuid_generate_v4()"))
+  coverLetterId String        @map("cover_letter_id")
+  versionNumber Int           @map("version_number")
+  content       Json
+  title         String        @db.VarChar(255)
+  changeNotes   String?       @map("change_notes")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  coverLetter   cover_letters @relation(fields: [coverLetterId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@unique([cover_letter_id, version_number])
-  @@index([cover_letter_id], map: "idx_cover_letter_versions_cover_letter_id")
-  @@index([created_at], map: "idx_cover_letter_versions_created_at")
+  @@unique([coverLetterId, versionNumber])
+  @@index([coverLetterId], map: "idx_cover_letter_versions_cover_letter_id")
+  @@index([createdAt], map: "idx_cover_letter_versions_created_at")
+  @@map("cover_letter_versions")
 }
 
-model resume_versions {
-  id             String   @id @default(dbgenerated("uuid_generate_v4()"))
-  resume_id      String
-  version_number Int
-  content        Json
-  name           String   @db.VarChar(255)
-  change_notes   String?
-  created_at     DateTime @default(now()) @db.Timestamp(6)
-  resumes        Resume   @relation(fields: [resume_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model ResumeVersion {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()"))
+  resumeId      String   @map("resume_id")
+  versionNumber Int      @map("version_number")
+  content       Json
+  name          String   @db.VarChar(255)
+  changeNotes   String?  @map("change_notes")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  resume        Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@unique([resume_id, version_number])
-  @@index([created_at], map: "idx_resume_versions_created_at")
-  @@index([resume_id], map: "idx_resume_versions_resume_id")
+  @@unique([resumeId, versionNumber])
+  @@index([createdAt], map: "idx_resume_versions_created_at")
+  @@index([resumeId], map: "idx_resume_versions_resume_id")
+  @@map("resume_versions")
 }
 
 model GitHubRepository {

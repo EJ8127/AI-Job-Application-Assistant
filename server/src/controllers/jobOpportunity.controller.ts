@@ -9,6 +9,134 @@ import {
 import { sendErrorResponse } from "../utils/errorResponse";
 import { AuthRequest } from "../middleware/auth.middleware";
 
+// Helper function to link job to A/B test if the resume/cover letter is part of an active test
+async function linkJobToABTest(jobId: string, userId: string, resumeId?: string | null, coverLetterId?: string | null) {
+  console.log('[A/B Test] linkJobToABTest called:', { jobId, userId, resumeId, coverLetterId });
+
+  if (!resumeId && !coverLetterId) {
+    console.log('[A/B Test] No resumeId or coverLetterId provided, skipping');
+    return;
+  }
+
+  try {
+    // Find active A/B tests that include this resume or cover letter
+    const activeTests = await prisma.aBTest.findMany({
+      where: {
+        userId,
+        status: 'active',
+      },
+      include: {
+        variants: true,
+      },
+    });
+
+    console.log('[A/B Test] Found active tests:', activeTests.length);
+
+    for (const test of activeTests) {
+      // Find the variant that matches the resume/cover letter used
+      const matchingVariant = test.variants.find(v => {
+        if (test.testType === 'resume' && resumeId) {
+          return v.resumeId === resumeId;
+        }
+        if (test.testType === 'cover_letter' && coverLetterId) {
+          return v.coverLetterId === coverLetterId;
+        }
+        if (test.testType === 'both') {
+          return (resumeId && v.resumeId === resumeId) || (coverLetterId && v.coverLetterId === coverLetterId);
+        }
+        return false;
+      });
+
+      if (matchingVariant) {
+        console.log('[A/B Test] Found matching variant:', matchingVariant.id, matchingVariant.name);
+
+        // Check if result already exists for this job
+        const existingResult = await prisma.aBTestResult.findFirst({
+          where: {
+            variantId: matchingVariant.id,
+            jobId,
+          },
+        });
+
+        if (!existingResult) {
+          // Create the A/B test result
+          console.log('[A/B Test] Creating new result for variant:', matchingVariant.id);
+          await prisma.aBTestResult.create({
+            data: {
+              variantId: matchingVariant.id,
+              jobId,
+              applicationDate: new Date(),
+              responseReceived: false,
+              interviewInvite: false,
+              offerReceived: false,
+            },
+          });
+          console.log('[A/B Test] Result created successfully');
+        } else {
+          console.log('[A/B Test] Result already exists, skipping');
+        }
+      } else {
+        console.log('[A/B Test] No matching variant found in test:', test.id, test.name);
+        console.log('[A/B Test] Test variants:', test.variants.map(v => ({ id: v.id, resumeId: v.resumeId, coverLetterId: v.coverLetterId })));
+      }
+    }
+  } catch (error) {
+    console.error('Error linking job to A/B test:', error);
+    // Don't fail the job creation if A/B test linking fails
+  }
+}
+
+// Helper function to update A/B test results when job status changes
+async function updateABTestResults(jobId: string, status: string, offerReceived?: boolean) {
+  try {
+    // Find any A/B test results linked to this job
+    const results = await prisma.aBTestResult.findMany({
+      where: { jobId },
+    });
+
+    for (const result of results) {
+      const updates: any = {};
+
+      // Map job statuses to A/B test result fields
+      if (status === 'rejected' || status === 'interview' || status === 'offer' || status === 'accepted') {
+        updates.responseReceived = true;
+        updates.responseDate = new Date();
+      }
+
+      if (status === 'interview') {
+        updates.interviewInvite = true;
+        updates.responseType = 'interview';
+      }
+
+      if (status === 'offer' || status === 'accepted' || offerReceived) {
+        updates.offerReceived = true;
+        updates.responseType = 'offer';
+      }
+
+      if (status === 'rejected') {
+        updates.responseType = 'rejected';
+      }
+
+      // Calculate days to response
+      if (updates.responseReceived && updates.responseDate) {
+        const daysToResponse = Math.floor(
+          (updates.responseDate.getTime() - result.applicationDate.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        updates.daysToResponse = daysToResponse;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await prisma.aBTestResult.update({
+          where: { id: result.id },
+          data: updates,
+        });
+      }
+    }
+  } catch (error) {
+    console.error('Error updating A/B test results:', error);
+  }
+}
+
 export const createJobOpportunity = async (
   req: AuthRequest,
   res: Response
@@ -35,6 +163,9 @@ export const createJobOpportunity = async (
     // UC-063: Company research is automatically triggered by the frontend
     // after job creation (see jobManagement.tsx handleSubmit)
     // This ensures the response is sent immediately and research happens in background
+
+    // Link job to A/B test if resume/cover letter is part of an active test
+    await linkJobToABTest(jobOpportunity.id, userId, req.body.resumeId, req.body.coverLetterId);
 
     res.status(201).json(jobOpportunity);
   } catch (error) {
@@ -180,6 +311,17 @@ export const updateJobOpportunity = async (
       where: { id },
       data: req.body,
     });
+
+    // If resume/cover letter was added/changed, link to A/B test
+    if (req.body.resumeId || req.body.coverLetterId) {
+      await linkJobToABTest(id, userId, req.body.resumeId || existingJob.resumeId, req.body.coverLetterId || existingJob.coverLetterId);
+    }
+
+    // If status changed, update A/B test results
+    if (req.body.currentStatus && req.body.currentStatus !== existingJob.currentStatus) {
+      await updateABTestResults(id, req.body.currentStatus, req.body.offer_received);
+    }
+
     res.json(jobOpportunity);
   } catch (error) {
     sendErrorResponse(

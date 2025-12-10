@@ -1,4 +1,3 @@
-// controllers/applicationHistory.controller.ts
 import { Response } from "express";
 import { prisma } from "../db";
 import { Prisma } from "@prisma/client";
@@ -8,6 +7,53 @@ import {
 } from "../validators/applicationHistory.validator";
 import { sendErrorResponse } from "../utils/errorResponse";
 import { AuthRequest } from "../middleware/auth.middleware";
+
+async function updateABTestResults(jobId: string, status: string) {
+  try {
+    const results = await prisma.aBTestResult.findMany({
+      where: { jobId },
+    });
+
+    for (const result of results) {
+      const updates: any = {};
+
+      if (['rejected', 'interview', 'offer', 'accepted', 'phone_screen'].includes(status)) {
+        updates.responseReceived = true;
+        updates.responseDate = new Date();
+      }
+
+      if (status === 'interview' || status === 'phone_screen') {
+        updates.interviewInvite = true;
+        updates.responseType = 'interview';
+      }
+
+      if (status === 'offer' || status === 'accepted') {
+        updates.offerReceived = true;
+        updates.responseType = 'offer';
+      }
+
+      if (status === 'rejected') {
+        updates.responseType = 'rejected';
+      }
+
+      if (updates.responseReceived && updates.responseDate) {
+        const daysToResponse = Math.floor(
+          (updates.responseDate.getTime() - result.applicationDate.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        updates.daysToResponse = daysToResponse;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await prisma.aBTestResult.update({
+          where: { id: result.id },
+          data: updates,
+        });
+      }
+    }
+  } catch (error) {
+    console.error('Error updating A/B test results:', error);
+  }
+}
 
 export const createApplicationHistory = async (
   req: AuthRequest,
@@ -53,11 +99,11 @@ export const createApplicationHistory = async (
     });
     await prisma.jobOpportunity.update({
       where: { id: jobId },
-      data:  {
-        currentStatus: status, // <-- This is the corrected line
-      } ,
+      data: { currentStatus: status },
     });
-    
+
+    await updateABTestResults(jobId, status);
+
     res.status(201).json(applicationHistory);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
