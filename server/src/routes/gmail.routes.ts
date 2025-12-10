@@ -1,0 +1,39 @@
+import { Router } from "express";
+import { authMiddleware } from "../middleware/auth.middleware";
+import {
+  gmailAuth,
+  gmailCallback,
+  getGmailStatus,
+  disconnectGmail,
+  updateGmailSettings,
+  scanEmails,
+  getTrackedEmails,
+  getEmailsForJob,
+  linkEmailToJob,
+  markEmailRead,
+  archiveEmail,
+} from "../controllers/gmail.controller";
+import { analyzeEmails, getStatusSuggestion } from "../controllers/emailAnalysis.controller";
+
+const router = Router();
+
+router.get("/auth/gmail", authMiddleware, gmailAuth);
+router.get("/auth/gmail/callback", gmailCallback);
+
+router.get("/gmail/status", authMiddleware, getGmailStatus);
+router.delete("/gmail/disconnect", authMiddleware, disconnectGmail);
+router.patch("/gmail/settings", authMiddleware, updateGmailSettings);
+
+router.post("/gmail/scan", authMiddleware, scanEmails);
+router.post("/gmail/analyze", authMiddleware, analyzeEmails);
+
+router.get("/gmail/emails", authMiddleware, getTrackedEmails);
+router.get("/gmail/emails/job/:jobId", authMiddleware, getEmailsForJob);
+
+router.patch("/gmail/emails/:emailId/link", authMiddleware, linkEmailToJob);
+router.patch("/gmail/emails/:emailId/read", authMiddleware, markEmailRead);
+router.patch("/gmail/emails/:emailId/archive", authMiddleware, archiveEmail);
+
+router.get("/gmail/emails/:emailId/suggestion", authMiddleware, getStatusSuggestion);
+
+export default router;

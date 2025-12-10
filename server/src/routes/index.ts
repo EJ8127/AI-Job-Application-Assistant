@@ -36,8 +36,10 @@ import professionalReferenceRoutes from './professionalReference.routes';
 import referenceRequestRoutes from './referenceRequest.routes';
 import abTestRoutes from './abTest.routes';
 import blsBenchmarksRoutes from './blsBenchmarks.routes';
+import gmailRoutes from './gmail.routes';
 import githubRoutes from './github.routes';
 import repositoryRoutes from './repository.routes';
+
 const router = Router();
 
 router.use('/auth', authRoutes);
@@ -71,6 +73,7 @@ router.use("/contact-discovery", contactDiscoveryRoutes);
 router.use("/professional-references", professionalReferenceRoutes);
 router.use("/reference-requests", referenceRequestRoutes);
 router.use("/bls-benchmarks", blsBenchmarksRoutes);
+router.use("/", gmailRoutes);
 
 // Team collaboration routes
 router.use("/teams", teamRoutes);

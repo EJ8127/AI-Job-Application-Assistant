@@ -24,6 +24,9 @@ model UserProfile {
   willingToRelocate           Boolean?                      @default(false) @map("willing_to_relocate")
   linkedinUrl                 String?                       @map("linkedin_url") @db.VarChar(255)
   githubUrl                   String?                       @map("github_url") @db.VarChar(255)
+  githubUsername              String?                       @map("github_username") @db.VarChar(100)
+  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
+  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
   portfolioUrl                String?                       @map("portfolio_url") @db.VarChar(255)
   websiteUrl                  String?                       @map("website_url") @db.VarChar(255)
   yearsOfExperience           Decimal?                      @map("years_of_experience") @db.Decimal(4, 1)
@@ -38,14 +41,11 @@ model UserProfile {
   profileVisibility           String?                       @default("private") @map("profile_visibility") @db.VarChar(50)
   createdAt                   DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                   DateTime?                     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
-  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
-  githubUsername              String?                       @map("github_username") @db.VarChar(100)
   certifications              Certification[]
   companyFollows              CompanyFollows[]
   education                   Education[]
   githubRepositories          GitHubRepository[]
-  gmail_integrations          gmail_integrations?
+  gmailIntegration            GmailIntegration?
   informationalInterviews     InformationalInterview[]
   interviewConfidenceTracking InterviewConfidenceTracking[]
   interviewFeedbackThemes     InterviewFeedbackTheme[]
@@ -260,7 +260,7 @@ model JobOpportunity {
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
-  tracked_emails              tracked_emails[]
+  trackedEmails               TrackedEmail[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -1569,58 +1569,60 @@ model RepositorySkill {
   @@map("repository_skills")
 }
 
-model gmail_integrations {
-  id               String           @id @default(dbgenerated("uuid_generate_v4()"))
-  user_id          String           @unique
-  access_token     String
-  refresh_token    String
-  token_expiry     DateTime         @db.Timestamp(6)
-  email            String           @db.VarChar(255)
-  is_active        Boolean          @default(true)
-  scanning_enabled Boolean          @default(true)
-  scan_frequency   String           @default("daily") @db.VarChar(20)
-  last_scan_at     DateTime?        @db.Timestamp(6)
-  created_at       DateTime?        @default(now()) @db.Timestamp(6)
-  updated_at       DateTime?        @default(now()) @db.Timestamp(6)
-  user_profiles    UserProfile      @relation(fields: [user_id], references: [userId], onDelete: Cascade)
-  tracked_emails   tracked_emails[]
+model GmailIntegration {
+  id              String         @id @default(dbgenerated("uuid_generate_v4()"))
+  userId          String         @unique @map("user_id")
+  accessToken     String         @map("access_token")
+  refreshToken    String         @map("refresh_token")
+  tokenExpiry     DateTime       @map("token_expiry") @db.Timestamp(6)
+  email           String         @db.VarChar(255)
+  isActive        Boolean        @default(true) @map("is_active")
+  scanningEnabled Boolean        @default(true) @map("scanning_enabled")
+  scanFrequency   String         @default("daily") @map("scan_frequency") @db.VarChar(20)
+  lastScanAt      DateTime?      @map("last_scan_at") @db.Timestamp(6)
+  createdAt       DateTime?      @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime?      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  userProfile     UserProfile    @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  trackedEmails   TrackedEmail[]
 
-  @@index([is_active], map: "idx_gmail_integration_is_active")
-  @@index([user_id], map: "idx_gmail_integration_user_id")
+  @@index([userId], map: "idx_gmail_integration_user_id")
+  @@index([isActive], map: "idx_gmail_integration_is_active")
+  @@map("gmail_integrations")
 }
 
-model tracked_emails {
-  id                   String             @id @default(dbgenerated("uuid_generate_v4()"))
-  gmail_integration_id String
-  gmail_message_id     String             @db.VarChar(255)
-  thread_id            String?            @db.VarChar(255)
-  subject              String             @db.VarChar(500)
-  sender               String             @db.VarChar(255)
-  sender_name          String?            @db.VarChar(255)
-  snippet              String?            @db.VarChar(1000)
-  body_preview         String?
-  received_at          DateTime           @db.Timestamp(6)
-  email_type           String             @default("unknown") @db.VarChar(50)
-  confidence           Decimal?           @db.Decimal(3, 2)
-  suggested_status     String?            @db.VarChar(50)
-  suggested_action     String?            @db.VarChar(255)
-  company_detected     String?            @db.VarChar(255)
-  is_processed         Boolean            @default(false)
-  is_read              Boolean            @default(false)
-  is_archived          Boolean            @default(false)
-  job_opportunity_id   String?
-  linked_manually      Boolean            @default(false)
-  created_at           DateTime?          @default(now()) @db.Timestamp(6)
-  updated_at           DateTime?          @default(now()) @db.Timestamp(6)
-  gmail_integrations   gmail_integrations @relation(fields: [gmail_integration_id], references: [id], onDelete: Cascade)
-  job_opportunity      JobOpportunity?    @relation(fields: [job_opportunity_id], references: [id])
+model TrackedEmail {
+  id                 String           @id @default(dbgenerated("uuid_generate_v4()"))
+  gmailIntegrationId String           @map("gmail_integration_id")
+  gmailMessageId     String           @map("gmail_message_id") @db.VarChar(255)
+  threadId           String?          @map("thread_id") @db.VarChar(255)
+  subject            String           @db.VarChar(500)
+  sender             String           @db.VarChar(255)
+  senderName         String?          @map("sender_name") @db.VarChar(255)
+  snippet            String?          @db.VarChar(1000)
+  bodyPreview        String?          @map("body_preview")
+  receivedAt         DateTime         @map("received_at") @db.Timestamp(6)
+  emailType          String           @default("unknown") @map("email_type") @db.VarChar(50)
+  confidence         Decimal?         @db.Decimal(3, 2)
+  suggestedStatus    String?          @map("suggested_status") @db.VarChar(50)
+  suggestedAction    String?          @map("suggested_action") @db.VarChar(255)
+  companyDetected    String?          @map("company_detected") @db.VarChar(255)
+  isProcessed        Boolean          @default(false) @map("is_processed")
+  isRead             Boolean          @default(false) @map("is_read")
+  isArchived         Boolean          @default(false) @map("is_archived")
+  jobOpportunityId   String?          @map("job_opportunity_id")
+  linkedManually     Boolean          @default(false) @map("linked_manually")
+  createdAt          DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  gmailIntegration   GmailIntegration @relation(fields: [gmailIntegrationId], references: [id], onDelete: Cascade)
+  jobOpportunity     JobOpportunity?  @relation(fields: [jobOpportunityId], references: [id])
 
-  @@unique([gmail_integration_id, gmail_message_id])
-  @@index([gmail_integration_id], map: "idx_tracked_email_integration_id")
-  @@index([is_processed], map: "idx_tracked_email_is_processed")
-  @@index([job_opportunity_id], map: "idx_tracked_email_job_id")
-  @@index([received_at], map: "idx_tracked_email_received_at")
-  @@index([email_type], map: "idx_tracked_email_type")
+  @@unique([gmailIntegrationId, gmailMessageId])
+  @@index([gmailIntegrationId], map: "idx_tracked_email_integration_id")
+  @@index([jobOpportunityId], map: "idx_tracked_email_job_id")
+  @@index([emailType], map: "idx_tracked_email_type")
+  @@index([receivedAt], map: "idx_tracked_email_received_at")
+  @@index([isProcessed], map: "idx_tracked_email_is_processed")
+  @@map("tracked_emails")
 }
 
 enum application_status {

@@ -1,5 +1,5 @@
 'use client';
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, FolderOpen, Library, TrendingUp, ChevronRight } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Sidebar,
@@ -77,6 +77,11 @@ export function SideBar() {
       title: 'LinkedIn Tools',
       url: '/dashboard/linkedin',
       icon: Linkedin,
+    },
+    {
+      title: 'Email Tracking',
+      url: '/dashboard/emails',
+      icon: Inbox,
     }
   ];
 
