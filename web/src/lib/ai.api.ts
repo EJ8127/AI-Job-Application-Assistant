@@ -122,3 +122,84 @@ export const generateReferralTemplate = async (
   return response.data;
 };
 
+// ============================================
+// Application Quality Score Types & API
+// ============================================
+
+export interface ApplicationQualityRequest {
+  jobId: string;
+  resumeId?: string;
+  coverLetterId?: string;
+  forceRefresh?: boolean;
+}
+
+export interface ApplicationQualityResponse {
+  applicationQualityScore: number; // 0-100
+  resumeQualityMetrics: {
+    score: number;
+    matchedKeywords: string[];
+    missingKeywords: string[];
+    formattingIssues: string[];
+    strengths: string[];
+    weaknesses: string[];
+  };
+  coverLetterQualityMetrics: {
+    score: number;
+    companyReferences: string[];
+    tone: string;
+    formattingIssues: string[];
+    strengths: string[];
+    weaknesses: string[];
+  };
+  alignmentMetrics: {
+    score: number;
+    requirementsAddressed: string[];
+    requirementsMissing: string[];
+    consistencyCheck: string;
+  };
+  qualityFlags: Array<{
+    severity: "critical" | "high" | "medium" | "low";
+    category: "typo" | "grammar" | "formatting" | "content" | "structure" | "tone";
+    description: string;
+    location: string;
+    suggestion: string;
+  }>;
+  improvementRecommendations: Array<{
+    title: string;
+    description: string;
+    impact: "high" | "medium" | "low";
+    priority: "critical" | "high" | "medium" | "low";
+    estimatedTimeMinutes: number;
+    affectedDocument: "resume" | "cover_letter" | "both";
+  }>;
+  comparisonStats: {
+    percentileRanking: number;
+    keyDifferentiators: string[];
+    competitiveAdvantage: string;
+  };
+}
+
+export const analyzeApplicationQuality = async (
+  request: ApplicationQualityRequest
+): Promise<{
+  data: ApplicationQualityResponse;
+  cached: boolean;
+  analysisDate: string;
+}> => {
+  const response = await apiClient.fetch<{
+    success: boolean;
+    data: ApplicationQualityResponse;
+    cached: boolean;
+    analysisDate: string;
+  }>("/ai/application-quality/analyze", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+
+  return {
+    data: response.data,
+    cached: response.cached,
+    analysisDate: response.analysisDate,
+  };
+};
+

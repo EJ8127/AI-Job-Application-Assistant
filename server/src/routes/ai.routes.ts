@@ -43,6 +43,7 @@ router.get(
   aiController.exportJobMatchAnalysis
 );
 router.post("/job-matching/analyze", authMiddleware, aiController.analyzeJobMatch);
+router.post("/application-quality/analyze", authMiddleware, aiController.analyzeApplicationQuality);
 router.post("/skills-gap/analyze", authMiddleware, aiController.analyzeSkillsGap);
 router.get("/skills-gap/progress/:jobId", authMiddleware, aiController.getSkillsGapProgress);
 router.get("/skills-gap/trends", authMiddleware, aiController.getSkillsGapTrends);
