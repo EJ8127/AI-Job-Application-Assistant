@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "sync:env": "./scripts/sync-env.sh",
     "dev:backend": "cd server && npm run dev",
     "dev:frontend": "cd web && npm run dev",
     "build:backend": "cd server && npm run build",
