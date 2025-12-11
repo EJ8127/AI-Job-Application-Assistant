@@ -1,0 +1,154 @@
+# ==============================================================================
+# RENDER.COM DEPLOYMENT CONFIGURATION
+# ==============================================================================
+# This file configures automatic deployment of the backend to Render.com
+#
+# SETUP INSTRUCTIONS:
+# 1. Sign up at https://render.com and connect your GitHub account
+# 2. Create a new "Blueprint" and point it to this repository
+# 3. Render will automatically detect this file and create the service
+# 4. Add environment variables in the Render dashboard
+#
+# DOCUMENTATION: https://render.com/docs/blueprint-spec
+# ==============================================================================
+
+services:
+  # Backend API Service
+  - type: web
+    name: ats-candidates-backend
+    runtime: node
+    region: oregon  # Choose: oregon, frankfurt, singapore (free tier available in all)
+    plan: free  # Free tier: 750 hours/month, sleeps after 15 min of inactivity
+    branch: main  # Deploy from main branch (change to your preferred branch)
+
+    # Build configuration
+    rootDir: server
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npm start
+
+    # Health check
+    healthCheckPath: /health
+
+    # Environment variables (add sensitive values in Render dashboard)
+    envVars:
+      # Node configuration
+      - key: NODE_ENV
+        value: production
+
+      - key: PORT
+        value: 5000
+
+      # Database (add in Render dashboard - CRITICAL!)
+      - key: DATABASE_URL
+        sync: false  # Must be added manually in dashboard
+
+      # Frontend URL (update after Vercel deployment)
+      - key: CLIENT_URL
+        value: https://your-app.vercel.app  # UPDATE THIS
+
+      - key: API_URL
+        value: https://ats-candidates-backend.onrender.com  # Will be auto-set by Render
+
+      # Firebase (add in Render dashboard)
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+
+      # JWT (add in Render dashboard)
+      - key: JWT_SECRET
+        sync: false
+
+      - key: JWT_EXPIRY
+        value: 7d
+
+      # Logging
+      - key: LOG_LEVEL
+        value: error
+
+      - key: LOG_FORMAT
+        value: json
+
+      # Connection pooling
+      - key: DB_POOL_MIN
+        value: 2
+
+      - key: DB_POOL_MAX
+        value: 10
+
+      - key: DB_CONNECTION_TIMEOUT
+        value: 10000
+
+      # Rate limiting
+      - key: RATE_LIMIT_MAX_REQUESTS
+        value: 100
+
+      - key: RATE_LIMIT_WINDOW_MINUTES
+        value: 15
+
+      # Feature flags
+      - key: FEATURE_AI_RESUME_ANALYSIS
+        value: true
+
+      - key: FEATURE_TEAM_COLLABORATION
+        value: true
+
+      - key: FEATURE_EMAIL_TRACKING
+        value: true
+
+      - key: FEATURE_GITHUB_INTEGRATION
+        value: true
+
+      - key: FEATURE_LINKEDIN_INTEGRATION
+        value: true
+
+      - key: FEATURE_ADVANCED_ANALYTICS
+        value: true
+
+      - key: FEATURE_APPLICATION_QUALITY_SCORING
+        value: true
+
+      # Add these manually in Render dashboard:
+      # - OPENAI_API_KEY
+      # - GOOGLE_GEMINI_API_KEY
+      # - LINKEDIN_CLIENT_ID
+      # - LINKEDIN_CLIENT_SECRET
+      # - EMAIL_HOST
+      # - EMAIL_PORT
+      # - EMAIL_USER
+      # - EMAIL_PASSWORD
+      # - EMAIL_FROM
+      # - SESSION_SECRET
+
+# ==============================================================================
+# DEPLOYMENT NOTES
+# ==============================================================================
+#
+# FREE TIER LIMITATIONS:
+# - 750 hours/month (enough for 24/7 operation)
+# - Services sleep after 15 minutes of inactivity (50-100ms cold start)
+# - 512 MB RAM
+# - Shared CPU
+# - No custom domains on free tier (use: your-service.onrender.com)
+#
+# AFTER DEPLOYMENT:
+# 1. Service will be available at: https://ats-candidates-backend.onrender.com
+# 2. Update CLIENT_URL in Render dashboard after deploying frontend
+# 3. Update NEXT_PUBLIC_API_URL in Vercel to point to this backend
+# 4. Run database migrations (see DATABASE_SETUP.md)
+#
+# AUTOMATIC DEPLOYS:
+# - Render will automatically deploy when you push to the configured branch
+# - Build logs available in Render dashboard
+# - Can configure preview environments for pull requests
+#
+# MONITORING:
+# - Built-in metrics dashboard
+# - Email alerts for deployment failures
+# - Log streaming in dashboard
+#
+# ==============================================================================
