@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, X, MapPin, Building2, DollarSign, Calendar, ExternalLink, Briefcase, AlertTriangle, Edit2, Save, ArrowLeft, ArrowUp, ArrowDown, User, Phone, Mail, Clock, FileText, Loader2, AlertCircle, SlidersHorizontal, RefreshCw, Download, BarChart2, Bell, ChevronDown, ChevronUp, TrendingUp } from 'lucide-react';
+import { Plus, X, MapPin, Building2, DollarSign, Calendar, ExternalLink, Briefcase, AlertTriangle, Edit2, Save, ArrowLeft, ArrowUp, ArrowDown, User, Phone, Mail, Clock, FileText, Loader2, AlertCircle, SlidersHorizontal, RefreshCw, Download, BarChart2, Bell, ChevronDown, ChevronUp, TrendingUp, Info } from 'lucide-react';
 import JobNotesCard from './jobNotesCard';
 import SearchBox, {JobFilters} from './SearchBox';
 import JobCard from './jobCard';
@@ -19,6 +19,12 @@ import { ApplicationQualityScore } from './ApplicationQualityScore';
 import { Job, ApplicationHistoryEntry } from '@/types/jobs.types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -72,6 +78,7 @@ import {
 import { CompanyNewsArticle } from './CompanyNewsFeed';
 import InterviewFollowUp from './intervewFollowUp';
 import JobEmailsCard from './JobEmailsCard';
+import ScheduleSubmissionModal from './ScheduleSubmissionModal';
 
 
 
@@ -108,6 +115,7 @@ export default function JobOpportunitiesManager() {
   const [errorMessage, setErrorMessage] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
   
 
     useEffect(() => {
@@ -1311,6 +1319,23 @@ const [exportingComparison, setExportingComparison] = useState(false);
     />)
   }
 
+  if (showScheduleModal && selectedJob) {
+    return (
+      <ScheduleSubmissionModal
+        isOpen={showScheduleModal}
+        onClose={() => setShowScheduleModal(false)}
+        jobId={selectedJob.id}
+        jobTitle={selectedJob.title}
+        jobCompany={selectedJob.company}
+        onSuccess={() => {
+          setSuccessMessage('Application submission scheduled successfully!');
+          setShowScheduleModal(false);
+          loadJobs();
+        }}
+      />
+    );
+  }
+
   if (showInterviewModal && selectedJobForInterview) {
     return (
       <InterviewManagement
@@ -1337,12 +1362,41 @@ const [exportingComparison, setExportingComparison] = useState(false);
         <Button onClick={() => openInterviewModal(selectedJob)} className="flex items-center gap-2 bg-black">
           <Calendar size={18} /> Manage Interview
         </Button>
-        <Button 
-          onClick={() => setShowFollowUpModal(true)} 
+        <Button
+          onClick={() => setShowFollowUpModal(true)}
           className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700"
         >
           <Mail size={18} /> Interview Follow-Up
         </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => setShowScheduleModal(true)}
+            className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700"
+          >
+            <Clock size={18} /> Schedule Submission
+          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button className="text-gray-500 hover:text-gray-700">
+                  <Info size={18} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-sm p-4">
+                <div className="space-y-2">
+                  <h4 className="font-semibold text-sm">Best Times to Submit Applications</h4>
+                  <ul className="text-xs space-y-1">
+                    <li>• Tuesday-Thursday, 8:00-11:00 AM (local time)</li>
+                    <li>• Apply within first week of posting (5x more attention)</li>
+                    <li>• Morning submissions get 2x more views</li>
+                    <li>• Avoid weekends (50% lower response rates)</li>
+                    <li>• Quality score must be ≥70 to submit</li>
+                  </ul>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </div>
 
         {successMessage && (
