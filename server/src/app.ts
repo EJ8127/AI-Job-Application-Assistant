@@ -5,6 +5,7 @@ import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import routes from "./routes";
 import { initializeFirebaseAdmin } from "./config/firebase";
+import { env } from "./config/environment";
 
 const app: Application = express();
 
@@ -13,7 +14,7 @@ initializeFirebaseAdmin();
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin: env.CORS_ORIGINS,
     credentials: true,
   })
 );
