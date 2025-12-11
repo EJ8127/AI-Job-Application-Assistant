@@ -116,6 +116,7 @@ export default function JobOpportunitiesManager() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [applicationQualityScore, setApplicationQualityScore] = useState<number | null>(null);
   
 
     useEffect(() => {
@@ -1320,6 +1321,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
   }
 
   if (showScheduleModal && selectedJob) {
+    console.log('Opening schedule modal with qualityScore:', applicationQualityScore);
     return (
       <ScheduleSubmissionModal
         isOpen={showScheduleModal}
@@ -1327,6 +1329,9 @@ const [exportingComparison, setExportingComparison] = useState(false);
         jobId={selectedJob.id}
         jobTitle={selectedJob.title}
         jobCompany={selectedJob.company}
+        resumeId={formData.resumeId || undefined}
+        coverLetterId={formData.coverLetterId || undefined}
+        qualityScore={applicationQualityScore}
         onSuccess={() => {
           setSuccessMessage('Application submission scheduled successfully!');
           setShowScheduleModal(false);
@@ -1734,6 +1739,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 coverLetterId={formData.coverLetterId || undefined}
                 onScoreUpdate={(score) => {
                   console.log('Application quality score updated:', score);
+                  setApplicationQualityScore(score);
                 }}
               />
             )}

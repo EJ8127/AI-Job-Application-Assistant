@@ -1,8 +1,8 @@
-import prisma from '../db';
+import { prisma } from '../db';
 import { analyzeApplicationQuality } from './aiService';
 
 // Hardcoded quality threshold
-const QUALITY_THRESHOLD = 70;
+const QUALITY_THRESHOLD = 50;
 
 interface ScheduleApplicationInput {
   userId: string;
@@ -20,11 +20,15 @@ export async function scheduleApplication(input: ScheduleApplicationInput) {
   const {
     userId,
     jobId,
-    resumeId,
-    coverLetterId,
+    resumeId: rawResumeId,
+    coverLetterId: rawCoverLetterId,
     scheduledTime,
     notes,
   } = input;
+
+  // Convert empty strings to undefined
+  const resumeId = rawResumeId || undefined;
+  const coverLetterId = rawCoverLetterId || undefined;
 
   // Verify the job exists and belongs to the user
   const job = await prisma.jobOpportunity.findFirst({
@@ -179,32 +183,36 @@ export async function cancelScheduledApplication(id: string, userId: string) {
 }
 
 /**
- * Check if user can submit application (quality >= 70)
+ * Check if user can submit application (quality >= threshold)
+ * Fetches the cached quality score from job_match_analysis table
  */
 export async function checkCanSubmit(
   jobId: string,
-  resumeId: string | undefined,
-  coverLetterId: string | undefined,
+  _resumeId: string | undefined,
+  _coverLetterId: string | undefined,
   userId: string
 ): Promise<{ canSubmit: boolean; qualityScore: number | null; message: string }> {
-  if (!resumeId && !coverLetterId) {
-    return {
-      canSubmit: false,
-      qualityScore: null,
-      message: 'Resume or cover letter required to check quality',
-    };
-  }
-
   try {
-    const qualityAnalysis = await analyzeApplicationQuality({
-      jobId,
-      resumeId,
-      coverLetterId,
-      userId,
-      forceRefresh: false, // Use cache if available
+    // Fetch the cached quality score from job_match_analysis table
+    const analysis = await prisma.job_match_analysis.findFirst({
+      where: {
+        job_id: jobId,
+        user_id: userId,
+      },
+      orderBy: {
+        analysis_date: 'desc', // Get the most recent analysis
+      },
     });
 
-    const qualityScore = qualityAnalysis.application_quality_score;
+    if (!analysis || analysis.application_quality_score === null) {
+      return {
+        canSubmit: false,
+        qualityScore: null,
+        message: 'No quality analysis found. Please analyze the application quality first in the Quality tab.',
+      };
+    }
+
+    const qualityScore = analysis.application_quality_score;
     const canSubmit = qualityScore >= QUALITY_THRESHOLD;
 
     return {
@@ -219,7 +227,7 @@ export async function checkCanSubmit(
     return {
       canSubmit: false,
       qualityScore: null,
-      message: 'Failed to analyze application quality',
+      message: 'Failed to fetch application quality',
     };
   }
 }

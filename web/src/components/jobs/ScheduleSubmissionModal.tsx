@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Clock, AlertCircle, Check, Loader2, Info } from 'lucide-react';
+import { X, Calendar, Check, Loader2, Info, AlertCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { scheduleApplication, submitScheduledApplicationNow, checkCanSubmit } from '@/lib/scheduling.api';
-import { getResumesByUserId } from '@/lib/resume.api';
-import { getAllCoverLettersByUserId } from '@/lib/cover-letters.api';
-import { Resume } from '@/types/resumes.types';
-import { CoverLetter } from '@/types/cover-letters.types';
-import { useAuth } from '@/lib/firebase/useAuth';
+import {
+  scheduleApplication,
+  submitScheduledApplicationNow,
+  getScheduledApplications,
+  updateScheduledApplication,
+  cancelScheduledApplication,
+  checkCanSubmit
+} from '@/lib/scheduling.api';
+import { ScheduledApplication } from '@/types/scheduling.types';
 
 interface ScheduleSubmissionModalProps {
   isOpen: boolean;
@@ -16,6 +19,9 @@ interface ScheduleSubmissionModalProps {
   jobId: string;
   jobTitle: string;
   jobCompany: string;
+  resumeId?: string;
+  coverLetterId?: string;
+  qualityScore: number | null;
   onSuccess?: () => void;
 }
 
@@ -25,71 +31,80 @@ export default function ScheduleSubmissionModal({
   jobId,
   jobTitle,
   jobCompany,
+  resumeId,
+  coverLetterId,
+  qualityScore,
   onSuccess,
 }: ScheduleSubmissionModalProps) {
-  const { user } = useAuth();
   const [scheduledTime, setScheduledTime] = useState('');
-  const [resumeId, setResumeId] = useState('');
-  const [coverLetterId, setCoverLetterId] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingExisting, setLoadingExisting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([]);
-  const [qualityCheck, setQualityCheck] = useState<{ canSubmit: boolean; qualityScore: number | null; message: string } | null>(null);
-  const [checkingQuality, setCheckingQuality] = useState(false);
+  const [existingSchedule, setExistingSchedule] = useState<ScheduledApplication | null>(null);
+  const [fetchedQualityScore, setFetchedQualityScore] = useState<number | null>(null);
+  const [loadingQuality, setLoadingQuality] = useState(false);
 
+  const QUALITY_THRESHOLD = 50;
+  // Use fetched score if available, otherwise use the passed qualityScore prop
+  const currentQualityScore = fetchedQualityScore !== null ? fetchedQualityScore : qualityScore;
+  const canSubmit = currentQualityScore !== null && currentQualityScore >= QUALITY_THRESHOLD;
+
+  // Load existing scheduled submission and quality score when modal opens
   useEffect(() => {
-    if (isOpen && user?.uid) {
-      loadDocuments();
+    if (isOpen) {
+      console.log('ScheduleSubmissionModal - modal opened with:', { qualityScore, resumeId, coverLetterId });
+      loadExistingSchedule();
+      // Fetch quality score if not already provided
+      if (qualityScore === null) {
+        console.log('ScheduleSubmissionModal - calling fetchQualityScore');
+        fetchQualityScore();
+      }
+    } else {
+      // Reset when modal closes
+      resetForm();
+      setExistingSchedule(null);
+      setFetchedQualityScore(null);
     }
-  }, [isOpen, user]);
+  }, [isOpen, jobId]);
 
-  const loadDocuments = async () => {
-    if (!user?.uid) return;
-
+  const loadExistingSchedule = async () => {
     try {
-      const [resumesData, coverLettersData] = await Promise.all([
-        getResumesByUserId(user.uid),
-        getAllCoverLettersByUserId(user.uid)
-      ]);
-      setResumes(resumesData);
-      setCoverLetters(coverLettersData);
+      setLoadingExisting(true);
+      const schedules = await getScheduledApplications({ status: 'pending' });
+      const existing = schedules.find(s => s.jobId === jobId);
+
+      if (existing) {
+        setExistingSchedule(existing);
+        // Pre-fill form with existing data
+        const scheduledDate = new Date(existing.scheduledTime);
+        setScheduledTime(scheduledDate.toISOString().slice(0, 16));
+        setNotes(existing.notes || '');
+      }
     } catch (err) {
-      console.error('Failed to load documents:', err);
+      console.error('Failed to load existing schedule:', err);
+    } finally {
+      setLoadingExisting(false);
     }
   };
 
-  const handleCheckQuality = async () => {
-    if (!resumeId && !coverLetterId) {
-      setError('Please select a resume or cover letter to check quality');
-      return;
-    }
-
+  const fetchQualityScore = async () => {
     try {
-      setCheckingQuality(true);
-      setError(null);
+      setLoadingQuality(true);
+      console.log('ScheduleSubmissionModal - fetching quality score with:', { jobId, resumeId, coverLetterId });
       const result = await checkCanSubmit({
         jobId,
-        resumeId: resumeId || undefined,
-        coverLetterId: coverLetterId || undefined,
+        resumeId,
+        coverLetterId,
       });
-      setQualityCheck(result);
-    } catch (err: any) {
-      setError(err.message || 'Failed to check quality');
-      setQualityCheck(null);
+      console.log('ScheduleSubmissionModal - quality check result:', result);
+      setFetchedQualityScore(result.qualityScore);
+    } catch (err) {
+      console.error('Failed to fetch quality score:', err);
     } finally {
-      setCheckingQuality(false);
+      setLoadingQuality(false);
     }
   };
-
-  useEffect(() => {
-    if ((resumeId || coverLetterId) && isOpen) {
-      handleCheckQuality();
-    } else {
-      setQualityCheck(null);
-    }
-  }, [resumeId, coverLetterId, isOpen]);
 
   const handleSchedule = async () => {
     if (!scheduledTime) {
@@ -97,22 +112,26 @@ export default function ScheduleSubmissionModal({
       return;
     }
 
-    if (!resumeId && !coverLetterId) {
-      setError('Please select at least a resume or cover letter');
-      return;
-    }
-
     try {
       setLoading(true);
       setError(null);
 
-      await scheduleApplication({
-        jobId,
-        resumeId: resumeId || undefined,
-        coverLetterId: coverLetterId || undefined,
-        scheduledTime: new Date(scheduledTime),
-        notes,
-      });
+      if (existingSchedule) {
+        // Update existing schedule
+        await updateScheduledApplication(existingSchedule.id, {
+          scheduledTime: new Date(scheduledTime),
+          notes,
+        });
+      } else {
+        // Create new schedule
+        await scheduleApplication({
+          jobId,
+          resumeId,
+          coverLetterId,
+          scheduledTime: new Date(scheduledTime),
+          notes,
+        });
+      }
 
       onSuccess?.();
       onClose();
@@ -124,14 +143,28 @@ export default function ScheduleSubmissionModal({
     }
   };
 
-  const handleSubmitNow = async () => {
-    if (!qualityCheck?.canSubmit) {
-      setError('Cannot submit: Quality score is below threshold of 70');
-      return;
-    }
+  const handleCancel = async () => {
+    if (!existingSchedule) return;
 
-    if (!resumeId && !coverLetterId) {
-      setError('Please select at least a resume or cover letter');
+    try {
+      setLoading(true);
+      setError(null);
+
+      await cancelScheduledApplication(existingSchedule.id);
+
+      onSuccess?.();
+      onClose();
+      resetForm();
+    } catch (err: any) {
+      setError(err.message || 'Failed to cancel schedule');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmitNow = async () => {
+    if (!canSubmit) {
+      setError(`Cannot submit: Quality score (${currentQualityScore}) is below threshold of ${QUALITY_THRESHOLD}`);
       return;
     }
 
@@ -139,17 +172,22 @@ export default function ScheduleSubmissionModal({
       setLoading(true);
       setError(null);
 
-      // First create a scheduled application for "now"
-      const scheduled = await scheduleApplication({
-        jobId,
-        resumeId: resumeId || undefined,
-        coverLetterId: coverLetterId || undefined,
-        scheduledTime: new Date(),
-        notes: 'Submitted immediately',
-      });
+      let scheduleId = existingSchedule?.id;
 
-      // Then submit it immediately
-      await submitScheduledApplicationNow(scheduled.id);
+      if (!scheduleId) {
+        // Create a scheduled application for "now"
+        const scheduled = await scheduleApplication({
+          jobId,
+          resumeId,
+          coverLetterId,
+          scheduledTime: new Date(),
+          notes: 'Submitted immediately',
+        });
+        scheduleId = scheduled.id;
+      }
+
+      // Submit it immediately
+      await submitScheduledApplicationNow(scheduleId);
 
       onSuccess?.();
       onClose();
@@ -163,11 +201,8 @@ export default function ScheduleSubmissionModal({
 
   const resetForm = () => {
     setScheduledTime('');
-    setResumeId('');
-    setCoverLetterId('');
     setNotes('');
     setError(null);
-    setQualityCheck(null);
   };
 
   if (!isOpen) return null;
@@ -180,7 +215,9 @@ export default function ScheduleSubmissionModal({
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-2xl font-semibold">Schedule Application Submission</h2>
+          <h2 className="text-2xl font-semibold">
+            {existingSchedule ? 'Update Scheduled Submission' : 'Schedule Application Submission'}
+          </h2>
           <button
             onClick={() => {
               onClose();
@@ -193,151 +230,152 @@ export default function ScheduleSubmissionModal({
         </div>
 
         <div className="p-6 space-y-6">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <div className="flex items-start gap-2">
-              <Info size={20} className="text-blue-600 mt-0.5" />
-              <div>
-                <p className="font-medium text-blue-900">{jobTitle}</p>
-                <p className="text-sm text-blue-700">at {jobCompany}</p>
-              </div>
+          {loadingExisting ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 size={32} className="animate-spin text-blue-600" />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Resume
-            </label>
-            <select
-              value={resumeId}
-              onChange={(e) => setResumeId(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Select a resume (optional)</option>
-              {resumes.map((resume) => (
-                <option key={resume.id} value={resume.id}>
-                  {resume.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Cover Letter
-            </label>
-            <select
-              value={coverLetterId}
-              onChange={(e) => setCoverLetterId(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Select a cover letter (optional)</option>
-              {coverLetters.map((letter) => (
-                <option key={letter.id} value={letter.id}>
-                  {letter.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {qualityCheck && (
-            <div className={`border rounded-lg p-4 ${qualityCheck.canSubmit ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-              <div className="flex items-center gap-2">
-                {qualityCheck.canSubmit ? (
-                  <Check size={20} className="text-green-600" />
-                ) : (
-                  <AlertCircle size={20} className="text-red-600" />
-                )}
-                <div>
-                  <p className={`font-medium ${qualityCheck.canSubmit ? 'text-green-900' : 'text-red-900'}`}>
-                    Quality Score: {qualityCheck.qualityScore}/100
-                  </p>
-                  <p className={`text-sm ${qualityCheck.canSubmit ? 'text-green-700' : 'text-red-700'}`}>
-                    {qualityCheck.message}
-                  </p>
+          ) : (
+            <>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-start gap-2">
+                  <Info size={20} className="text-blue-600 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-blue-900">{jobTitle}</p>
+                    <p className="text-sm text-blue-700">at {jobCompany}</p>
+                    {existingSchedule && (
+                      <p className="text-xs text-blue-600 mt-1">
+                        Existing schedule found - update or cancel below
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
 
-          {checkingQuality && (
-            <div className="flex items-center gap-2 text-gray-600">
-              <Loader2 size={20} className="animate-spin" />
-              <span>Checking quality...</span>
-            </div>
-          )}
+              {currentQualityScore !== null && (
+                <div className={`border rounded-lg p-4 ${canSubmit ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                  <div className="flex items-center gap-2">
+                    {canSubmit ? (
+                      <Check size={20} className="text-green-600" />
+                    ) : (
+                      <AlertCircle size={20} className="text-red-600" />
+                    )}
+                    <div>
+                      <p className={`font-medium ${canSubmit ? 'text-green-900' : 'text-red-900'}`}>
+                        Quality Score: {currentQualityScore}/100
+                      </p>
+                      <p className={`text-sm ${canSubmit ? 'text-green-700' : 'text-red-700'}`}>
+                        {canSubmit
+                          ? `Score meets threshold of ${QUALITY_THRESHOLD}`
+                          : `Score is below threshold of ${QUALITY_THRESHOLD}. Improve your application materials before submitting.`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Scheduled Date & Time
-            </label>
-            <input
-              type="datetime-local"
-              value={scheduledTime}
-              onChange={(e) => setScheduledTime(e.target.value)}
-              min={minDateTime}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Best times: Tuesday-Thursday, 8:00 AM - 11:00 AM
-            </p>
-          </div>
+              {loadingQuality && (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 size={24} className="animate-spin text-blue-600" />
+                  <span className="ml-2 text-gray-600">Checking quality score...</span>
+                </div>
+              )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Notes (Optional)
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Add any notes about this submission..."
-            />
-          </div>
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex items-center gap-2">
-                <AlertCircle size={20} className="text-red-600" />
-                <p className="text-red-800">{error}</p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Scheduled Date & Time
+                </label>
+                <input
+                  type="datetime-local"
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  min={minDateTime}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Best times: Tuesday-Thursday, 8:00 AM - 11:00 AM
+                </p>
               </div>
-            </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Add any notes about this submission..."
+                />
+              </div>
+
+              {error && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle size={20} className="text-red-600" />
+                    <p className="text-red-800">{error}</p>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 
         <div className="flex items-center justify-between p-6 border-t bg-gray-50">
-          <Button
-            onClick={() => {
-              onClose();
-              resetForm();
-            }}
-            variant="outline"
-            disabled={loading}
-          >
-            Cancel
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => {
+                onClose();
+                resetForm();
+              }}
+              variant="outline"
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            {existingSchedule && (
+              <Button
+                onClick={handleCancel}
+                disabled={loading}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin mr-2" />
+                    Canceling...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} className="mr-2" />
+                    Cancel Schedule
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
           <div className="flex gap-3">
             <Button
               onClick={handleSchedule}
-              disabled={loading || !scheduledTime || (!resumeId && !coverLetterId)}
+              disabled={loading || !scheduledTime || loadingExisting}
               className="bg-blue-600 hover:bg-blue-700"
             >
               {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin mr-2" />
-                  Scheduling...
+                  {existingSchedule ? 'Updating...' : 'Scheduling...'}
                 </>
               ) : (
                 <>
                   <Calendar size={16} className="mr-2" />
-                  Schedule Reminder
+                  {existingSchedule ? 'Update Schedule' : 'Schedule Reminder'}
                 </>
               )}
             </Button>
             <Button
               onClick={handleSubmitNow}
-              disabled={loading || !qualityCheck?.canSubmit || (!resumeId && !coverLetterId)}
+              disabled={loading || !canSubmit || loadingExisting}
               className="bg-green-600 hover:bg-green-700"
+              title={!canSubmit ? `Quality score must be at least ${QUALITY_THRESHOLD} to submit` : ''}
             >
               {loading ? (
                 <>

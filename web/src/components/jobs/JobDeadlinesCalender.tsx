@@ -682,7 +682,8 @@ export default function JobDeadlinesCalendar() {
                       {selectedDateData.scheduledApplications.map(app => (
                         <div
                           key={app.id}
-                          className="p-3 border border-orange-200 rounded-lg hover:border-orange-300 hover:shadow-sm transition-all bg-orange-50"
+                          className="p-3 border border-orange-200 rounded-lg hover:border-orange-300 hover:shadow-sm transition-all bg-orange-50 cursor-pointer"
+                          onClick={() => router.push(`/jobs/${user?.uid}?jobId=${app.jobId}`)}
                         >
                           <h5 className="font-semibold text-gray-900 mb-1">{app.job?.title}</h5>
                           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
