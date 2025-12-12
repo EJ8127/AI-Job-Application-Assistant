@@ -385,6 +385,233 @@ export async function sendReferenceRequestEmail(
 }
 
 /**
+ * Send scheduled application notification
+ */
+export async function sendScheduledApplicationNotification(
+    email: string,
+    userName: string,
+    jobTitle: string,
+    company: string,
+    scheduledTime: Date,
+    success: boolean,
+    failureReason?: string
+): Promise<void> {
+    if (!process.env.EMAIL_HOST || !process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
+        console.warn('Email service not configured. Skipping email notification.');
+        return;
+    }
+
+    const appUrl = process.env.APP_URL || 'http://localhost:3000';
+    const formattedTime = new Date(scheduledTime).toLocaleString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        timeZoneName: 'short'
+    });
+
+    const subject = success
+        ? `✅ Your application to ${company} has been submitted!`
+        : `⚠️ Your scheduled application to ${company} needs attention`;
+
+    const statusHtml = success
+        ? `
+          <div style="background-color: #d1fae5; border-left: 4px solid #10b981; padding: 20px; margin: 20px 0; border-radius: 4px;">
+            <h2 style="color: #065f46; margin: 0 0 10px 0;">✅ Application Successfully Submitted</h2>
+            <p style="color: #047857; margin: 0;">Your application for <strong>${jobTitle}</strong> at <strong>${company}</strong> has been automatically submitted on your behalf.</p>
+          </div>
+        `
+        : `
+          <div style="background-color: #fee2e2; border-left: 4px solid #ef4444; padding: 20px; margin: 20px 0; border-radius: 4px;">
+            <h2 style="color: #991b1b; margin: 0 0 10px 0;">⚠️ Application Submission Failed</h2>
+            <p style="color: #b91c1c; margin: 0 0 10px 0;">Your scheduled application for <strong>${jobTitle}</strong> at <strong>${company}</strong> could not be submitted.</p>
+            ${failureReason ? `<p style="color: #7f1d1d; margin: 0;"><strong>Reason:</strong> ${failureReason}</p>` : ''}
+          </div>
+        `;
+
+    const mailOptions = {
+        from: process.env.EMAIL_FROM,
+        to: email,
+        subject,
+        html: `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .header {
+              background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+              color: white;
+              padding: 30px 20px;
+              text-align: center;
+              border-radius: 8px 8px 0 0;
+            }
+            .content { padding: 30px; background-color: #ffffff; }
+            .footer {
+              text-align: center;
+              padding: 20px;
+              font-size: 12px;
+              color: #666;
+              background-color: #f8fafc;
+              border-radius: 0 0 8px 8px;
+            }
+            .button {
+              display: inline-block;
+              padding: 12px 30px;
+              background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+              color: white;
+              text-decoration: none;
+              border-radius: 6px;
+              font-weight: bold;
+              margin: 15px 0;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>${success ? '🎉 Application Submitted' : '⚠️ Action Required'}</h1>
+            </div>
+            <div class="content">
+              <p>Hi ${userName},</p>
+              ${statusHtml}
+              <p><strong>Job Details:</strong></p>
+              <ul>
+                <li><strong>Position:</strong> ${jobTitle}</li>
+                <li><strong>Company:</strong> ${company}</li>
+                <li><strong>Scheduled Time:</strong> ${formattedTime}</li>
+              </ul>
+              ${success ? `
+                <p>Your application materials have been submitted successfully. You can track the status of this application in your dashboard.</p>
+              ` : `
+                <p>Please review your application and try submitting again, or contact support if you need assistance.</p>
+              `}
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${appUrl}/jobs" class="button">View Your Applications</a>
+              </div>
+            </div>
+            <div class="footer">
+              <p>This is an automated message from ATS for Candidates.</p>
+              <p>&copy; ${new Date().getFullYear()} ATS for Candidates. All rights reserved.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`Scheduled application notification sent to ${email}`);
+}
+
+/**
+ * Send application reminder notification
+ */
+export async function sendReminderNotification(
+    email: string,
+    userName: string,
+    title: string,
+    message: string,
+    jobTitle: string,
+    company: string
+): Promise<void> {
+    if (!process.env.EMAIL_HOST || !process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
+        console.warn('Email service not configured. Skipping email notification.');
+        return;
+    }
+
+    const appUrl = process.env.APP_URL || 'http://localhost:3000';
+
+    const mailOptions = {
+        from: process.env.EMAIL_FROM,
+        to: email,
+        subject: `🔔 Reminder: ${title}`,
+        html: `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .header {
+              background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+              color: white;
+              padding: 30px 20px;
+              text-align: center;
+              border-radius: 8px 8px 0 0;
+            }
+            .content { padding: 30px; background-color: #ffffff; }
+            .reminder-box {
+              background-color: #fef3c7;
+              border-left: 4px solid #f59e0b;
+              padding: 20px;
+              margin: 20px 0;
+              border-radius: 4px;
+            }
+            .job-info {
+              background-color: #f0f9ff;
+              padding: 15px;
+              border-radius: 4px;
+              margin: 15px 0;
+            }
+            .footer {
+              text-align: center;
+              padding: 20px;
+              font-size: 12px;
+              color: #666;
+              background-color: #f8fafc;
+              border-radius: 0 0 8px 8px;
+            }
+            .button {
+              display: inline-block;
+              padding: 12px 30px;
+              background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+              color: white;
+              text-decoration: none;
+              border-radius: 6px;
+              font-weight: bold;
+              margin: 15px 0;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>🔔 Application Reminder</h1>
+            </div>
+            <div class="content">
+              <p>Hi ${userName},</p>
+              <div class="reminder-box">
+                <h2 style="margin: 0 0 10px 0; color: #92400e;">${title}</h2>
+                ${message ? `<p style="margin: 0; color: #78350f;">${message}</p>` : ''}
+              </div>
+              <div class="job-info">
+                <p style="margin: 5px 0;"><strong>Position:</strong> ${jobTitle}</p>
+                <p style="margin: 5px 0;"><strong>Company:</strong> ${company}</p>
+              </div>
+              <p>Don't forget to take action on this application!</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${appUrl}/jobs" class="button">View Application</a>
+              </div>
+            </div>
+            <div class="footer">
+              <p>This is an automated reminder from ATS for Candidates.</p>
+              <p>&copy; ${new Date().getFullYear()} ATS for Candidates. All rights reserved.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `,
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`Reminder notification sent to ${email}`);
+}
+
+/**
  * Verify email configuration on startup
  */
 export async function verifyEmailConfig(): Promise<boolean> {

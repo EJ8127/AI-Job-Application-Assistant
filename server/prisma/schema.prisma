@@ -66,7 +66,7 @@ model UserProfile {
   referralRequests            ReferralRequest[]
   relationship_reminders      relationship_reminders[]
   salaryOffers                SalaryOffer[]
-  scheduled_applications      scheduled_applications[]
+  scheduledApplications       ScheduledApplications[]
   sharedJobs                  SharedJobOpportunity[]
   skills                      Skill[]
   skills_gap_analysis         skills_gap_analysis[]
@@ -269,7 +269,7 @@ model JobOpportunity {
   reference_requests          reference_requests[]
   referralRequests            ReferralRequest[]
   salaryOffers                SalaryOffer[]
-  scheduled_applications      scheduled_applications[]
+  scheduledApplications       ScheduledApplications[]
   sharedWith                  SharedJobOpportunity[]
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
@@ -330,7 +330,7 @@ model Resume {
   jobsUsedIn                  JobOpportunity[]
   versions                    ResumeVersion[]
   template                    ResumeTemplate           @relation(fields: [templateId], references: [id], onUpdate: NoAction)
-  scheduled_applications      scheduled_applications[]
+  scheduledApplications       ScheduledApplications[]
 
   @@index([templateId], map: "idx_resumes_template_id")
   @@index([userId, isDefault], map: "idx_resumes_user_default")
@@ -390,9 +390,9 @@ model cover_letters {
   is_archived                 Boolean                  @default(false)
   applicationMaterials        ApplicationMaterial[]    @relation("CoverLetterMaterials")
   versions                    CoverLetterVersion[]
-  job_opportunity             JobOpportunity?          @relation(fields: [job_id], references: [id], onUpdate: NoAction)
-  jobsUsedIn                  JobOpportunity[]         @relation("JobCoverLetter")
-  scheduled_applications      scheduled_applications[]
+  job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
+  jobsUsedIn                  JobOpportunity[]        @relation("JobCoverLetter")
+  scheduledApplications       ScheduledApplications[]
 
   @@index([job_id], map: "idx_cover_letters_job_id")
   @@index([user_id], map: "idx_cover_letters_user_id")
@@ -1648,7 +1648,7 @@ model TrackedEmail {
   @@map("tracked_emails")
 }
 
-model scheduled_applications {
+model ScheduledApplications {
   id                    String                       @id @default(dbgenerated("uuid_generate_v4()"))
   user_id               String
   job_id                String

@@ -52,7 +52,7 @@ export default function GitHubConnect({ userId, onConnectionChange }: GitHubConn
 
     try {
       setLoading(true);
-      const profile = await apiClient.fetch(`/user-profiles/${user.uid}`);
+      const profile: any = await apiClient.fetch(`/user-profiles/${user.uid}`);
       const connected = !!profile.githubUsername;
       setIsConnected(connected);
       setUsername(profile.githubUsername || null);
