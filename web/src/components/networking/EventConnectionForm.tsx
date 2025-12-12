@@ -145,7 +145,7 @@ export default function EventConnectionForm({
                             <Label htmlFor="contactName">Name</Label>
                             <Input
                                 id="contactName"
-                                value={formData.contactName}
+                                value={formData.contactName || ""}
                                 onChange={(e) =>
                                     setFormData({ ...formData, contactName: e.target.value })
                                 }
@@ -156,7 +156,7 @@ export default function EventConnectionForm({
                             <Input
                                 id="contactEmail"
                                 type="email"
-                                value={formData.contactEmail}
+                                value={formData.contactEmail || ""}
                                 onChange={(e) =>
                                     setFormData({ ...formData, contactEmail: e.target.value })
                                 }
@@ -169,7 +169,7 @@ export default function EventConnectionForm({
                             <Label htmlFor="contactCompany">Company</Label>
                             <Input
                                 id="contactCompany"
-                                value={formData.contactCompany}
+                                value={formData.contactCompany || ""}
                                 onChange={(e) =>
                                     setFormData({ ...formData, contactCompany: e.target.value })
                                 }
@@ -179,7 +179,7 @@ export default function EventConnectionForm({
                             <Label htmlFor="contactRole">Role</Label>
                             <Input
                                 id="contactRole"
-                                value={formData.contactRole}
+                                value={formData.contactRole || ""}
                                 onChange={(e) =>
                                     setFormData({ ...formData, contactRole: e.target.value })
                                 }
@@ -191,7 +191,7 @@ export default function EventConnectionForm({
                         <Label htmlFor="notes">Notes</Label>
                         <Textarea
                             id="notes"
-                            value={formData.notes}
+                            value={formData.notes || ""}
                             onChange={(e) =>
                                 setFormData({ ...formData, notes: e.target.value })
                             }
@@ -204,7 +204,7 @@ export default function EventConnectionForm({
                         <Input
                             id="followUpDate"
                             type="date"
-                            value={formData.followUpDate}
+                            value={formData.followUpDate || ""}
                             onChange={(e) =>
                                 setFormData({ ...formData, followUpDate: e.target.value })
                             }

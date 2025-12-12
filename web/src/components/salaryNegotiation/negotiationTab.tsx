@@ -26,7 +26,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
   };
 
   const handleRemoveField = (field: string, index: number) => {
-    const newArray = form[field].filter((_, i) => i !== index);
+    const newArray = form[field].filter((_: any, i: number) => i !== index);
     setForm({
       ...form,
       [field]: newArray.length > 0 ? newArray : ['']
@@ -289,11 +289,11 @@ const TalkingPointsTab = ({ marketData }: any) => {
             
             {expanded.strengths && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.strengths.map((strength, idx) => (
+                {talkingPoints.strengths.map((strength: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4 bg-green-50">
                     <h4 className="font-semibold text-green-900 mb-3">{strength.category}</h4>
                     <ul className="space-y-2">
-                      {strength.points.map((point, pIdx) => (
+                      {strength.points.map((point: any, pIdx: number) => (
                         <li key={pIdx} className="flex items-start gap-2">
                           <span className="text-green-600 mt-1">•</span>
                           <span className="text-gray-700">{point}</span>
@@ -320,7 +320,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
             
             {expanded.scripts && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.scripts.map((script, idx) => (
+                {talkingPoints.scripts.map((script: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4">
                     <h4 className="font-semibold text-blue-900 mb-2">{script.scenario}</h4>
                     <p className="text-gray-700 italic bg-blue-50 p-4 rounded border border-blue-100">
@@ -346,7 +346,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
             
             {expanded.timing && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.timingStrategies.map((timing, idx) => (
+                {talkingPoints.timingStrategies.map((timing: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4">
                     <h4 className="font-semibold text-purple-900 mb-2">{timing.phase}</h4>
                     <p className="text-gray-700 mb-2"><strong>Strategy:</strong> {timing.strategy}</p>

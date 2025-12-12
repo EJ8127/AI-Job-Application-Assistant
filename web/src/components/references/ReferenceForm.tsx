@@ -365,7 +365,7 @@ export default function ReferenceForm({
                         </div>
                         {formData.bestFor.length > 0 && (
                             <div className="flex flex-wrap gap-2 mt-2">
-                                {formData.bestFor.map((item) => (
+                                {formData.bestFor.map((item: string) => (
                                     <Badge key={item} variant="secondary">
                                         {item}
                                         <button

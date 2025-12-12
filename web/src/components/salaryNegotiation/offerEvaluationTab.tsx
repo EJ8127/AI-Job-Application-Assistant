@@ -354,7 +354,7 @@ const OfferEvaluationTab = () => {
                 <div>
                   <h4 className="font-semibold mb-2">Key Considerations</h4>
                   <ul className="space-y-2">
-                    {evaluation.analysis.considerations.map((consideration, idx) => (
+                    {evaluation.analysis.considerations.map((consideration: any, idx: number) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-purple-600 mt-1">•</span>
                         <span className="text-gray-700">{consideration}</span>

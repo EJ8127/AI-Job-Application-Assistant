@@ -246,7 +246,7 @@ const SalaryNegotiationDashboard = () => {
               <div className="p-6">
                 <h3 className="text-lg font-semibold mb-4">Compensation Factors</h3>
                 <div className="space-y-3">
-                  {localMarketData.factors.map((factor, idx) => (
+                  {localMarketData.factors.map((factor: any, idx: number) => (
                     <div key={idx} className="border rounded-lg p-4">
                       <div className="flex items-start justify-between mb-2">
                         <h4 className="font-semibold">{factor.factor}</h4>
@@ -264,7 +264,7 @@ const SalaryNegotiationDashboard = () => {
             <div className="bg-white rounded-lg border shadow-sm p-6">
               <h3 className="text-lg font-semibold mb-4">Comparable Roles</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {localMarketData.comparableRoles.map((role, idx) => (
+                {localMarketData.comparableRoles.map((role: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4 bg-gray-50">
                     <h4 className="font-semibold mb-2">{role.title}</h4>
                     <p className="text-lg font-bold text-blue-600">{role.salaryRange}</p>

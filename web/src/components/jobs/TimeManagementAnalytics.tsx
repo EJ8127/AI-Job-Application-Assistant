@@ -109,7 +109,7 @@ export default function TimeManagementAnalyticsComponent() {
   const loadJobs = async () => {
     if (!user?.uid) return;
     try {
-      const jobsData = await getJobOpportunitiesByUserId(user.uid);
+      const jobsData: any = await getJobOpportunitiesByUserId(user.uid);
       setJobs(jobsData.map((job: any) => ({
         id: job.id,
         title: job.title,
