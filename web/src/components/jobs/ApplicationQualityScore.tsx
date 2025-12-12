@@ -163,7 +163,9 @@ export function ApplicationQualityScore({
       setCached(result.cached);
 
       if (onScoreUpdate) {
-        onScoreUpdate(result.data.applicationQualityScore);
+        const score = result.data.application_quality_score || result.data.applicationQualityScore;
+        console.log('ApplicationQualityScore - calling onScoreUpdate with score:', score);
+        onScoreUpdate(score);
       }
     } catch (err: any) {
       setError(err.message || "Failed to analyze application quality");

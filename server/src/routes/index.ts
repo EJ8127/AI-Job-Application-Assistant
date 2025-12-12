@@ -39,6 +39,7 @@ import blsBenchmarksRoutes from './blsBenchmarks.routes';
 import gmailRoutes from './gmail.routes';
 import githubRoutes from './github.routes';
 import repositoryRoutes from './repository.routes';
+import scheduledApplicationRoutes from './scheduledApplication.routes';
 
 const router = Router();
 
@@ -87,6 +88,9 @@ router.use("/team-invitations", teamInvitationRoutes);
 
 // A/B Testing routes
 router.use("/ab-tests", abTestRoutes);
+
+// Scheduled Applications and Reminders
+router.use("/", scheduledApplicationRoutes);
 
 export default router;
 
