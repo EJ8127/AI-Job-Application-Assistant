@@ -218,7 +218,7 @@ export const linkedinAuth = async (
     res.cookie("linkedin_oauth_state", state, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? "strict" : "lax",
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 10 * 60 * 1000,
     });
 
