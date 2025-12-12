@@ -393,7 +393,7 @@ const CounterOfferTab = ({ marketData }: any) => {
                   If they can't meet your full counteroffer, consider negotiating these alternatives:
                 </p>
                 <div className="space-y-3">
-                  {strategy.alternativeRequests.map((request, idx) => (
+                  {strategy.alternativeRequests.map((request: any, idx: number) => (
                     <div key={idx} className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <span className="text-blue-600 font-bold mt-0.5">{idx + 1}.</span>
                       <span className="text-gray-700">{request}</span>
