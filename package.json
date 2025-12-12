@@ -1,5 +1,22 @@
 {
+  "name": "ats-candidates",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync:env": "bash scripts/sync-env.sh",
+    "dev:backend": "cd server && npm run dev",
+    "dev:frontend": "cd web && npm run dev",
+    "build:backend": "cd server && npm run build",
+    "build:frontend": "cd web && npm run build",
+    "validate:env": "ts-node scripts/validate-env.ts",
+    "db:setup": "./scripts/setup-production-db.sh"
+  },
   "dependencies": {
+    "dotenv": "^17.2.3",
     "sonner": "^2.0.7"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.3"
   }
 }

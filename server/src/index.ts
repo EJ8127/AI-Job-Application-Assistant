@@ -1,7 +1,8 @@
 import app from './app';
 import prisma from './config/database';
+import { env } from './config/environment';
 
-const PORT = process.env.PORT || 5000;
+const PORT = env.PORT;
 
 const startServer = async () => {
   try {
