@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "sync:env": "./scripts/sync-env.sh",
+    "sync:env": "bash scripts/sync-env.sh",
     "dev:backend": "cd server && npm run dev",
     "dev:frontend": "cd web && npm run dev",
     "build:backend": "cd server && npm run build",
@@ -12,6 +12,7 @@
     "db:setup": "./scripts/setup-production-db.sh"
   },
   "dependencies": {
+    "dotenv": "^17.2.3",
     "sonner": "^2.0.7"
   },
   "devDependencies": {

@@ -80,11 +80,11 @@ echo "🌐 Frontend (web/.env.local)..."
   echo "# Auto-generated from $ROOT_ENV on $(date)"
   echo "# DO NOT EDIT MANUALLY - Run 'npm run sync:env $ENV' to update"
   echo ""
-  grep -v "^#" "$ROOT_ENV" | grep "^NEXT_PUBLIC_" || true
+  grep -v "^#" "$ROOT_ENV" | grep -E "^(NEXT_PUBLIC_|LINKEDIN_CLIENT_ID|LINKEDIN_CLIENT_SECRET)" || true
 } > web/.env.local
 
 # Count frontend variables
-FRONTEND_COUNT=$(grep -c "^NEXT_PUBLIC_" web/.env.local || echo "0")
+FRONTEND_COUNT=$(grep -cE "^(NEXT_PUBLIC_|LINKEDIN_CLIENT_ID|LINKEDIN_CLIENT_SECRET)" web/.env.local || echo "0")
 echo -e "${GREEN}✅ Synced $FRONTEND_COUNT frontend variables to web/.env.local${NC}"
 
 echo ""
