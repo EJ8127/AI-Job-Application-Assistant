@@ -360,7 +360,7 @@ const loadAllData = async () => {
                   <Award className="text-green-600" size={32} />
                 </div>
                 <div className="mt-2 flex items-center gap-1 text-xs text-gray-500">
-                  {overview.conversionFunnel.offer} offers received
+                  {overview?.conversionFunnel?.offer} offers received
                 </div>
               </CardContent>
             </Card>
@@ -402,12 +402,12 @@ const loadAllData = async () => {
             <CardContent>
               <div className="space-y-4">
                 {[
-                  { label: 'Interested', value: overview.conversionFunnel.interested, color: 'bg-blue-500', rate: null },
-                  { label: 'Applied', value: overview.conversionFunnel.applied, color: 'bg-blue-600' },
-                  { label: 'Phone Screen', value: overview.conversionFunnel.phoneScreen, color: 'bg-purple-500'},
-                  { label: 'Interview', value: overview.conversionFunnel.interview, color: 'bg-purple-600'},
-                  { label: 'Offer', value: overview.conversionFunnel.offer, color: 'bg-green-500'},
-                  { label: 'Rejected', value: overview.conversionFunnel.rejected, color: 'bg-red-500'}
+                  { label: 'Interested', value: overview?.conversionFunnel?.interested, color: 'bg-blue-500', rate: null },
+                  { label: 'Applied', value: overview?.conversionFunnel?.applied, color: 'bg-blue-600' },
+                  { label: 'Phone Screen', value: overview?.conversionFunnel?.phoneScreen, color: 'bg-purple-500'},
+                  { label: 'Interview', value: overview?.conversionFunnel?.interview, color: 'bg-purple-600'},
+                  { label: 'Offer', value: overview?.conversionFunnel?.offer, color: 'bg-green-500'},
+                  { label: 'Rejected', value: overview?.conversionFunnel?.rejected, color: 'bg-red-500'}
                 ].map((stage, index) => (
                   <div key={index} className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -471,7 +471,7 @@ const loadAllData = async () => {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                {getTrendIcon(trends.improvementTrend)}
+                {getTrendIcon(trends?.improvementTrend)}
                 <div>
                   <p className="text-sm text-gray-600">Performance Trend</p>
                   <p className="text-lg font-semibold capitalize">{trends?.improvementTrend}</p>
@@ -487,7 +487,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={trends.timeSeriesData}>
+                <LineChart data={trends?.timeSeriesData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="period" />
                   <YAxis />
@@ -508,7 +508,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={250}>
-                <AreaChart data={trends.timeSeriesData}>
+                <AreaChart data={trends?.timeSeriesData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="period" />
                   <YAxis />
@@ -538,7 +538,7 @@ const loadAllData = async () => {
               </ResponsiveContainer>
 
               <div className="mt-4 space-y-2">
-                {trends.industryPerformance.map((industry, index) => (
+                {trends?.industryPerformance?.map((industry, index) => (
                   <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                     <span className="font-medium text-gray-900">{industry.industry}</span>
                     <div className="flex items-center gap-4">
@@ -563,7 +563,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={formatAnalysis.formatBreakdown}>
+                <BarChart data={formatAnalysis?.formatBreakdown}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="format" />
                   <YAxis />
@@ -575,7 +575,7 @@ const loadAllData = async () => {
               </ResponsiveContainer>
 
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {formatAnalysis.formatBreakdown.map((format, index) => (
+                {formatAnalysis?.formatBreakdown?.map((format, index) => (
                   <div key={index} className="border rounded-lg p-4">
                     <div className="flex items-center gap-2 mb-3">
                       {getFormatIcon(format.format)}
@@ -610,7 +610,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={formatAnalysis.companyTypeAnalysis}>
+                <BarChart data={formatAnalysis?.companyTypeAnalysis}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="companyType" />
                   <YAxis />
@@ -622,7 +622,7 @@ const loadAllData = async () => {
               </ResponsiveContainer>
 
               <div className="mt-4 space-y-2">
-                {formatAnalysis.companyTypeAnalysis.map((company, index) => (
+                {formatAnalysis?.companyTypeAnalysis?.map((company, index) => (
                   <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                     <span className="font-medium text-gray-900">{company.companyType}</span>
                     <div className="flex items-center gap-4">
@@ -768,12 +768,12 @@ const loadAllData = async () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-700">Your Success Rate</span>
-                    <span className="text-lg font-bold text-[#3bafba]">{insights.benchmarks.yourSuccessRate}%</span>
+                    <span className="text-lg font-bold text-[#3bafba]">{insights?.benchmarks?.yourSuccessRate}%</span>
                   </div>
                   <div className="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-[#3bafba]"
-                      style={{ width: `${insights.benchmarks.yourSuccessRate}%` }}
+                      style={{ width: `${insights?.benchmarks?.yourSuccessRate}%` }}
                     />
                   </div>
                 </div>
@@ -781,12 +781,12 @@ const loadAllData = async () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-700">Industry Average</span>
-                    <span className="text-lg font-bold text-gray-600">{insights.benchmarks.industryAverage}%</span>
+                    <span className="text-lg font-bold text-gray-600">{insights?.benchmarks?.industryAverage}%</span>
                   </div>
                   <div className="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-gray-400"
-                      style={{ width: `${insights.benchmarks.industryAverage}%` }}
+                      style={{ width: `${insights?.benchmarks?.industryAverage}%` }}
                     />
                   </div>
                 </div>
@@ -794,24 +794,24 @@ const loadAllData = async () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-700">Top Performers</span>
-                    <span className="text-lg font-bold text-green-600">{insights.benchmarks.topPerformers}%</span>
+                    <span className="text-lg font-bold text-green-600">{insights?.benchmarks?.topPerformers}%</span>
                   </div>
                   <div className="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-green-500"
-                      style={{ width: `${insights.benchmarks.topPerformers}%` }}
+                      style={{ width: `${insights?.benchmarks?.topPerformers}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              {insights.benchmarks.yourSuccessRate > insights.benchmarks.industryAverage && (
+              {insights?.benchmarks?.yourSuccessRate > insights?.benchmarks?.industryAverage && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
                   <CheckCircle2 className="text-green-600 shrink-0 mt-0.5" size={20} />
                   <div>
                     <p className="font-medium text-green-900">Above Industry Average!</p>
                     <p className="text-sm text-green-700 mt-1">
-                      You're performing {(insights.benchmarks.yourSuccessRate - insights.benchmarks.industryAverage).toFixed(1)}% better than the average candidate.
+                      You're performing {(insights?.benchmarks?.yourSuccessRate - insights?.benchmarks?.industryAverage).toFixed(1)}% better than the average candidate.
                     </p>
                   </div>
                 </div>
@@ -829,7 +829,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {insights.strengths.map((strength, index) => (
+                {insights?.strengths?.map((strength, index) => (
                   <div key={index} className="border-l-4 border-green-500 pl-4 py-3 bg-green-50 rounded-r-lg">
                     <h4 className="font-semibold text-gray-900 mb-1">{strength.area}</h4>
                     <p className="text-sm text-gray-700">{strength.evidence}</p>
@@ -849,7 +849,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {insights.improvements.map((improvement, index) => (
+                {insights?.improvements?.map((improvement, index) => (
                   <div key={index} className="border rounded-lg p-4 bg-gray-50">
                     <div className="flex items-start justify-between mb-2">
                       <h4 className="font-semibold text-gray-900">{improvement.area}</h4>
@@ -876,7 +876,7 @@ const loadAllData = async () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {insights.optimalStrategies.map((strategy, index) => (
+                {insights?.optimalStrategies?.map((strategy, index) => (
                   <div key={index} className="border-l-4 border-yellow-500 pl-4 py-3 bg-yellow-50 rounded-r-lg">
                     <h4 className="font-semibold text-gray-900 mb-2">{strategy.strategy}</h4>
                     <p className="text-sm text-gray-700">{strategy.reasoning}</p>

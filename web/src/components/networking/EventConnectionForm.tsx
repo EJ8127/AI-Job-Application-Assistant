@@ -95,7 +95,7 @@ export default function EventConnectionForm({
             if (connection) {
                 await networkingEventsApi.updateConnection(connection.id, submitData);
             } else {
-                await networkingEventsApi.addConnection(submitData);
+                await networkingEventsApi.addConnection(submitData as any);
             }
             onSuccess();
         } catch (error: any) {

@@ -53,7 +53,6 @@ export default function ReferralRequestForm({
     onSuccess,
     onCancel,
     existingRequest,
-    onUpdate,
 }: ReferralRequestFormProps) {
     const [loading, setLoading] = useState(false);
     const [generatingTemplate, setGeneratingTemplate] = useState(false);

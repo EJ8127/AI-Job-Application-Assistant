@@ -84,7 +84,6 @@ export default function ReferralSourcesSelector({
         // Convert null values to undefined to match PotentialReferralSource type
         const converted: PotentialReferralSource = {
             id: contact.id,
-            userId: contact.userId,
             fullName: contact.fullName,
             firstName: contact.firstName ?? undefined,
             lastName: contact.lastName ?? undefined,
@@ -96,7 +95,7 @@ export default function ReferralSourcesSelector({
             linkedinUrl: contact.linkedinUrl ?? undefined,
             relationshipType: contact.relationshipType ?? undefined,
             relationshipStrength: contact.relationshipStrength ?? undefined,
-            notes: contact.notes ?? undefined,
+            notes: (contact as any).notes ?? undefined,
             lastContactDate: contact.lastContactDate ?? undefined,
             nextFollowUpDate: contact.nextFollowUpDate ?? undefined,
             optimalTimingScore: contact.relationshipStrength || 50,

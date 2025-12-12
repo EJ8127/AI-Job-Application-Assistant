@@ -1411,10 +1411,10 @@ const [exportingComparison, setExportingComparison] = useState(false);
             jobId={selectedJob.id}
             jobTitle={selectedJob.title}
             company={selectedJob.company}
-            currentStatus={selectedJob.currentStatus || "interested"}
+            currentStatus={(selectedJob as any).currentStatus || "interested"}
             onStatusUpdate={(newStatus) => {
               // Update job status when user applies suggestion
-              updateJobOpportunity(selectedJob.id, { currentStatus: newStatus });
+              updateJobOpportunity(selectedJob.id, { currentStatus: newStatus } as any);
             }}
           />
         )}
@@ -1746,7 +1746,6 @@ const [exportingComparison, setExportingComparison] = useState(false);
                   setShowReferralForm(false);
                   setSelectedContactForReferral(null);
                 }}
-                onUpdate={() => setReferralRefreshTrigger(prev => prev + 1)}
               />
             )}
             {!showReferralSources && !showReferralForm && selectedJob && (
@@ -1754,7 +1753,6 @@ const [exportingComparison, setExportingComparison] = useState(false);
                 <ReferralTracking
                   jobId={selectedJob.id}
                   onRequestReferral={() => setShowReferralSources(true)}
-                  onUpdate={() => setReferralRefreshTrigger(prev => prev + 1)}
                 />
                 <ReferralAnalytics refreshTrigger={referralRefreshTrigger} />
               </>

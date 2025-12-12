@@ -42,7 +42,7 @@ const SalaryNegotiationDashboard = () => {
             roleTitle: form.roleTitle,
             location: form.location,
             yearsOfExperience: parseInt(form.yearsOfExperience),
-            companySize: form.companySize || undefined,
+            companySize: (form.companySize as any) || undefined,
             industry: form.industry || undefined,
             skills: skillsArray.length > 0 ? skillsArray : undefined
         });

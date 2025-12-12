@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
+import type {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
+import type {
   TrendingUp,
   TrendingDown,
   Brain,
@@ -22,7 +22,7 @@ import {
   Loader2,
   BarChart3
 } from 'lucide-react';
-import {
+import type {
   LineChart,
   Line,
   XAxis,
