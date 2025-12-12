@@ -12,6 +12,8 @@ import { getUserInterviews, InterviewWithJob } from '@/lib/interviews.api';
 import { getFollowUpReminders, type ProfessionalContact } from '@/lib/contacts.api';
 import { getReferralRequests, type ReferralRequest } from '@/lib/referralRequests.api';
 import { networkingEventsApi, type NetworkingEvent } from '@/lib/networkingEvents.api';
+import { getScheduledApplications } from '@/lib/scheduling.api';
+import { ScheduledApplication } from '@/types/scheduling.types';
 import { useRouter } from 'next/navigation';
 
 export default function JobDeadlinesCalendar() {
@@ -25,6 +27,7 @@ export default function JobDeadlinesCalendar() {
   const [contactReminders, setContactReminders] = useState<ProfessionalContact[]>([]);
   const [referralFollowUps, setReferralFollowUps] = useState<ReferralRequest[]>([]);
   const [networkingEvents, setNetworkingEvents] = useState<NetworkingEvent[]>([]);
+  const [scheduledApplications, setScheduledApplications] = useState<ScheduledApplication[]>([]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -63,6 +66,13 @@ export default function JobDeadlinesCalendar() {
           setNetworkingEvents(eventsData);
         } catch (error) {
           console.error('Failed to load networking events:', error);
+        }
+
+        try {
+          const scheduledData = await getScheduledApplications({ status: 'pending' });
+          setScheduledApplications(scheduledData);
+        } catch (error) {
+          console.error('Failed to load scheduled applications:', error);
         }
       } catch (error) {
         console.error('Failed to load data:', error);
@@ -200,6 +210,26 @@ export default function JobDeadlinesCalendar() {
     return map;
   }, [networkingEvents]);
 
+  const scheduledApplicationsByDate = useMemo(() => {
+    const map = new Map<string, ScheduledApplication[]>();
+    scheduledApplications.forEach(app => {
+      if (app.scheduledTime) {
+        const scheduledDate = new Date(app.scheduledTime);
+        const year = scheduledDate.getFullYear();
+        const month = String(scheduledDate.getMonth() + 1).padStart(2, '0');
+        const day = String(scheduledDate.getDate()).padStart(2, '0');
+        const dateKey = `${year}-${month}-${day}`;
+
+        if (!map.has(dateKey)) {
+          map.set(dateKey, []);
+        }
+        map.get(dateKey)!.push(app);
+      }
+    });
+
+    return map;
+  }, [scheduledApplications]);
+
 
 
   // Get jobs for a specific date
@@ -211,20 +241,22 @@ export default function JobDeadlinesCalendar() {
       contactReminders: contactRemindersByDate.get(dateStr) || [],
       referralFollowUps: referralFollowUpsByDate.get(dateStr) || [],
       networkingEvents: networkingEventsByDate.get(dateStr) || [],
+      scheduledApplications: scheduledApplicationsByDate.get(dateStr) || [],
     };
   };
 
   // Get jobs for selected date
   const selectedDateData = useMemo(() => {
-    if (!selectedDate) return { jobs: [], interviews: [], contactReminders: [], referralFollowUps: [], networkingEvents: [] };
+    if (!selectedDate) return { jobs: [], interviews: [], contactReminders: [], referralFollowUps: [], networkingEvents: [], scheduledApplications: [] };
     return {
       jobs: jobsByDate.get(selectedDate) || [],
       interviews: interviewsByDate.get(selectedDate) || [],
       contactReminders: contactRemindersByDate.get(selectedDate) || [],
       referralFollowUps: referralFollowUpsByDate.get(selectedDate) || [],
       networkingEvents: networkingEventsByDate.get(selectedDate) || [],
+      scheduledApplications: scheduledApplicationsByDate.get(selectedDate) || [],
     };
-  }, [selectedDate, jobsByDate, interviewsByDate, contactRemindersByDate, referralFollowUpsByDate, networkingEventsByDate]);
+  }, [selectedDate, jobsByDate, interviewsByDate, contactRemindersByDate, referralFollowUpsByDate, networkingEventsByDate, scheduledApplicationsByDate]);
 
   // Check if date is today
   const isToday = (day: number) => {
@@ -313,7 +345,7 @@ export default function JobDeadlinesCalendar() {
               {calendarDays.map((day, index) => {
                 if (typeof day !== 'number') return day;
 
-                const { jobs: dayJobs, interviews: dayInterviews, contactReminders: dayReminders, referralFollowUps: dayReferralFollowUps, networkingEvents: dayNetworkingEvents } = getDataForDate(day);
+                const { jobs: dayJobs, interviews: dayInterviews, contactReminders: dayReminders, referralFollowUps: dayReferralFollowUps, networkingEvents: dayNetworkingEvents, scheduledApplications: dayScheduledApps } = getDataForDate(day);
                 const dateStr = `${year}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const isSelected = selectedDate === dateStr;
                 const hasDeadlines = dayJobs.length > 0;
@@ -321,7 +353,8 @@ export default function JobDeadlinesCalendar() {
                 const hasContactReminders = dayReminders.length > 0;
                 const hasReferralFollowUps = dayReferralFollowUps.length > 0;
                 const hasNetworkingEvents = dayNetworkingEvents.length > 0;
-                const hasEvents = hasDeadlines || hasInterviews || hasContactReminders || hasReferralFollowUps || hasNetworkingEvents;
+                const hasScheduledApps = dayScheduledApps.length > 0;
+                const hasEvents = hasDeadlines || hasInterviews || hasContactReminders || hasReferralFollowUps || hasNetworkingEvents || hasScheduledApps;
                 const todayDate = isToday(day);
                 const pastDate = isPast(day);
 
@@ -381,6 +414,14 @@ export default function JobDeadlinesCalendar() {
                               }`}
                           />
                         ))}
+                        {/* Show scheduled application dots */}
+                        {dayScheduledApps.slice(0, 2).map((_, i) => (
+                          <div
+                            key={`scheduled-${i}`}
+                            className={`w-1.5 h-1.5 rounded-full ${pastDate ? 'bg-orange-400' : 'bg-orange-500'
+                              }`}
+                          />
+                        ))}
                       </div>
                     )}
                   </button>
@@ -418,6 +459,10 @@ export default function JobDeadlinesCalendar() {
                 <div className="w-1.5 h-1.5 rounded-full bg-yellow-500"></div>
                 <span>Networking Event</span>
               </div>
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                <span>Scheduled Submission</span>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -432,7 +477,7 @@ export default function JobDeadlinesCalendar() {
               <p className="text-gray-500 text-sm text-center py-8">
                 Click on a date to view deadlines and interviews
               </p>
-            ) : selectedDateData.jobs.length === 0 && selectedDateData.interviews.length === 0 && selectedDateData.contactReminders.length === 0 && selectedDateData.referralFollowUps.length === 0 && selectedDateData.networkingEvents.length === 0 ? (
+            ) : selectedDateData.jobs.length === 0 && selectedDateData.interviews.length === 0 && selectedDateData.contactReminders.length === 0 && selectedDateData.referralFollowUps.length === 0 && selectedDateData.networkingEvents.length === 0 && selectedDateData.scheduledApplications.length === 0 ? (
               <p className="text-gray-500 text-sm text-center py-8">
                 No events on this date
               </p>
@@ -619,6 +664,51 @@ export default function JobDeadlinesCalendar() {
                             <span className="px-2 py-0.5 bg-yellow-100 text-yellow-800 text-xs rounded-full capitalize">
                               {event.status}
                             </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Scheduled Applications Section */}
+                {selectedDateData.scheduledApplications.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-orange-500"></div>
+                      Scheduled Submissions ({selectedDateData.scheduledApplications.length})
+                    </h4>
+                    <div className="space-y-2">
+                      {selectedDateData.scheduledApplications.map(app => (
+                        <div
+                          key={app.id}
+                          className="p-3 border border-orange-200 rounded-lg hover:border-orange-300 hover:shadow-sm transition-all bg-orange-50 cursor-pointer"
+                          onClick={() => router.push(`/jobs/${user?.uid}?jobId=${app.jobId}`)}
+                        >
+                          <h5 className="font-semibold text-gray-900 mb-1">{app.job?.title}</h5>
+                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                            <Building2 size={14} />
+                            <span>{app.job?.company}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                            <Clock size={14} />
+                            <span>
+                              {new Date(app.scheduledTime).toLocaleTimeString('en-US', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                                hour12: true
+                              })}
+                            </span>
+                          </div>
+                          <div className="flex gap-2">
+                            <span className="px-2 py-0.5 bg-orange-100 text-orange-800 text-xs rounded-full capitalize">
+                              {app.status}
+                            </span>
+                            {app.lastQualityScore && (
+                              <span className={`px-2 py-0.5 text-xs rounded-full ${app.lastQualityScore >= 70 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                Score: {app.lastQualityScore}/100
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}
