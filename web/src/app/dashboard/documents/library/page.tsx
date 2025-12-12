@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { apiClient } from '@/lib/api';
-import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiClient } from "@/lib/api";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   FileText,
   Mail,
@@ -21,26 +21,26 @@ import {
   Trash2,
   MoreVertical,
   Calendar,
-  Tag
-} from 'lucide-react';
+  Tag,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { resumeApi } from '@/lib/resume.api';
-import { getCoverLettersByUserId } from '@/lib/coverLetter.api';
-import Link from 'next/link';
-import { format } from 'date-fns';
+} from "@/components/ui/select";
+import { resumeApi } from "@/lib/resume.api";
+import { getCoverLettersByUserId } from "@/lib/coverLetter.api";
+import Link from "next/link";
+import { format } from "date-fns";
 
 interface Resume {
   id: string;
@@ -48,10 +48,10 @@ interface Resume {
   isDefault: boolean;
   isArchived?: boolean;
   currentVersion?: number;
-  createdAt: string;
+  createdAt?: string;
   lastModified: string;
   template: {
-    id: string;
+    id?: string;
     name: string;
     type: string;
   };
@@ -76,9 +76,11 @@ export default function DocumentLibraryPage() {
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'active' | 'archived'>('all');
-  const [sortBy, setSortBy] = useState<'date' | 'name'>('date');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterType, setFilterType] = useState<"all" | "active" | "archived">(
+    "all"
+  );
+  const [sortBy, setSortBy] = useState<"date" | "name">("date");
 
   useEffect(() => {
     if (user) {
@@ -96,13 +98,24 @@ export default function DocumentLibraryPage() {
 
       // Fetch cover letters
       if (user?.uid) {
-        const coverLetterResponse = await getCoverLettersByUserId(user.uid);
+        const coverLetterResponse = (await getCoverLettersByUserId(
+          user.uid
+        )) as any[] | { data: any[] };
+        // API returns { success: true, data: [...] } or possibly just an array
+        let coverLetterData: any[] = [];
+        if (Array.isArray(coverLetterResponse)) {
+          coverLetterData = coverLetterResponse;
+        } else if (
+          coverLetterResponse?.data &&
+          Array.isArray(coverLetterResponse.data)
+        ) {
+          coverLetterData = coverLetterResponse.data;
+        }
         // API returns { success: true, data: [...] }
-        const coverLetterData = coverLetterResponse?.data || coverLetterResponse || [];
         setCoverLetters(Array.isArray(coverLetterData) ? coverLetterData : []);
       }
     } catch (error) {
-      console.error('Error fetching documents:', error);
+      console.error("Error fetching documents:", error);
     } finally {
       setLoading(false);
     }
@@ -110,57 +123,74 @@ export default function DocumentLibraryPage() {
 
   const handleArchiveResume = async (id: string) => {
     try {
-      await apiClient.fetch(`/resumes/${id}/archive`, { method: 'PATCH' });
+      await apiClient.fetch(`/resumes/${id}/archive`, { method: "PATCH" });
       await fetchDocuments();
     } catch (error) {
-      console.error('Error archiving resume:', error);
+      console.error("Error archiving resume:", error);
     }
   };
 
   const handleUnarchiveResume = async (id: string) => {
     try {
-      await apiClient.fetch(`/resumes/${id}/unarchive`, { method: 'PATCH' });
+      await apiClient.fetch(`/resumes/${id}/unarchive`, { method: "PATCH" });
       await fetchDocuments();
     } catch (error) {
-      console.error('Error unarchiving resume:', error);
+      console.error("Error unarchiving resume:", error);
     }
   };
 
   const handleArchiveCoverLetter = async (id: string) => {
     try {
-      await apiClient.fetch(`/cover-letters/${id}/archive`, { method: 'PATCH' });
+      await apiClient.fetch(`/cover-letters/${id}/archive`, {
+        method: "PATCH",
+      });
       await fetchDocuments();
     } catch (error) {
-      console.error('Error archiving cover letter:', error);
+      console.error("Error archiving cover letter:", error);
     }
   };
 
   const handleUnarchiveCoverLetter = async (id: string) => {
     try {
-      await apiClient.fetch(`/cover-letters/${id}/unarchive`, { method: 'PATCH' });
+      await apiClient.fetch(`/cover-letters/${id}/unarchive`, {
+        method: "PATCH",
+      });
       await fetchDocuments();
     } catch (error) {
-      console.error('Error unarchiving cover letter:', error);
+      console.error("Error unarchiving cover letter:", error);
     }
   };
 
-  const filterAndSortDocuments = <T extends { name?: string; title?: string; isArchived?: boolean; is_archived?: boolean; lastModified?: string; updated_at?: string }>(
+  const filterAndSortDocuments = <
+    T extends {
+      name?: string;
+      title?: string;
+      isArchived?: boolean;
+      is_archived?: boolean;
+      lastModified?: string;
+      updated_at?: string;
+    }
+  >(
     docs: T[]
   ): T[] => {
     let filtered = docs.filter((doc) => {
-      const name = doc.name || doc.title || '';
-      const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase());
+      const name = doc.name || doc.title || "";
+      const matchesSearch = name
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase());
 
-      if (filterType === 'all') return matchesSearch;
-      if (filterType === 'active') return matchesSearch && !doc.isArchived && !doc.is_archived;
-      if (filterType === 'archived') return matchesSearch && (doc.isArchived || doc.is_archived);
+      if (filterType === "all") return matchesSearch;
+      if (filterType === "active")
+        return matchesSearch && !doc.isArchived && !doc.is_archived;
+      if (filterType === "archived")
+        return matchesSearch && (doc.isArchived || doc.is_archived);
       return matchesSearch;
     });
 
-    if (sortBy === 'name') {
+    if (sortBy === "name") {
       filtered.sort((a, b) => {
-        const nameA = a.name || a.title || '';
-        const nameB = b.name || b.title || '';
+        const nameA = a.name || a.title || "";
+        const nameB = b.name || b.title || "";
         return nameA.localeCompare(nameB);
       });
     } else {
@@ -178,8 +208,12 @@ export default function DocumentLibraryPage() {
   const filteredCoverLetters = filterAndSortDocuments(coverLetters);
 
   const totalDocuments = resumes.length + coverLetters.length;
-  const activeDocuments = resumes.filter(r => !r.isArchived).length + coverLetters.filter(c => !c.is_archived).length;
-  const archivedDocuments = resumes.filter(r => r.isArchived).length + coverLetters.filter(c => c.is_archived).length;
+  const activeDocuments =
+    resumes.filter((r) => !r.isArchived).length +
+    coverLetters.filter((c) => !c.is_archived).length;
+  const archivedDocuments =
+    resumes.filter((r) => r.isArchived).length +
+    coverLetters.filter((c) => c.is_archived).length;
 
   if (loading) {
     return (
@@ -261,7 +295,12 @@ export default function DocumentLibraryPage() {
             className="pl-10"
           />
         </div>
-        <Select value={filterType} onValueChange={(value: 'all' | 'active' | 'archived') => setFilterType(value)}>
+        <Select
+          value={filterType}
+          onValueChange={(value: "all" | "active" | "archived") =>
+            setFilterType(value)
+          }
+        >
           <SelectTrigger className="w-[150px]">
             <Filter className="h-4 w-4 mr-2" />
             <SelectValue placeholder="Filter" />
@@ -272,7 +311,10 @@ export default function DocumentLibraryPage() {
             <SelectItem value="archived">Archived</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={sortBy} onValueChange={(value: 'date' | 'name') => setSortBy(value)}>
+        <Select
+          value={sortBy}
+          onValueChange={(value: "date" | "name") => setSortBy(value)}
+        >
           <SelectTrigger className="w-[150px]">
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
@@ -287,18 +329,27 @@ export default function DocumentLibraryPage() {
       <Tabs defaultValue="all" className="w-full">
         <TabsList>
           <TabsTrigger value="all">All Documents</TabsTrigger>
-          <TabsTrigger value="resumes">Resumes ({filteredResumes.length})</TabsTrigger>
-          <TabsTrigger value="cover-letters">Cover Letters ({filteredCoverLetters.length})</TabsTrigger>
+          <TabsTrigger value="resumes">
+            Resumes ({filteredResumes.length})
+          </TabsTrigger>
+          <TabsTrigger value="cover-letters">
+            Cover Letters ({filteredCoverLetters.length})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-6">
           <div className="space-y-4">
-            {filteredResumes.length === 0 && filteredCoverLetters.length === 0 ? (
+            {filteredResumes.length === 0 &&
+            filteredCoverLetters.length === 0 ? (
               <Card>
                 <CardContent className="py-12 text-center">
                   <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900">No documents found</h3>
-                  <p className="text-gray-500 mt-1">Create a resume or cover letter to get started</p>
+                  <h3 className="text-lg font-medium text-gray-900">
+                    No documents found
+                  </h3>
+                  <p className="text-gray-500 mt-1">
+                    Create a resume or cover letter to get started
+                  </p>
                 </CardContent>
               </Card>
             ) : (
@@ -343,9 +394,14 @@ export default function DocumentLibraryPage() {
               <Card>
                 <CardContent className="py-12 text-center">
                   <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900">No resumes found</h3>
+                  <h3 className="text-lg font-medium text-gray-900">
+                    No resumes found
+                  </h3>
                   <p className="text-gray-500 mt-1">
-                    <Link href="/dashboard/resumes" className="text-blue-600 hover:underline">
+                    <Link
+                      href="/dashboard/resumes"
+                      className="text-blue-600 hover:underline"
+                    >
                       Create a resume
                     </Link>
                   </p>
@@ -377,9 +433,14 @@ export default function DocumentLibraryPage() {
               <Card>
                 <CardContent className="py-12 text-center">
                   <Mail className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900">No cover letters found</h3>
+                  <h3 className="text-lg font-medium text-gray-900">
+                    No cover letters found
+                  </h3>
                   <p className="text-gray-500 mt-1">
-                    <Link href="/cover-letters" className="text-blue-600 hover:underline">
+                    <Link
+                      href="/cover-letters"
+                      className="text-blue-600 hover:underline"
+                    >
                       Create a cover letter
                     </Link>
                   </p>
@@ -409,7 +470,7 @@ export default function DocumentLibraryPage() {
 }
 
 interface DocumentCardProps {
-  type: 'resume' | 'cover-letter';
+  type: "resume" | "cover-letter";
   id: string;
   name: string;
   isArchived?: boolean;
@@ -439,22 +500,36 @@ function DocumentCard({
   onArchive,
   onUnarchive,
 }: DocumentCardProps) {
-  const editUrl = type === 'resume'
-    ? `/dashboard/resumes/${id}/edit`
-    : `/cover-letters?edit=${id}`;
+  const editUrl =
+    type === "resume"
+      ? `/dashboard/resumes/${id}/edit`
+      : `/cover-letters?edit=${id}`;
 
-  const viewUrl = type === 'resume'
-    ? `/dashboard/resumes/${id}`
-    : `/cover-letters?view=${id}`;
+  const viewUrl =
+    type === "resume"
+      ? `/dashboard/resumes/${id}`
+      : `/cover-letters?view=${id}`;
 
   return (
-    <Card className={`transition-all hover:shadow-md ${isArchived ? 'opacity-60 bg-gray-50' : ''}`}>
+    <Card
+      className={`transition-all hover:shadow-md ${
+        isArchived ? "opacity-60 bg-gray-50" : ""
+      }`}
+    >
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className={`p-2 rounded-lg ${type === 'resume' ? 'bg-blue-100' : 'bg-purple-100'}`}>
-              {type === 'resume' ? (
-                <FileText className={`h-5 w-5 ${type === 'resume' ? 'text-blue-600' : 'text-purple-600'}`} />
+            <div
+              className={`p-2 rounded-lg ${
+                type === "resume" ? "bg-blue-100" : "bg-purple-100"
+              }`}
+            >
+              {type === "resume" ? (
+                <FileText
+                  className={`h-5 w-5 ${
+                    type === "resume" ? "text-blue-600" : "text-purple-600"
+                  }`}
+                />
               ) : (
                 <Mail className="h-5 w-5 text-purple-600" />
               )}
@@ -463,13 +538,19 @@ function DocumentCard({
               <div className="flex items-center gap-2">
                 <h3 className="font-medium text-gray-900">{name}</h3>
                 {isDefault && (
-                  <Badge variant="secondary" className="text-xs">Default</Badge>
+                  <Badge variant="secondary" className="text-xs">
+                    Default
+                  </Badge>
                 )}
                 {isArchived && (
-                  <Badge variant="outline" className="text-xs">Archived</Badge>
+                  <Badge variant="outline" className="text-xs">
+                    Archived
+                  </Badge>
                 )}
                 {version && version > 1 && (
-                  <Badge variant="outline" className="text-xs">v{version}</Badge>
+                  <Badge variant="outline" className="text-xs">
+                    v{version}
+                  </Badge>
                 )}
               </div>
               <div className="flex items-center gap-3 mt-1 text-sm text-gray-500">
@@ -488,7 +569,7 @@ function DocumentCard({
                 {lastModified && (
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {format(new Date(lastModified), 'MMM d, yyyy')}
+                    {format(new Date(lastModified), "MMM d, yyyy")}
                   </span>
                 )}
               </div>

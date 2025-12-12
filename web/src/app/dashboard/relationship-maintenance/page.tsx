@@ -250,10 +250,10 @@ export default function RelationshipMaintenancePage() {
                 case 'follow_up':
                     result = await generateRelationshipCheckIn({
                         contactName: contact.fullName,
-                        contactCompany: contact.company,
-                        contactJobTitle: contact.jobTitle,
-                        relationshipStrength: contact.relationshipStrength,
-                        lastContactDate: contact.lastContactDate,
+                        contactCompany: contact.company || undefined,
+                        contactJobTitle: contact.jobTitle || undefined,
+                        relationshipStrength: contact.relationshipStrength || undefined,
+                        lastContactDate: contact.lastContactDate || undefined,
                     });
                     break;
                 case 'congratulations':
@@ -266,7 +266,7 @@ export default function RelationshipMaintenancePage() {
                     }
                     result = await generateCongratulationsMessage({
                         contactName: contact.fullName,
-                        contactCompany: contact.company,
+                        contactCompany: contact.company || undefined,
                         achievement: achievementInput,
                     });
                     break;
@@ -278,8 +278,8 @@ export default function RelationshipMaintenancePage() {
                     }
                     result = await generateIndustryNewsMessage({
                         contactName: contact.fullName,
-                        contactCompany: contact.company,
-                        contactIndustry: contact.industry,
+                        contactCompany: contact.company || undefined,
+                        contactIndustry: contact.industry || undefined,
                         newsItem: newsItemInput,
                     });
                     break;
@@ -291,7 +291,7 @@ export default function RelationshipMaintenancePage() {
                     }
                     result = await generateThankYouMessage({
                         contactName: contact.fullName,
-                        contactCompany: contact.company,
+                        contactCompany: contact.company || undefined,
                         reason: thankYouReasonInput,
                     });
                     break;
@@ -299,10 +299,10 @@ export default function RelationshipMaintenancePage() {
                     // For custom types, use check-in as the default template
                     result = await generateRelationshipCheckIn({
                         contactName: contact.fullName,
-                        contactCompany: contact.company,
-                        contactJobTitle: contact.jobTitle,
-                        relationshipStrength: contact.relationshipStrength,
-                        lastContactDate: contact.lastContactDate,
+                        contactCompany: contact.company || undefined,
+                        contactJobTitle: contact.jobTitle || undefined,
+                        relationshipStrength: contact.relationshipStrength || undefined,
+                        lastContactDate: contact.lastContactDate || undefined,
                     });
                     break;
             }
@@ -331,11 +331,11 @@ export default function RelationshipMaintenancePage() {
         try {
             const result = await generateRelationshipActivities({
                 contactName: contact.fullName,
-                contactCompany: contact.company,
-                contactJobTitle: contact.jobTitle,
-                contactIndustry: contact.industry,
+                contactCompany: contact.company || undefined,
+                contactJobTitle: contact.jobTitle || undefined,
+                contactIndustry: contact.industry || undefined,
                 relationshipType: 'professional contact',
-                relationshipStrength: contact.relationshipStrength,
+                relationshipStrength: contact.relationshipStrength || undefined,
                 recentInteractions: healthScores[selectedContact]?.recentEngagements,
                 daysSinceLastContact: healthScores[selectedContact]?.daysSinceLastContact,
             });
