@@ -173,7 +173,7 @@ export default function ABTestingDashboard() {
 
       if (user?.uid) {
         try {
-          const coverLetterResponse = await getCoverLettersByUserId(user.uid);
+          const coverLetterResponse = await getCoverLettersByUserId(user.uid) as any[] | { data: any[] };
           // API returns { success: true, data: [...] } or possibly just an array
           let coverLetterData: any[] = [];
           if (Array.isArray(coverLetterResponse)) {

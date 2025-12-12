@@ -83,7 +83,7 @@ export function ApplicationQualityScore({
 
       try {
         setLoadingOptions(true);
-        const [resumesData, coverLettersData] = await Promise.all([
+        const [resumesData, coverLettersData]: [any, any] = await Promise.all([
           resumeApi.getResumes(),
           getCoverLettersByUserId(user.uid),
         ]);
@@ -155,7 +155,7 @@ export function ApplicationQualityScore({
       const result = await analyzeApplicationQuality({
         jobId,
         resumeId: selectedResumeId,
-        coverLetterId: selectedCoverLetterId || null,
+        coverLetterId: selectedCoverLetterId || undefined,
         forceRefresh,
       });
 
