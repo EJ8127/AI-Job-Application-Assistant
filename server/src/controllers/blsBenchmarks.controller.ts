@@ -1,13 +1,13 @@
 // controllers/blsBenchmarks.controller.ts
 
-import { Response } from 'express';
-import { AuthRequest } from '../middleware/auth.middleware';
-import { sendErrorResponse } from '../utils/errorResponse';
-import prisma from '../config/database';
-import { BLSService } from '../services/blsService';
-import { SOCMappingService } from '../services/socMappingService';
-import { lookupMetroAreaByCity } from '../services/metroAreaService';
-import { parseLocation } from '../utils/locationParser';
+import { Response } from "express";
+import { AuthRequest } from "../middleware/auth.middleware";
+import { sendErrorResponse } from "../utils/errorResponse";
+import prisma from "../config/database";
+import { BLSService } from "../services/blsService";
+import { SOCMappingService } from "../services/socMappingService";
+import { lookupMetroAreaByCity } from "../services/metroAreaService";
+import { parseLocation } from "../utils/locationParser";
 
 const blsService = new BLSService();
 const socMappingService = new SOCMappingService();
@@ -51,13 +51,13 @@ export const getBenchmarksForJob = async (
     });
 
     if (!job) {
-      sendErrorResponse(res, 404, 'NOT_FOUND', 'Job opportunity not found');
+      sendErrorResponse(res, 404, "NOT_FOUND", "Job opportunity not found");
       return;
     }
 
     // Verify ownership
     if (job.userId !== userId) {
-      sendErrorResponse(res, 403, 'FORBIDDEN', 'Access denied');
+      sendErrorResponse(res, 403, "FORBIDDEN", "Access denied");
       return;
     }
 
@@ -66,7 +66,7 @@ export const getBenchmarksForJob = async (
     const location = job.location;
 
     if (!jobTitle) {
-      sendErrorResponse(res, 400, 'VALIDATION_ERROR', 'Job title is required');
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "Job title is required");
       return;
     }
 
@@ -78,24 +78,24 @@ export const getBenchmarksForJob = async (
       data: benchmarkData,
     });
   } catch (error: any) {
-    console.error('[BLS Benchmarks] Error fetching job benchmarks:', error);
+    console.error("[BLS Benchmarks] Error fetching job benchmarks:", error);
 
-    if (error.message?.includes('No data available')) {
+    if (error.message?.includes("No data available")) {
       sendErrorResponse(
         res,
         404,
-        'NO_DATA_AVAILABLE',
-        'BLS does not have salary data for this occupation in the specified location'
+        "NO_DATA_AVAILABLE",
+        "BLS does not have salary data for this occupation in the specified location"
       );
       return;
     }
 
-    if (error.message?.includes('rate limit')) {
+    if (error.message?.includes("rate limit")) {
       sendErrorResponse(
         res,
         429,
-        'RATE_LIMIT',
-        'BLS API rate limit exceeded. Please try again later.'
+        "RATE_LIMIT",
+        "BLS API rate limit exceeded. Please try again later."
       );
       return;
     }
@@ -103,8 +103,8 @@ export const getBenchmarksForJob = async (
     sendErrorResponse(
       res,
       500,
-      'INTERNAL_ERROR',
-      'Failed to fetch salary benchmarks'
+      "INTERNAL_ERROR",
+      "Failed to fetch salary benchmarks"
     );
   }
 };
@@ -121,12 +121,13 @@ export const lookupBenchmarks = async (
     const { jobTitle, city, state } = req.body;
 
     if (!jobTitle) {
-      sendErrorResponse(res, 400, 'VALIDATION_ERROR', 'Job title is required');
+      sendErrorResponse(res, 400, "VALIDATION_ERROR", "Job title is required");
       return;
     }
 
     // Construct location string
-    const location = city && state ? `${city}, ${state}` : city || state || null;
+    const location =
+      city && state ? `${city}, ${state}` : city || state || null;
 
     // Process the benchmark request
     const benchmarkData = await fetchBenchmarkData(jobTitle, location);
@@ -136,24 +137,24 @@ export const lookupBenchmarks = async (
       data: benchmarkData,
     });
   } catch (error: any) {
-    console.error('[BLS Benchmarks] Error in manual lookup:', error);
+    console.error("[BLS Benchmarks] Error in manual lookup:", error);
 
-    if (error.message?.includes('No data available')) {
+    if (error.message?.includes("No data available")) {
       sendErrorResponse(
         res,
         404,
-        'NO_DATA_AVAILABLE',
-        'BLS does not have salary data for this occupation in the specified location'
+        "NO_DATA_AVAILABLE",
+        "BLS does not have salary data for this occupation in the specified location"
       );
       return;
     }
 
-    if (error.message?.includes('rate limit')) {
+    if (error.message?.includes("rate limit")) {
       sendErrorResponse(
         res,
         429,
-        'RATE_LIMIT',
-        'BLS API rate limit exceeded. Please try again later.'
+        "RATE_LIMIT",
+        "BLS API rate limit exceeded. Please try again later."
       );
       return;
     }
@@ -161,8 +162,8 @@ export const lookupBenchmarks = async (
     sendErrorResponse(
       res,
       500,
-      'INTERNAL_ERROR',
-      'Failed to fetch salary benchmarks'
+      "INTERNAL_ERROR",
+      "Failed to fetch salary benchmarks"
     );
   }
 };
@@ -177,11 +178,17 @@ async function fetchBenchmarkData(
   // Step 1: Map job title to SOC code
   console.log(`[BLS Benchmarks] Mapping job title: ${jobTitle}`);
   const socMapping = await socMappingService.mapJobTitleToSOC(jobTitle);
-  console.log(`[BLS Benchmarks] Mapped to SOC: ${socMapping.socCode} - ${socMapping.socTitle}`);
+  console.log(
+    `[BLS Benchmarks] Mapped to SOC: ${socMapping.socCode} - ${socMapping.socTitle}`
+  );
 
   // Step 2: Parse location to get state
   const parsedLocation = parseLocation(location);
   const stateCode = parsedLocation.stateCode;
+
+  // Step 2.5: Lookup metro area if city is available
+  const metroArea = lookupMetroAreaByCity(parsedLocation.city, stateCode);
+  const metroAreaCode = metroArea?.code || null;
 
   if (stateCode) {
     console.log(`[BLS Benchmarks] Using state-level data for ${stateCode}`);
@@ -193,6 +200,7 @@ async function fetchBenchmarkData(
   const cacheKey = {
     socCode: socMapping.socCode,
     stateCode: stateCode || null,
+    metroAreaCode: metroAreaCode,
   };
 
   const cacheCutoff = new Date();
@@ -207,13 +215,19 @@ async function fetchBenchmarkData(
       },
     },
     orderBy: {
-      lastUpdated: 'desc',
+      lastUpdated: "desc",
     },
   });
 
   if (cached) {
-    console.log(`[BLS Benchmarks] Cache hit! Returning cached data from ${cached.lastUpdated}`);
-    const displayName = cached.metroAreaName || (stateCode ? parsedLocation.state || stateCode : 'United States (National Average)');
+    console.log(
+      `[BLS Benchmarks] Cache hit! Returning cached data from ${cached.lastUpdated}`
+    );
+    const displayName =
+      cached.metroAreaName ||
+      (stateCode
+        ? parsedLocation.state || stateCode
+        : "United States (National Average)");
     return formatCachedData(cached, socMapping.socTitle, displayName);
   }
 
@@ -223,33 +237,33 @@ async function fetchBenchmarkData(
   const blsData = await blsService.fetchSalaryData(
     socMapping.socCode,
     socMapping.socTitle,
-    stateCode,
-    stateCode ? parsedLocation.state : undefined
+    stateCode || undefined,
+    parsedLocation.state || undefined
   );
 
   // Step 5: Store in cache
   await prisma.salaryMarketBenchmark.upsert({
     where: {
       industry_roleLevel_locationCity_locationState_locationCountry: {
-        industry: 'Technology', // Default for now
-        roleLevel: 'mid', // Must be: entry, mid, or senior
-        locationCity: parsedLocation.city || 'National',
-        locationState: parsedLocation.state || 'All States',
-        locationCountry: 'USA',
+        industry: "Technology", // Default for now
+        roleLevel: "mid", // Must be: entry, mid, or senior
+        locationCity: parsedLocation.city || "National",
+        locationState: parsedLocation.state || "All States",
+        locationCountry: "USA",
       },
     },
     create: {
-      industry: 'Technology',
-      roleLevel: 'mid',
-      locationCity: parsedLocation.city || 'National',
-      locationState: parsedLocation.state || 'All States',
-      locationCountry: 'USA',
+      industry: "Technology",
+      roleLevel: "mid",
+      locationCity: parsedLocation.city || "National",
+      locationState: parsedLocation.state || "All States",
+      locationCountry: "USA",
       percentile25: blsData.percentiles.p25 || 0,
       percentile50: blsData.percentiles.p50,
       percentile75: blsData.percentiles.p75 || 0,
       percentile90: blsData.percentiles.p90,
       sampleSize: blsData.employmentCount,
-      source: stateCode ? `BLS OEWS ${stateCode}` : 'BLS OEWS National Average',
+      source: stateCode ? `BLS OEWS ${stateCode}` : "BLS OEWS National Average",
       socCode: blsData.socCode,
       socTitle: blsData.socTitle,
       metroAreaCode: stateCode,
@@ -264,11 +278,11 @@ async function fetchBenchmarkData(
       percentile75: blsData.percentiles.p75 || 0,
       percentile90: blsData.percentiles.p90,
       sampleSize: blsData.employmentCount,
-      source: 'BLS OEWS National Average',
+      source: "BLS OEWS National Average",
       socCode: blsData.socCode,
       socTitle: blsData.socTitle,
       metroAreaCode: null,
-      metroAreaName: 'United States (National Average)',
+      metroAreaName: "United States (National Average)",
       dataYear: blsData.dataYear,
       employmentCount: blsData.employmentCount,
       lastUpdated: new Date(),
@@ -291,7 +305,7 @@ async function fetchBenchmarkData(
       p90: blsData.percentiles.p90,
     },
     employmentCount: blsData.employmentCount,
-    currency: 'USD',
+    currency: "USD",
     lastUpdated: new Date().toISOString(),
     disclaimer: getDisclaimer(blsData.dataYear, isStateLevel),
     cached: false,
@@ -308,7 +322,7 @@ function formatCachedData(
 ): BenchmarkResponse {
   const isStateLevel = !!cached.metroAreaCode;
   return {
-    socCode: cached.socCode || '',
+    socCode: cached.socCode || "",
     socTitle: cached.socTitle || socTitle,
     metroArea: cached.metroAreaName || metroAreaName || null,
     dataYear: cached.dataYear || new Date().getFullYear() - 1,
@@ -319,7 +333,7 @@ function formatCachedData(
       p90: cached.percentile90 ? Number(cached.percentile90) : undefined,
     },
     employmentCount: cached.employmentCount,
-    currency: 'USD',
+    currency: "USD",
     lastUpdated: cached.lastUpdated?.toISOString() || new Date().toISOString(),
     disclaimer: getDisclaimer(cached.dataYear, isStateLevel),
     cached: true,
@@ -329,11 +343,14 @@ function formatCachedData(
 /**
  * Generate disclaimer text
  */
-function getDisclaimer(dataYear: number, isStateLevel: boolean = false): string {
-  const scope = isStateLevel ? 'state-level' : 'national average';
+function getDisclaimer(
+  dataYear: number,
+  isStateLevel: boolean = false
+): string {
+  const scope = isStateLevel ? "state-level" : "national average";
   const variability = isStateLevel
-    ? 'Actual compensation may vary based on city, experience, skills, company size, and other factors.'
-    : 'Actual compensation may vary significantly based on location, experience, skills, company size, and other factors.';
+    ? "Actual compensation may vary based on city, experience, skills, company size, and other factors."
+    : "Actual compensation may vary significantly based on location, experience, skills, company size, and other factors.";
 
   return `Salary data sourced from the US Bureau of Labor Statistics Occupational Employment and Wage Statistics (OEWS) program. Data represents ${dataYear} ${scope} estimates. ${variability} For informational purposes only.`;
 }

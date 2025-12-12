@@ -1,5 +1,5 @@
-import { prisma } from '../db';
-import { analyzeApplicationQuality } from './aiService';
+import { prisma } from "../db";
+import { aiService } from "./aiService";
 
 // Hardcoded quality threshold
 const QUALITY_THRESHOLD = 50;
@@ -36,7 +36,7 @@ export async function scheduleApplication(input: ScheduleApplicationInput) {
   });
 
   if (!job) {
-    throw new Error('Job opportunity not found or access denied');
+    throw new Error("Job opportunity not found or access denied");
   }
 
   // Verify resume if provided
@@ -45,7 +45,7 @@ export async function scheduleApplication(input: ScheduleApplicationInput) {
       where: { id: resumeId, userId },
     });
     if (!resume) {
-      throw new Error('Resume not found or access denied');
+      throw new Error("Resume not found or access denied");
     }
   }
 
@@ -55,26 +55,26 @@ export async function scheduleApplication(input: ScheduleApplicationInput) {
       where: { id: coverLetterId, user_id: userId },
     });
     if (!coverLetter) {
-      throw new Error('Cover letter not found or access denied');
+      throw new Error("Cover letter not found or access denied");
     }
   }
 
   // Get initial quality score
   let initialQualityScore = null;
-  if (resumeId || coverLetterId) {
-    try {
-      const qualityAnalysis = await analyzeApplicationQuality({
-        jobId,
-        resumeId,
-        coverLetterId,
-        userId,
-        forceRefresh: false,
-      });
-      initialQualityScore = qualityAnalysis.application_quality_score;
-    } catch (error) {
-      console.error('Failed to get initial quality score:', error);
-    }
-  }
+  // if (resumeId || coverLetterId) {
+  //   try {
+  //     const qualityAnalysis = await aiService.analyzeApplicationQuality({
+  //       jobId,
+  //       resumeId,
+  //       coverLetterId,
+  //       userId,
+  //       forceRefresh: false,
+  //     });
+  //     initialQualityScore = qualityAnalysis.applicationQualityScore;
+  //   } catch (error) {
+  //     console.error("Failed to get initial quality score:", error);
+  //   }
+  // }
 
   // Create the scheduled application
   const scheduledApp = await prisma.scheduledApplication.create({
@@ -127,11 +127,11 @@ export async function updateScheduledApplication(
   });
 
   if (!existing) {
-    throw new Error('Scheduled application not found or access denied');
+    throw new Error("Scheduled application not found or access denied");
   }
 
-  if (existing.status === 'submitted') {
-    throw new Error('Cannot update an already submitted application');
+  if (existing.status === "submitted") {
+    throw new Error("Cannot update an already submitted application");
   }
 
   const updatedApp = await prisma.scheduledApplication.update({
@@ -141,7 +141,7 @@ export async function updateScheduledApplication(
       resumeId: updates.resumeId,
       coverLetterId: updates.coverLetterId,
       notes: updates.notes,
-      status: updates.scheduledTime ? 'pending' : existing.status,
+      status: updates.scheduledTime ? "pending" : existing.status,
     },
     include: {
       job: true,
@@ -162,17 +162,17 @@ export async function cancelScheduledApplication(id: string, userId: string) {
   });
 
   if (!existing) {
-    throw new Error('Scheduled application not found or access denied');
+    throw new Error("Scheduled application not found or access denied");
   }
 
-  if (existing.status === 'submitted') {
-    throw new Error('Cannot cancel an already submitted application');
+  if (existing.status === "submitted") {
+    throw new Error("Cannot cancel an already submitted application");
   }
 
   const cancelled = await prisma.scheduledApplication.update({
     where: { id },
     data: {
-      status: 'cancelled',
+      status: "cancelled",
     },
     include: {
       job: true,
@@ -191,7 +191,11 @@ export async function checkCanSubmit(
   _resumeId: string | undefined,
   _coverLetterId: string | undefined,
   userId: string
-): Promise<{ canSubmit: boolean; qualityScore: number | null; message: string }> {
+): Promise<{
+  canSubmit: boolean;
+  qualityScore: number | null;
+  message: string;
+}> {
   try {
     // Fetch the cached quality score from job_match_analysis table
     const analysis = await prisma.job_match_analysis.findFirst({
@@ -200,7 +204,7 @@ export async function checkCanSubmit(
         user_id: userId,
       },
       orderBy: {
-        analysis_date: 'desc', // Get the most recent analysis
+        analysis_date: "desc", // Get the most recent analysis
       },
     });
 
@@ -208,7 +212,8 @@ export async function checkCanSubmit(
       return {
         canSubmit: false,
         qualityScore: null,
-        message: 'No quality analysis found. Please analyze the application quality first in the Quality tab.',
+        message:
+          "No quality analysis found. Please analyze the application quality first in the Quality tab.",
       };
     }
 
@@ -223,11 +228,11 @@ export async function checkCanSubmit(
         : `Quality score ${qualityScore} is below threshold of ${QUALITY_THRESHOLD}`,
     };
   } catch (error) {
-    console.error('Failed to check quality:', error);
+    console.error("Failed to check quality:", error);
     return {
       canSubmit: false,
       qualityScore: null,
-      message: 'Failed to fetch application quality',
+      message: "Failed to fetch application quality",
     };
   }
 }
@@ -235,22 +240,25 @@ export async function checkCanSubmit(
 /**
  * Submit a scheduled application immediately
  */
-export async function submitScheduledApplicationNow(id: string, userId: string) {
+export async function submitScheduledApplicationNow(
+  id: string,
+  userId: string
+) {
   const scheduledApp = await prisma.scheduledApplication.findFirst({
     where: { id, userId },
     include: { job: true },
   });
 
   if (!scheduledApp) {
-    throw new Error('Scheduled application not found or access denied');
+    throw new Error("Scheduled application not found or access denied");
   }
 
-  if (scheduledApp.status === 'submitted') {
-    throw new Error('Application already submitted');
+  if (scheduledApp.status === "submitted") {
+    throw new Error("Application already submitted");
   }
 
-  if (scheduledApp.status === 'cancelled') {
-    throw new Error('Cannot submit a cancelled application');
+  if (scheduledApp.status === "cancelled") {
+    throw new Error("Cannot submit a cancelled application");
   }
 
   // Check quality threshold
@@ -270,7 +278,7 @@ export async function submitScheduledApplicationNow(id: string, userId: string) 
     await prisma.jobOpportunity.update({
       where: { id: scheduledApp.jobId },
       data: {
-        currentStatus: 'applied',
+        currentStatus: "applied",
         application_timestamp: new Date(),
         application_date: new Date(),
         resumeId: scheduledApp.resumeId,
@@ -283,11 +291,11 @@ export async function submitScheduledApplicationNow(id: string, userId: string) 
     await prisma.applicationHistory.create({
       data: {
         jobId: scheduledApp.jobId,
-        status: 'applied',
+        status: "applied",
         timestamp: now,
         submission_day_of_week: now.getDay(),
         submission_hour: now.getHours(),
-        notes: 'Submitted from scheduled application',
+        notes: "Submitted from scheduled application",
       },
     });
 
@@ -295,7 +303,7 @@ export async function submitScheduledApplicationNow(id: string, userId: string) 
     await prisma.scheduledApplication.update({
       where: { id },
       data: {
-        status: 'submitted',
+        status: "submitted",
         submittedAt: now,
       },
     });
@@ -306,8 +314,8 @@ export async function submitScheduledApplicationNow(id: string, userId: string) 
     await prisma.scheduledApplication.update({
       where: { id },
       data: {
-        status: 'failed',
-        failureReason: error instanceof Error ? error.message : 'Unknown error',
+        status: "failed",
+        failureReason: error instanceof Error ? error.message : "Unknown error",
       },
     });
 
@@ -368,7 +376,7 @@ export async function getScheduledApplications(
       },
     },
     orderBy: {
-      scheduledTime: 'asc',
+      scheduledTime: "asc",
     },
   });
 
@@ -378,7 +386,11 @@ export async function getScheduledApplications(
 /**
  * Get calendar events (scheduled applications and completed applications)
  */
-export async function getCalendarEvents(userId: string, startDate: Date, endDate: Date) {
+export async function getCalendarEvents(
+  userId: string,
+  startDate: Date,
+  endDate: Date
+) {
   const [scheduledApps, completedApps] = await Promise.all([
     // Scheduled applications
     prisma.scheduledApplication.findMany({
@@ -405,7 +417,7 @@ export async function getCalendarEvents(userId: string, startDate: Date, endDate
     prisma.jobOpportunity.findMany({
       where: {
         userId,
-        currentStatus: 'applied',
+        currentStatus: "applied",
         application_timestamp: {
           gte: startDate,
           lte: endDate,
@@ -426,7 +438,7 @@ export async function getCalendarEvents(userId: string, startDate: Date, endDate
   const events = [
     ...scheduledApps.map((app) => ({
       id: app.id,
-      type: 'scheduled' as const,
+      type: "scheduled" as const,
       title: `${app.job.title} at ${app.job.company}`,
       company: app.job.company,
       position: app.job.title,
@@ -437,7 +449,7 @@ export async function getCalendarEvents(userId: string, startDate: Date, endDate
     })),
     ...completedApps.map((app) => ({
       id: app.id,
-      type: 'completed' as const,
+      type: "completed" as const,
       title: `${app.title} at ${app.company}`,
       company: app.company,
       position: app.title,
@@ -458,24 +470,29 @@ export function getApplicationTimingBestPractices() {
   return {
     threshold: QUALITY_THRESHOLD,
     bestTimes: {
-      daysOfWeek: ['Tuesday', 'Wednesday', 'Thursday'],
-      timeOfDay: '8:00 AM - 11:00 AM (local time)',
-      avoid: ['Weekends', 'Late evenings (after 6 PM)', 'Mondays (high inbox volume)', 'Fridays'],
+      daysOfWeek: ["Tuesday", "Wednesday", "Thursday"],
+      timeOfDay: "8:00 AM - 11:00 AM (local time)",
+      avoid: [
+        "Weekends",
+        "Late evenings (after 6 PM)",
+        "Mondays (high inbox volume)",
+        "Fridays",
+      ],
     },
     tips: [
-      'Apply early in the week (Tuesday-Thursday) for better visibility',
-      'Submit applications in the morning when hiring managers check emails',
-      'Avoid weekends - applications may get buried by Monday morning',
-      'Apply within the first week of job posting when possible',
-      'Avoid late evenings - shows poor time management',
-      'Consider company time zone when scheduling',
-      'Apply at least 1 week before deadline for thoroughness impression',
+      "Apply early in the week (Tuesday-Thursday) for better visibility",
+      "Submit applications in the morning when hiring managers check emails",
+      "Avoid weekends - applications may get buried by Monday morning",
+      "Apply within the first week of job posting when possible",
+      "Avoid late evenings - shows poor time management",
+      "Consider company time zone when scheduling",
+      "Apply at least 1 week before deadline for thoroughness impression",
     ],
     researchBased: [
-      'Applications submitted on Tuesday have 30% higher response rates',
-      'Morning submissions (8-11 AM) get 2x more views than afternoon',
-      'Weekend applications have 50% lower response rates',
-      'First 96 hours after posting get 5x more attention',
+      "Applications submitted on Tuesday have 30% higher response rates",
+      "Morning submissions (8-11 AM) get 2x more views than afternoon",
+      "Weekend applications have 50% lower response rates",
+      "First 96 hours after posting get 5x more attention",
     ],
   };
 }
