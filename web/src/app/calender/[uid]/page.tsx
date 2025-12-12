@@ -1,13 +1,13 @@
-'use client'
+"use client";
 
-import { SideBar } from "@/components/app-sidebar"
-import {SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { useAuth } from '@/contexts/AuthContext';
+import { SideBar } from "@/components/app-sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { useAuth } from "@/contexts/AuthContext";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import JobDeadlinesCalendar from "@/components/jobs/JobDeadlinesCalender";
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function profile() {
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;
@@ -17,7 +17,7 @@ export default function profile({ children }: { children: React.ReactNode }) {
     if (loading) return;
 
     if (!user) {
-      setShouldRedirect('/');
+      setShouldRedirect("/");
       return;
     }
 
@@ -59,9 +59,8 @@ export default function profile({ children }: { children: React.ReactNode }) {
         <SidebarTrigger />
         <div className="container mx-auto  px-4 space-y-6">
           <JobDeadlinesCalendar />
-          {children}
         </div>
       </main>
     </SidebarProvider>
-  )
+  );
 }
