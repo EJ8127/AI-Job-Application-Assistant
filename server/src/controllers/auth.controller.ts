@@ -18,7 +18,7 @@ const setSessionCookie = (res: Response, token: string): void => {
   res.cookie("session", token, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? "strict" : "lax",
+    sameSite: isProduction ? "none" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 };
@@ -193,13 +193,21 @@ export const logout = async (_req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const linkedinAuth = async (req: Request, res: Response): Promise<void> => {
+export const linkedinAuth = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID;
     const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
 
     if (!LINKEDIN_CLIENT_ID) {
-      sendErrorResponse(res, 500, "CONFIG_ERROR", "LinkedIn Client ID not configured");
+      sendErrorResponse(
+        res,
+        500,
+        "CONFIG_ERROR",
+        "LinkedIn Client ID not configured"
+      );
       return;
     }
 
@@ -213,18 +221,30 @@ export const linkedinAuth = async (req: Request, res: Response): Promise<void> =
       maxAge: 10 * 60 * 1000,
     });
 
-    const redirectUri = `${process.env.API_URL || "http://localhost:5000"}/api/auth/linkedin/callback`;
+    const redirectUri = `${
+      process.env.API_URL || "http://localhost:5000"
+    }/api/auth/linkedin/callback`;
     const scope = "openid profile email";
-    const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${LINKEDIN_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&scope=${scope}`;
+    const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${LINKEDIN_CLIENT_ID}&redirect_uri=${encodeURIComponent(
+      redirectUri
+    )}&state=${state}&scope=${scope}`;
 
     res.redirect(authUrl);
   } catch (error) {
     console.error("[LinkedIn Auth Error]", error);
-    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to initiate LinkedIn authentication");
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to initiate LinkedIn authentication"
+    );
   }
 };
 
-export const linkedinCallback = async (req: Request, res: Response): Promise<void> => {
+export const linkedinCallback = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { code, state, error } = req.query;
     const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
@@ -254,21 +274,26 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const redirectUri = `${process.env.API_URL || "http://localhost:5000"}/api/auth/linkedin/callback`;
+    const redirectUri = `${
+      process.env.API_URL || "http://localhost:5000"
+    }/api/auth/linkedin/callback`;
 
-    const tokenResponse = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code: code as string,
-        redirect_uri: redirectUri,
-        client_id: LINKEDIN_CLIENT_ID,
-        client_secret: LINKEDIN_CLIENT_SECRET,
-      }),
-    });
+    const tokenResponse = await fetch(
+      "https://www.linkedin.com/oauth/v2/accessToken",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code: code as string,
+          redirect_uri: redirectUri,
+          client_id: LINKEDIN_CLIENT_ID,
+          client_secret: LINKEDIN_CLIENT_SECRET,
+        }),
+      }
+    );
 
     if (!tokenResponse.ok) {
       const errorText = await tokenResponse.text();
@@ -277,7 +302,7 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const tokenData = await tokenResponse.json() as { access_token: string };
+    const tokenData = (await tokenResponse.json()) as { access_token: string };
     const accessToken = tokenData.access_token;
 
     const userResponse = await fetch("https://api.linkedin.com/v2/userinfo", {
@@ -293,7 +318,7 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const userData = await userResponse.json() as {
+    const userData = (await userResponse.json()) as {
       sub: string;
       given_name?: string;
       family_name?: string;
@@ -309,13 +334,16 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
 
     try {
       // Try to fetch profile data with more fields
-      const profileResponse = await fetch("https://api.linkedin.com/v2/me?projection=(id,localizedHeadline,industry)", {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
+      const profileResponse = await fetch(
+        "https://api.linkedin.com/v2/me?projection=(id,localizedHeadline,industry)",
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
       if (profileResponse.ok) {
-        const profileData = await profileResponse.json() as {
+        const profileData = (await profileResponse.json()) as {
           localizedHeadline?: string;
           industry?: string;
         };
@@ -338,13 +366,17 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
       uid = existingUser.uid;
       customToken = await firebaseAuth.createCustomToken(uid);
     } catch (error: any) {
-      if (error.code === "auth/user-not-found" || error.message === "Email is required") {
+      if (
+        error.code === "auth/user-not-found" ||
+        error.message === "Email is required"
+      ) {
         uid = `linkedin_${sub}`;
         try {
           await firebaseAuth.createUser({
             uid,
             email: email || undefined,
-            displayName: `${given_name || ""} ${family_name || ""}`.trim() || undefined,
+            displayName:
+              `${given_name || ""} ${family_name || ""}`.trim() || undefined,
             photoURL: picture || undefined,
             emailVerified: true,
           });
@@ -408,6 +440,10 @@ export const linkedinCallback = async (req: Request, res: Response): Promise<voi
     res.redirect(`${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`);
   } catch (error) {
     console.error("[LinkedIn Callback Error]", error);
-    res.redirect(`${process.env.CLIENT_URL || "http://localhost:3000"}/signin?error=callback_error`);
+    res.redirect(
+      `${
+        process.env.CLIENT_URL || "http://localhost:3000"
+      }/signin?error=callback_error`
+    );
   }
 };
