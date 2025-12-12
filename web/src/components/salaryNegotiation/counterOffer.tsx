@@ -3,10 +3,10 @@ import { Loader2, Target, ChevronDown, ChevronUp, Plus, X, DollarSign, AlertCirc
 import { apiClient } from '@/lib/api';
 import { generateCounterOffer } from '@/lib/salaryNegotiation.api';
 
-const CounterOfferTab = ({ marketData }) => {
+const CounterOfferTab = ({ marketData }: any) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [strategy, setStrategy] = useState(null);
+  const [strategy, setStrategy] = useState<any | null>(null);
   const [expanded, setExpanded] = useState({ counter: true, alternatives: true, script: true });
   
   const [form, setForm] = useState({
@@ -25,7 +25,7 @@ const CounterOfferTab = ({ marketData }) => {
     });
   };
 
-  const handleRemoveJustification = (index) => {
+  const handleRemoveJustification = (index: number) => {
     const newArray = form.justification.filter((_, i) => i !== index);
     setForm({
       ...form,
@@ -33,7 +33,7 @@ const CounterOfferTab = ({ marketData }) => {
     });
   };
 
-  const handleUpdateJustification = (index, value) => {
+  const handleUpdateJustification = (index: number, value: string) => {
     const newArray = [...form.justification];
     newArray[index] = value;
     setForm({
@@ -88,7 +88,7 @@ const CounterOfferTab = ({ marketData }) => {
   }
 };
 
-  const formatCurrency = (num) => {
+  const formatCurrency = (num: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',

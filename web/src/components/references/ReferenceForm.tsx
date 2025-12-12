@@ -157,7 +157,7 @@ export default function ReferenceForm({
     const removeBestFor = (value: string) => {
         setFormData({
             ...formData,
-            bestFor: formData.bestFor.filter(item => item !== value),
+            bestFor: formData.bestFor.filter((item: string) => item !== value),
         });
     };
 
