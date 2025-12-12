@@ -93,10 +93,10 @@ export default function ReferralRequestForm({
             setGeneratingTemplate(true);
             const result = await generateAITemplate({
                 contactName: contact.fullName || (contact as ProfessionalContact).fullName || 'Contact',
-                contactCompany: contact.company || (contact as ProfessionalContact).company,
-                contactJobTitle: contact.jobTitle || (contact as ProfessionalContact).jobTitle,
-                relationshipStrength: contact.relationshipStrength || (contact as ProfessionalContact).relationshipStrength,
-                relationshipType: contact.relationshipType || (contact as ProfessionalContact).relationshipType,
+                contactCompany: (contact.company || (contact as ProfessionalContact).company) || undefined,
+                contactJobTitle: (contact.jobTitle || (contact as ProfessionalContact).jobTitle) || undefined,
+                relationshipStrength: (contact.relationshipStrength || (contact as ProfessionalContact).relationshipStrength) || undefined,
+                relationshipType: (contact.relationshipType || (contact as ProfessionalContact).relationshipType) || undefined,
                 jobTitle: job.title,
                 companyName: job.company,
                 jobDescription: job.description || job.jobDescription,

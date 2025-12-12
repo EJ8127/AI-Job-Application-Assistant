@@ -116,7 +116,7 @@ export default function NetworkingEventForm({
     const loadJobs = async () => {
         if (!user?.uid) return;
         try {
-            const jobList = await getJobOpportunitiesByUserId(user.uid);
+            const jobList: any = await getJobOpportunitiesByUserId(user.uid);
             setJobs(jobList.map((job: any) => ({ id: job.id, title: job.title, company: job.company })));
         } catch (error) {
             console.error('Failed to load jobs:', error);
