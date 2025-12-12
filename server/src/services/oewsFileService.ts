@@ -1,6 +1,6 @@
 // services/oewsFileService.ts
-import * as XLSX from 'xlsx';
-import * as path from 'path';
+import * as XLSX from "xlsx";
+import * as path from "path";
 
 export interface OEWSWageData {
   socCode: string;
@@ -11,7 +11,7 @@ export interface OEWSWageData {
   percentiles: {
     p10?: number;
     p25?: number;
-    p50: number;    // Median
+    p50: number; // Median
     p75?: number;
     p90?: number;
   };
@@ -35,8 +35,12 @@ export class OEWSFileService {
 
   constructor() {
     // Paths to XLSX files
-    this.nationalFilePath = path.join(__dirname, '..', 'national_M2024_dl.xlsx');
-    this.stateFilePath = path.join(__dirname, '..', 'state_M2024_dl.xlsx');
+    this.nationalFilePath = path.join(
+      __dirname,
+      "..",
+      "national_M2024_dl.xlsx"
+    );
+    this.stateFilePath = path.join(__dirname, "..", "state_M2024_dl.xlsx");
   }
 
   /**
@@ -45,20 +49,26 @@ export class OEWSFileService {
   private loadNationalData(): void {
     if (this.nationalLoaded) return;
 
-    console.log('[OEWS File Service] Loading national data from:', this.nationalFilePath);
+    console.log(
+      "[OEWS File Service] Loading national data from:",
+      this.nationalFilePath
+    );
 
     try {
       const workbook = XLSX.readFile(this.nationalFilePath);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      const data = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][];
+      const data = XLSX.utils.sheet_to_json(worksheet, {
+        header: 1,
+        defval: "",
+      }) as any[][];
 
       // Skip header row (index 0)
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
 
-        const socCode = this.formatSOCCode(String(row[8] || '')); // OCC_CODE column
-        const socTitle = String(row[9] || ''); // OCC_TITLE column
+        const socCode = this.formatSOCCode(String(row[8] || "")); // OCC_CODE column
+        const socTitle = String(row[9] || ""); // OCC_TITLE column
         const totEmp = Number(row[11]); // TOT_EMP
         const aMean = Number(row[18]); // A_MEAN
         const aPct10 = this.parseWage(row[25]); // A_PCT10
@@ -68,7 +78,7 @@ export class OEWSFileService {
         const aPct90 = this.parseWage(row[29]); // A_PCT90
 
         // Only store if we have valid median data
-        if (socCode && aMedian > 0) {
+        if (socCode && aMedian && aMedian > 0) {
           this.nationalCache.set(socCode, {
             socCode,
             socTitle,
@@ -88,10 +98,15 @@ export class OEWSFileService {
       }
 
       this.nationalLoaded = true;
-      console.log(`[OEWS File Service] Loaded ${this.nationalCache.size} national occupations`);
+      console.log(
+        `[OEWS File Service] Loaded ${this.nationalCache.size} national occupations`
+      );
     } catch (error) {
-      console.error('[OEWS File Service] Error loading national XLSX file:', error);
-      throw new Error('Failed to load national OEWS data file');
+      console.error(
+        "[OEWS File Service] Error loading national XLSX file:",
+        error
+      );
+      throw new Error("Failed to load national OEWS data file");
     }
   }
 
@@ -101,22 +116,28 @@ export class OEWSFileService {
   private loadStateData(): void {
     if (this.stateLoaded) return;
 
-    console.log('[OEWS File Service] Loading state data from:', this.stateFilePath);
+    console.log(
+      "[OEWS File Service] Loading state data from:",
+      this.stateFilePath
+    );
 
     try {
       const workbook = XLSX.readFile(this.stateFilePath);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      const data = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][];
+      const data = XLSX.utils.sheet_to_json(worksheet, {
+        header: 1,
+        defval: "",
+      }) as any[][];
 
       // Skip header row (index 0)
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
 
-        const stateCode = String(row[3] || ''); // PRIM_STATE column
-        const stateName = String(row[1] || ''); // AREA_TITLE column
-        const socCode = this.formatSOCCode(String(row[8] || '')); // OCC_CODE column
-        const socTitle = String(row[9] || ''); // OCC_TITLE column
+        const stateCode = String(row[3] || ""); // PRIM_STATE column
+        const stateName = String(row[1] || ""); // AREA_TITLE column
+        const socCode = this.formatSOCCode(String(row[8] || "")); // OCC_CODE column
+        const socTitle = String(row[9] || ""); // OCC_TITLE column
         const totEmp = Number(row[11]); // TOT_EMP
         const aMean = Number(row[18]); // A_MEAN
         const aPct10 = this.parseWage(row[25]); // A_PCT10
@@ -126,7 +147,7 @@ export class OEWSFileService {
         const aPct90 = this.parseWage(row[29]); // A_PCT90
 
         // Only store if we have valid data
-        if (stateCode && socCode && aMedian > 0) {
+        if (stateCode && socCode && aMedian && aMedian > 0) {
           // Initialize state map if needed
           if (!this.stateCache.has(stateCode)) {
             this.stateCache.set(stateCode, new Map());
@@ -153,10 +174,15 @@ export class OEWSFileService {
       }
 
       this.stateLoaded = true;
-      console.log(`[OEWS File Service] Loaded data for ${this.stateCache.size} states`);
+      console.log(
+        `[OEWS File Service] Loaded data for ${this.stateCache.size} states`
+      );
     } catch (error) {
-      console.error('[OEWS File Service] Error loading state XLSX file:', error);
-      throw new Error('Failed to load state OEWS data file');
+      console.error(
+        "[OEWS File Service] Error loading state XLSX file:",
+        error
+      );
+      throw new Error("Failed to load state OEWS data file");
     }
   }
 
@@ -168,7 +194,7 @@ export class OEWSFileService {
     code = code.trim();
 
     // If already formatted with hyphen, return as-is
-    if (code.includes('-')) {
+    if (code.includes("-")) {
       return code;
     }
 
@@ -178,7 +204,7 @@ export class OEWSFileService {
     }
 
     // If it's 7 chars with trailing 0, remove it first
-    if (code.length === 7 && code.endsWith('0')) {
+    if (code.length === 7 && code.endsWith("0")) {
       code = code.substring(0, 6);
       return `${code.substring(0, 2)}-${code.substring(2)}`;
     }
@@ -190,7 +216,12 @@ export class OEWSFileService {
    * Parse wage value (handle # symbols for suppressed data)
    */
   private parseWage(value: any): number | undefined {
-    if (value === '#' || value === '' || value === null || value === undefined) {
+    if (
+      value === "#" ||
+      value === "" ||
+      value === null ||
+      value === undefined
+    ) {
       return undefined;
     }
     const num = Number(value);
@@ -212,12 +243,18 @@ export class OEWSFileService {
         this.loadStateData();
       }
 
-      const stateData = this.stateCache.get(normalizedState)?.get(normalizedCode);
+      const stateData = this.stateCache
+        .get(normalizedState)
+        ?.get(normalizedCode);
       if (stateData) {
-        console.log(`[OEWS File Service] Found ${normalizedState} data for SOC ${normalizedCode}: ${stateData.socTitle}`);
+        console.log(
+          `[OEWS File Service] Found ${normalizedState} data for SOC ${normalizedCode}: ${stateData.socTitle}`
+        );
         return stateData;
       } else {
-        console.log(`[OEWS File Service] No ${normalizedState} data for SOC ${normalizedCode}, falling back to national`);
+        console.log(
+          `[OEWS File Service] No ${normalizedState} data for SOC ${normalizedCode}, falling back to national`
+        );
       }
     }
 
@@ -228,7 +265,9 @@ export class OEWSFileService {
 
     const nationalData = this.nationalCache.get(normalizedCode);
     if (nationalData) {
-      console.log(`[OEWS File Service] Found national data for SOC ${normalizedCode}: ${nationalData.socTitle}`);
+      console.log(
+        `[OEWS File Service] Found national data for SOC ${normalizedCode}: ${nationalData.socTitle}`
+      );
       return nationalData;
     }
 

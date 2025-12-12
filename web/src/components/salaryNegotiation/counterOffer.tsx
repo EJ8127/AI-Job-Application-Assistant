@@ -3,10 +3,10 @@ import { Loader2, Target, ChevronDown, ChevronUp, Plus, X, DollarSign, AlertCirc
 import { apiClient } from '@/lib/api';
 import { generateCounterOffer } from '@/lib/salaryNegotiation.api';
 
-const CounterOfferTab = ({ marketData }) => {
+const CounterOfferTab = ({ marketData }: any) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [strategy, setStrategy] = useState(null);
+  const [strategy, setStrategy] = useState<any | null>(null);
   const [expanded, setExpanded] = useState({ counter: true, alternatives: true, script: true });
   
   const [form, setForm] = useState({
@@ -25,7 +25,7 @@ const CounterOfferTab = ({ marketData }) => {
     });
   };
 
-  const handleRemoveJustification = (index) => {
+  const handleRemoveJustification = (index: number) => {
     const newArray = form.justification.filter((_, i) => i !== index);
     setForm({
       ...form,
@@ -33,7 +33,7 @@ const CounterOfferTab = ({ marketData }) => {
     });
   };
 
-  const handleUpdateJustification = (index, value) => {
+  const handleUpdateJustification = (index: number, value: string) => {
     const newArray = [...form.justification];
     newArray[index] = value;
     setForm({
@@ -88,7 +88,7 @@ const CounterOfferTab = ({ marketData }) => {
   }
 };
 
-  const formatCurrency = (num) => {
+  const formatCurrency = (num: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
@@ -393,7 +393,7 @@ const CounterOfferTab = ({ marketData }) => {
                   If they can't meet your full counteroffer, consider negotiating these alternatives:
                 </p>
                 <div className="space-y-3">
-                  {strategy.alternativeRequests.map((request, idx) => (
+                  {strategy.alternativeRequests.map((request: any, idx: number) => (
                     <div key={idx} className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <span className="text-blue-600 font-bold mt-0.5">{idx + 1}.</span>
                       <span className="text-gray-700">{request}</span>

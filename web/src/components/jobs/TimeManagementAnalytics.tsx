@@ -109,7 +109,7 @@ export default function TimeManagementAnalyticsComponent() {
   const loadJobs = async () => {
     if (!user?.uid) return;
     try {
-      const jobsData = await getJobOpportunitiesByUserId(user.uid);
+      const jobsData: any = await getJobOpportunitiesByUserId(user.uid);
       setJobs(jobsData.map((job: any) => ({
         id: job.id,
         title: job.title,
@@ -448,7 +448,7 @@ export default function TimeManagementAnalyticsComponent() {
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={({ name, percentage }) => `${name}: ${percentage}%`}
+                      label={({ name }: any) => `${name}%`}
                       outerRadius={80}
                       fill="#8884d8"
                       dataKey="percentage"

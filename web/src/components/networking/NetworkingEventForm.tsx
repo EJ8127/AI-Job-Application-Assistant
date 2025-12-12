@@ -108,7 +108,7 @@ export default function NetworkingEventForm({
                     notes: conn.notes || '',
                     followUpDate: conn.followUpDate || null,
                     followUpCompleted: conn.followUpCompleted || false,
-                })));
+                })) as any);
             }
         }
     }, [user, event]);
@@ -116,7 +116,7 @@ export default function NetworkingEventForm({
     const loadJobs = async () => {
         if (!user?.uid) return;
         try {
-            const jobList = await getJobOpportunitiesByUserId(user.uid);
+            const jobList: any = await getJobOpportunitiesByUserId(user.uid);
             setJobs(jobList.map((job: any) => ({ id: job.id, title: job.title, company: job.company })));
         } catch (error) {
             console.error('Failed to load jobs:', error);
@@ -168,7 +168,7 @@ export default function NetworkingEventForm({
             if (event) {
                 savedEvent = await networkingEventsApi.updateEvent(event.id, submitData);
             } else {
-                savedEvent = await networkingEventsApi.createEvent(submitData);
+                savedEvent = await networkingEventsApi.createEvent(submitData as any);
             }
 
             // Save connections after event is created/updated
@@ -268,7 +268,7 @@ export default function NetworkingEventForm({
                 notes: '',
                 followUpDate: null,
                 followUpCompleted: false,
-            },
+            } as any,
         ]);
     };
 

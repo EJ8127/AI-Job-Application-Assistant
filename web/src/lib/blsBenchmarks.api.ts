@@ -34,7 +34,7 @@ export const getBLSBenchmarksForJob = async (
   jobId: string
 ): Promise<ApiResponse<BLSBenchmarkData>> => {
   try {
-    const response = await apiClient.fetch(`/bls-benchmarks/job/${jobId}`, {
+    const response = await apiClient.fetch<ApiResponse<BLSBenchmarkData>>(`/bls-benchmarks/job/${jobId}`, {
       method: 'GET',
     });
 
@@ -57,7 +57,7 @@ export const lookupBLSBenchmarks = async (
   state?: string
 ): Promise<ApiResponse<BLSBenchmarkData>> => {
   try {
-    const response = await apiClient.fetch('/bls-benchmarks/lookup', {
+    const response = await apiClient.fetch<ApiResponse<BLSBenchmarkData>>('/bls-benchmarks/lookup', {
       method: 'POST',
       body: JSON.stringify({ jobTitle, city, state }),
     });

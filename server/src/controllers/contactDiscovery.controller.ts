@@ -94,7 +94,7 @@ export const getSuggestedContacts = async (
         }
 
         // Prepare data for AI to generate realistic contact suggestions
-        const userContext = {
+        const userContext  = {
             industry: userProfile.industry,
             headline: userProfile.headline,
             careerLevel: userProfile.careerLevel,
@@ -111,7 +111,7 @@ export const getSuggestedContacts = async (
             networkingGoals: {
                 companies: userProfile.networkingEvents.flatMap(e => e.targetCompanies),
                 roles: userProfile.networkingEvents.flatMap(e => e.targetRoles),
-                industries: userProfile.networkingEvents.map(e => e.industry).filter(Boolean),
+                industries: userProfile.networkingEvents.map(e => e.industry || "").filter(Boolean),
             },
             existingNetwork: userProfile.professionalContacts.map(c => ({
                 company: c.company,

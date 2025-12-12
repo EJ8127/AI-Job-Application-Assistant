@@ -59,7 +59,11 @@ import {
   preparationSchema,
   followUpSchema,
 } from "./llm/schemas/informationalInterview.schema";
-import { cleanHtmlForExtraction, generateJobExtractionPrompt, validateExtractedData } from "./llm/prompts/url.prompts";
+import {
+  cleanHtmlForExtraction,
+  generateJobExtractionPrompt,
+  validateExtractedData,
+} from "./llm/prompts/url.prompts";
 import { mockInterviewPrompts } from "./llm/prompts/mockInterview.prompts";
 import {
   buildLinkedInMessagePrompt,
@@ -149,8 +153,8 @@ interface GenerateQuestionsInput {
 interface InterviewQuestion {
   id: string;
   question: string;
-  category: 'technical' | 'behavioral' | 'cultural' | 'situational';
-  difficulty: 'easy' | 'medium' | 'hard';
+  category: "technical" | "behavioral" | "cultural" | "situational";
+  difficulty: "easy" | "medium" | "hard";
   expectedPoints?: string[];
 }
 
@@ -193,7 +197,7 @@ interface PerformanceSummary {
   strengths: string[];
   areasForImprovement: string[];
   confidenceTips: string[];
-  readinessLevel: 'needs-practice' | 'good' | 'excellent';
+  readinessLevel: "needs-practice" | "good" | "excellent";
   detailedAnalysis: string;
 }
 
@@ -299,31 +303,36 @@ Provide detailed, useful information while keeping companySize under 50 characte
         properties: {
           companyName: {
             type: "string",
-            description: "Company name"
+            description: "Company name",
           },
           companySize: {
             type: "string",
-            description: "Company size - CRITICAL: MAX 50 CHARACTERS. Provide only the size value (e.g., '10,000+', 'Enterprise', 'Mid-size', '500-1000'). Do NOT include redundant words like 'employees' - just the size number or category."
+            description:
+              "Company size - CRITICAL: MAX 50 CHARACTERS. Provide only the size value (e.g., '10,000+', 'Enterprise', 'Mid-size', '500-1000'). Do NOT include redundant words like 'employees' - just the size number or category.",
           },
           industry: {
             type: "string",
-            description: "Industry sector - can be a few words (e.g., 'Cloud Computing', 'Technology', 'Financial Services')"
+            description:
+              "Industry sector - can be a few words (e.g., 'Cloud Computing', 'Technology', 'Financial Services')",
           },
           location: {
             type: "string",
-            description: "Headquarters location (city, state/country) - can include full address if helpful"
+            description:
+              "Headquarters location (city, state/country) - can include full address if helpful",
           },
           website: {
             type: "string",
-            description: "Company website URL"
+            description: "Company website URL",
           },
           description: {
             type: "string",
-            description: "Company overview including recent news and summary - 2-3 sentences, 100-150 words, provide comprehensive information"
+            description:
+              "Company overview including recent news and summary - 2-3 sentences, 100-150 words, provide comprehensive information",
           },
           mission: {
             type: "string",
-            description: "Mission statement and core values - 2-3 sentences, 100-150 words, provide detailed information"
+            description:
+              "Mission statement and core values - 2-3 sentences, 100-150 words, provide detailed information",
           },
           leadership: {
             type: "array",
@@ -331,38 +340,54 @@ Provide detailed, useful information while keeping companySize under 50 characte
               type: "object",
               properties: {
                 name: { type: "string" },
-                title: { type: "string" }
+                title: { type: "string" },
               },
-              required: ["name", "title"]
+              required: ["name", "title"],
             },
-            description: "Key executives and leadership team - 3-5 entries, include full names and titles"
+            description:
+              "Key executives and leadership team - 3-5 entries, include full names and titles",
           },
           productsAndServices: {
             type: "array",
             items: { type: "string" },
-            description: "Main products or services - 5-8 items, can be descriptive (e.g., 'Cloud Infrastructure Services', 'Machine Learning Platforms')"
+            description:
+              "Main products or services - 5-8 items, can be descriptive (e.g., 'Cloud Infrastructure Services', 'Machine Learning Platforms')",
           },
           competitiveLandscape: {
             type: "string",
-            description: "Market position and differentiators - 2-3 sentences, 100-150 words, provide detailed competitive analysis"
+            description:
+              "Market position and differentiators - 2-3 sentences, 100-150 words, provide detailed competitive analysis",
           },
           contactInfo: {
             type: "object",
             properties: {
               email: { type: "string", description: "Company email address" },
               phone: { type: "string", description: "Company phone number" },
-              address: { type: "string", description: "Company address" }
-            }
+              address: { type: "string", description: "Company address" },
+            },
           },
           socialMedia: {
             type: "object",
             properties: {
-              linkedin: { type: "string", description: "LinkedIn URL or handle (e.g., 'linkedin.com/company/amazon' or '@amazon')" },
-              twitter: { type: "string", description: "Twitter/X handle (e.g., '@amazon' or 'twitter.com/amazon')" }
-            }
-          }
+              linkedin: {
+                type: "string",
+                description:
+                  "LinkedIn URL or handle (e.g., 'linkedin.com/company/amazon' or '@amazon')",
+              },
+              twitter: {
+                type: "string",
+                description:
+                  "Twitter/X handle (e.g., '@amazon' or 'twitter.com/amazon')",
+              },
+            },
+          },
         },
-        required: ["companyName", "description", "mission", "competitiveLandscape"]
+        required: [
+          "companyName",
+          "description",
+          "mission",
+          "competitiveLandscape",
+        ],
       };
 
       const response = await this.llmProvider.generate<any>({
@@ -518,7 +543,10 @@ GUIDELINES:
     }
   }
 
-  async getEditingSuggestions(input: { content: string; type: string }): Promise<any> {
+  async getEditingSuggestions(input: {
+    content: string;
+    type: string;
+  }): Promise<any> {
     try {
       const prompt = `Analyze the following ${input.type} content and provide comprehensive editing suggestions to improve its quality, clarity, and professional impact.
 
@@ -663,17 +691,21 @@ GUIDELINES:
   /**
    * Get interview insights and preparation recommendations for a company and role
    */
-  async getInterviewInsights(input: InterviewInsightsInput): Promise<InterviewInsightsOutput> {
+  async getInterviewInsights(
+    input: InterviewInsightsInput
+  ): Promise<InterviewInsightsOutput> {
     try {
       const prompt = buildInterviewInsightsPrompt(input);
 
-      const response = await this.llmProvider.generate<InterviewInsightsOutput>({
-        prompt,
-        systemPrompt: interviewInsightsSystemPrompt,
-        jsonSchema: interviewInsightsSchema,
-        temperature: 0.5, // Moderate temperature for balanced analysis
-        maxTokens: 8000, // Increased from 4000 to handle comprehensive interview insights
-      });
+      const response = await this.llmProvider.generate<InterviewInsightsOutput>(
+        {
+          prompt,
+          systemPrompt: interviewInsightsSystemPrompt,
+          jsonSchema: interviewInsightsSchema,
+          temperature: 0.5, // Moderate temperature for balanced analysis
+          maxTokens: 8000, // Increased from 4000 to handle comprehensive interview insights
+        }
+      );
 
       return response.content;
     } catch (error) {
@@ -692,13 +724,14 @@ GUIDELINES:
     try {
       const prompt = buildApplicationQualityPrompt(input);
 
-      const response = await this.llmProvider.generate<ApplicationQualityOutput>({
-        prompt,
-        systemPrompt: applicationQualitySystemPrompt,
-        jsonSchema: applicationQualitySchema,
-        temperature: 0.4, // Lower temperature for more consistent quality assessment
-        maxTokens: 8000, // Large token count for detailed analysis
-      });
+      const response =
+        await this.llmProvider.generate<ApplicationQualityOutput>({
+          prompt,
+          systemPrompt: applicationQualitySystemPrompt,
+          jsonSchema: applicationQualitySchema,
+          temperature: 0.4, // Lower temperature for more consistent quality assessment
+          maxTokens: 8000, // Large token count for detailed analysis
+        });
 
       return response.content;
     } catch (error) {
@@ -727,25 +760,28 @@ GUIDELINES:
       // Note: Some sites (like LinkedIn) have strict anti-scraping and may still block requests
       const response = await fetch(url, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Connection': 'keep-alive',
-          'Upgrade-Insecure-Requests': '1',
-          'Sec-Fetch-Dest': 'document',
-          'Sec-Fetch-Mode': 'navigate',
-          'Sec-Fetch-Site': 'none',
-          'Cache-Control': 'max-age=0',
-          'Referer': parsedUrl.origin, // Set referer to the same origin
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          Accept:
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          Connection: "keep-alive",
+          "Upgrade-Insecure-Requests": "1",
+          "Sec-Fetch-Dest": "document",
+          "Sec-Fetch-Mode": "navigate",
+          "Sec-Fetch-Site": "none",
+          "Cache-Control": "max-age=0",
+          Referer: parsedUrl.origin, // Set referer to the same origin
         },
-        redirect: 'follow', // Follow redirects
+        redirect: "follow", // Follow redirects
       });
 
       if (!response.ok) {
         // Provide more detailed error information
-        const errorText = response.status === 400
-          ? `Bad Request - The server rejected the request. This might be due to: 1) Invalid URL, 2) Missing required parameters, 3) Anti-scraping protection. URL: ${url}`
-          : `Failed to fetch URL: ${response.status} ${response.statusText}. URL: ${url}`;
+        const errorText =
+          response.status === 400
+            ? `Bad Request - The server rejected the request. This might be due to: 1) Invalid URL, 2) Missing required parameters, 3) Anti-scraping protection. URL: ${url}`
+            : `Failed to fetch URL: ${response.status} ${response.statusText}. URL: ${url}`;
         throw new Error(errorText);
       }
 
@@ -760,7 +796,8 @@ GUIDELINES:
       // Use LLM to extract job data (without strict schema, as the prompt handles structure)
       const llmResponse = await this.llmProvider.generate({
         prompt,
-        systemPrompt: "You are a job posting data extraction assistant. Extract structured job information from HTML content and return valid JSON only.",
+        systemPrompt:
+          "You are a job posting data extraction assistant. Extract structured job information from HTML content and return valid JSON only.",
         temperature: 0.3,
         maxTokens: 2000,
       });
@@ -769,19 +806,21 @@ GUIDELINES:
       let extractedData;
       try {
         // Try to parse as JSON
-        extractedData = typeof llmResponse.content === 'string'
-          ? JSON.parse(llmResponse.content)
-          : llmResponse.content;
+        extractedData =
+          typeof llmResponse.content === "string"
+            ? JSON.parse(llmResponse.content)
+            : llmResponse.content;
       } catch (parseError) {
         // If parsing fails, try to extract JSON from the response
-        const content = typeof llmResponse.content === 'string'
-          ? llmResponse.content
-          : JSON.stringify(llmResponse.content);
+        const content =
+          typeof llmResponse.content === "string"
+            ? llmResponse.content
+            : JSON.stringify(llmResponse.content);
 
         // Remove markdown code blocks if present
         let cleaned = content.trim();
-        cleaned = cleaned.replace(/```json\n?/g, '');
-        cleaned = cleaned.replace(/```\n?/g, '');
+        cleaned = cleaned.replace(/```json\n?/g, "");
+        cleaned = cleaned.replace(/```\n?/g, "");
         cleaned = cleaned.trim();
 
         // Try to find JSON object in the response
@@ -789,7 +828,7 @@ GUIDELINES:
         if (jsonMatch) {
           extractedData = JSON.parse(jsonMatch[0]);
         } else {
-          throw new Error('No valid JSON found in LLM response');
+          throw new Error("No valid JSON found in LLM response");
         }
       }
 
@@ -799,13 +838,17 @@ GUIDELINES:
       return validatedData;
     } catch (error) {
       console.error("[AI Service - Extract Job From URL Error]", error);
-      throw new Error(`Failed to extract job from URL: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(
+        `Failed to extract job from URL: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
     }
   }
 
   /**
- * Analyze a candidate's response to an interview question
- */
+   * Analyze a candidate's response to an interview question
+   */
   async analyzeInterviewResponse(input: {
     question: string;
     questionCategory: string;
@@ -814,7 +857,8 @@ GUIDELINES:
     companyName?: string;
   }): Promise<any> {
     try {
-      const { question, questionCategory, response, jobTitle, companyName } = input;
+      const { question, questionCategory, response, jobTitle, companyName } =
+        input;
 
       const prompt = buildAnalysisPrompt(
         question,
@@ -834,22 +878,22 @@ GUIDELINES:
           improvements: { type: "array", items: { type: "string" } },
           starFrameworkUsed: { type: "boolean" },
           detailedFeedback: { type: "string" },
-          alternativeApproaches: { type: "array", items: { type: "string" } }
+          alternativeApproaches: { type: "array", items: { type: "string" } },
         },
-        required: ["score", "strengths", "improvements", "detailedFeedback"]
+        required: ["score", "strengths", "improvements", "detailedFeedback"],
       };
 
       const aiResponse = await this.llmProvider.generate({
         prompt,
-        systemPrompt: "You are an expert interview coach who provides structured JSON feedback.",
+        systemPrompt:
+          "You are an expert interview coach who provides structured JSON feedback.",
         temperature: 0.3,
         maxTokens: 4000,
-        jsonSchema: analysisSchema // <--- ADDING THIS FIXES EVERYTHING
+        jsonSchema: analysisSchema, // <--- ADDING THIS FIXES EVERYTHING
       });
 
       // Now aiResponse.content is guaranteed to be an Object, not a String
       return aiResponse.content;
-
     } catch (error) {
       console.error("[AI Service - Interview Response Analysis Error]", error);
       throw new Error("Failed to analyze interview response");
@@ -883,26 +927,42 @@ GUIDELINES:
   /**
    * Generate mock interview questions
    */
-  async generateMockInterviewQuestions(input: GenerateQuestionsInput): Promise<InterviewQuestion[]> {
+  async generateMockInterviewQuestions(
+    input: GenerateQuestionsInput
+  ): Promise<InterviewQuestion[]> {
     const {
       jobTitle,
       companyName,
       jobDescription,
       insightsData,
-      numberOfQuestions = 5
+      numberOfQuestions = 5,
     } = input;
 
     // Build context from insights if available
-    let insightsContext = '';
+    let insightsContext = "";
     if (insightsData) {
       insightsContext = `
 COMPANY INTERVIEW INSIGHTS:
-- Interview Culture: ${insightsData.companySpecificInsights?.interviewCulture || 'Not available'}
-- Valued Traits: ${insightsData.companySpecificInsights?.valuedTraits?.join(', ') || 'Not available'}
-- Common Interview Formats: ${insightsData.companySpecificInsights?.interviewFormats?.join(', ') || 'Not available'}
+- Interview Culture: ${
+        insightsData.companySpecificInsights?.interviewCulture ||
+        "Not available"
+      }
+- Valued Traits: ${
+        insightsData.companySpecificInsights?.valuedTraits?.join(", ") ||
+        "Not available"
+      }
+- Common Interview Formats: ${
+        insightsData.companySpecificInsights?.interviewFormats?.join(", ") ||
+        "Not available"
+      }
 
 COMMON QUESTIONS AT THIS COMPANY:
-${insightsData.commonQuestions?.slice(0, 5).map((q: any) => `- ${q.question} (${q.category})`).join('\n') || 'Not available'}
+${
+  insightsData.commonQuestions
+    ?.slice(0, 5)
+    .map((q: any) => `- ${q.question} (${q.category})`)
+    .join("\n") || "Not available"
+}
 `;
     }
 
@@ -911,11 +971,13 @@ ${insightsData.commonQuestions?.slice(0, 5).map((q: any) => `- ${q.question} (${
       companyName,
       jobDescription,
       insightsContext,
-      numberOfQuestions
+      numberOfQuestions,
     });
 
     try {
-      const response = await this.llmProvider.generate<{ questions: InterviewQuestion[] }>({
+      const response = await this.llmProvider.generate<{
+        questions: InterviewQuestion[];
+      }>({
         prompt,
         temperature: 0.8,
         maxTokens: 2048,
@@ -931,36 +993,46 @@ ${insightsData.commonQuestions?.slice(0, 5).map((q: any) => `- ${q.question} (${
                   question: { type: "string" },
                   category: {
                     type: "string",
-                    enum: ["behavioral", "technical", "cultural", "situational"]
+                    enum: [
+                      "behavioral",
+                      "technical",
+                      "cultural",
+                      "situational",
+                    ],
                   },
                   difficulty: {
                     type: "string",
-                    enum: ["easy", "medium", "hard"]
+                    enum: ["easy", "medium", "hard"],
                   },
                   expectedPoints: {
                     type: "array",
-                    items: { type: "string" }
-                  }
+                    items: { type: "string" },
+                  },
                 },
-                required: ["id", "question", "category", "difficulty"]
-              }
-            }
+                required: ["id", "question", "category", "difficulty"],
+              },
+            },
           },
-          required: ["questions"]
-        }
+          required: ["questions"],
+        },
       });
 
       return response.content.questions || [];
     } catch (error) {
-      console.error('[AI Service] Error generating mock interview questions:', error);
-      throw new Error('Failed to generate interview questions');
+      console.error(
+        "[AI Service] Error generating mock interview questions:",
+        error
+      );
+      throw new Error("Failed to generate interview questions");
     }
   }
 
   /**
    * Evaluate a mock interview response
    */
-  async evaluateMockInterviewResponse(input: EvaluateResponseInput): Promise<ResponseFeedback> {
+  async evaluateMockInterviewResponse(
+    input: EvaluateResponseInput
+  ): Promise<ResponseFeedback> {
     const prompt = mockInterviewPrompts.evaluateResponse(input);
 
     try {
@@ -974,37 +1046,44 @@ ${insightsData.commonQuestions?.slice(0, 5).map((q: any) => `- ${q.question} (${
             score: { type: "number", minimum: 0, maximum: 100 },
             strengths: {
               type: "array",
-              items: { type: "string" }
+              items: { type: "string" },
             },
             improvements: {
               type: "array",
-              items: { type: "string" }
+              items: { type: "string" },
             },
-            detailedFeedback: { type: "string" }
+            detailedFeedback: { type: "string" },
           },
-          required: ["score", "strengths", "improvements", "detailedFeedback"]
-        }
+          required: ["score", "strengths", "improvements", "detailedFeedback"],
+        },
       });
 
       return {
         score: response.content.score || 0,
         strengths: response.content.strengths || [],
         improvements: response.content.improvements || [],
-        detailedFeedback: response.content.detailedFeedback || ''
+        detailedFeedback: response.content.detailedFeedback || "",
       };
     } catch (error) {
-      console.error('[AI Service] Error evaluating mock interview response:', error);
-      throw new Error('Failed to evaluate interview response');
+      console.error(
+        "[AI Service] Error evaluating mock interview response:",
+        error
+      );
+      throw new Error("Failed to evaluate interview response");
     }
   }
 
   /**
    * Generate mock interview performance summary
    */
-  async generateMockInterviewSummary(input: GenerateSummaryInput): Promise<PerformanceSummary> {
+  async generateMockInterviewSummary(
+    input: GenerateSummaryInput
+  ): Promise<PerformanceSummary> {
     const { jobTitle, companyName, responses } = input;
 
-    const responsesText = responses.map((r, i) => `
+    const responsesText = responses
+      .map(
+        (r, i) => `
 QUESTION ${i + 1} (${r.category}):
 ${r.question}
 
@@ -1013,16 +1092,18 @@ ${r.response}
 
 FEEDBACK RECEIVED:
 - Score: ${r.feedback.score}/100
-- Strengths: ${r.feedback.strengths.join(', ')}
-- Improvements: ${r.feedback.improvements.join(', ')}
+- Strengths: ${r.feedback.strengths.join(", ")}
+- Improvements: ${r.feedback.improvements.join(", ")}
 - Detailed: ${r.feedback.detailedFeedback}
-`).join('\n---\n');
+`
+      )
+      .join("\n---\n");
 
     const prompt = mockInterviewPrompts.generateSummary({
       jobTitle,
       companyName,
       responsesText,
-      totalQuestions: responses.length
+      totalQuestions: responses.length,
     });
 
     try {
@@ -1040,29 +1121,37 @@ FEEDBACK RECEIVED:
                 technical: { type: "number", minimum: 0, maximum: 100 },
                 behavioral: { type: "number", minimum: 0, maximum: 100 },
                 cultural: { type: "number", minimum: 0, maximum: 100 },
-                situational: { type: "number", minimum: 0, maximum: 100 }
-              }
+                situational: { type: "number", minimum: 0, maximum: 100 },
+              },
             },
             strengths: {
               type: "array",
-              items: { type: "string" }
+              items: { type: "string" },
             },
             areasForImprovement: {
               type: "array",
-              items: { type: "string" }
+              items: { type: "string" },
             },
             confidenceTips: {
               type: "array",
-              items: { type: "string" }
+              items: { type: "string" },
             },
             readinessLevel: {
               type: "string",
-              enum: ["needs-practice", "good", "excellent"]
+              enum: ["needs-practice", "good", "excellent"],
             },
-            detailedAnalysis: { type: "string" }
+            detailedAnalysis: { type: "string" },
           },
-          required: ["overallScore", "categoryScores", "strengths", "areasForImprovement", "confidenceTips", "readinessLevel", "detailedAnalysis"]
-        }
+          required: [
+            "overallScore",
+            "categoryScores",
+            "strengths",
+            "areasForImprovement",
+            "confidenceTips",
+            "readinessLevel",
+            "detailedAnalysis",
+          ],
+        },
       });
 
       return {
@@ -1071,12 +1160,15 @@ FEEDBACK RECEIVED:
         strengths: response.content.strengths || [],
         areasForImprovement: response.content.areasForImprovement || [],
         confidenceTips: response.content.confidenceTips || [],
-        readinessLevel: response.content.readinessLevel || 'needs-practice',
-        detailedAnalysis: response.content.detailedAnalysis || ''
+        readinessLevel: response.content.readinessLevel || "needs-practice",
+        detailedAnalysis: response.content.detailedAnalysis || "",
       };
     } catch (error) {
-      console.error('[AI Service] Error generating mock interview summary:', error);
-      throw new Error('Failed to generate performance summary');
+      console.error(
+        "[AI Service] Error generating mock interview summary:",
+        error
+      );
+      throw new Error("Failed to generate performance summary");
     }
   }
 
@@ -1097,8 +1189,8 @@ FEEDBACK RECEIVED:
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating LinkedIn message:', error);
-      throw new Error('Failed to generate LinkedIn message');
+      console.error("[AI Service] Error generating LinkedIn message:", error);
+      throw new Error("Failed to generate LinkedIn message");
     }
   }
 
@@ -1110,17 +1202,21 @@ FEEDBACK RECEIVED:
   ): Promise<LinkedInProfileOptimizationOutput> {
     try {
       const prompt = buildLinkedInOptimizationPrompt(input);
-      const response = await this.llmProvider.generate<LinkedInProfileOptimizationOutput>({
-        prompt,
-        systemPrompt: linkedinOptimizationSystemPrompt,
-        jsonSchema: linkedinOptimizationSchema,
-        temperature: 0.7,
-        maxTokens: 2000,
-      });
+      const response =
+        await this.llmProvider.generate<LinkedInProfileOptimizationOutput>({
+          prompt,
+          systemPrompt: linkedinOptimizationSystemPrompt,
+          jsonSchema: linkedinOptimizationSchema,
+          temperature: 0.7,
+          maxTokens: 2000,
+        });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating LinkedIn optimization:', error);
-      throw new Error('Failed to generate LinkedIn optimization suggestions');
+      console.error(
+        "[AI Service] Error generating LinkedIn optimization:",
+        error
+      );
+      throw new Error("Failed to generate LinkedIn optimization suggestions");
     }
   }
 
@@ -1132,17 +1228,21 @@ FEEDBACK RECEIVED:
   ): Promise<NetworkingStrategyOutput> {
     try {
       const prompt = buildNetworkingStrategyPrompt(input);
-      const response = await this.llmProvider.generate<NetworkingStrategyOutput>({
-        prompt,
-        systemPrompt: networkingStrategySystemPrompt,
-        jsonSchema: networkingStrategySchema,
-        temperature: 0.8,
-        maxTokens: 2500,
-      });
+      const response =
+        await this.llmProvider.generate<NetworkingStrategyOutput>({
+          prompt,
+          systemPrompt: networkingStrategySystemPrompt,
+          jsonSchema: networkingStrategySchema,
+          temperature: 0.8,
+          maxTokens: 2500,
+        });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating networking strategy:', error);
-      throw new Error('Failed to generate networking strategy');
+      console.error(
+        "[AI Service] Error generating networking strategy:",
+        error
+      );
+      throw new Error("Failed to generate networking strategy");
     }
   }
 
@@ -1154,17 +1254,21 @@ FEEDBACK RECEIVED:
   ): Promise<ContentSharingStrategyOutput> {
     try {
       const prompt = buildContentSharingStrategyPrompt(input);
-      const response = await this.llmProvider.generate<ContentSharingStrategyOutput>({
-        prompt,
-        systemPrompt: contentSharingSystemPrompt,
-        jsonSchema: contentSharingStrategySchema,
-        temperature: 0.7,
-        maxTokens: 2000,
-      });
+      const response =
+        await this.llmProvider.generate<ContentSharingStrategyOutput>({
+          prompt,
+          systemPrompt: contentSharingSystemPrompt,
+          jsonSchema: contentSharingStrategySchema,
+          temperature: 0.7,
+          maxTokens: 2000,
+        });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating content sharing strategy:', error);
-      throw new Error('Failed to generate content sharing strategy');
+      console.error(
+        "[AI Service] Error generating content sharing strategy:",
+        error
+      );
+      throw new Error("Failed to generate content sharing strategy");
     }
   }
 
@@ -1176,21 +1280,25 @@ FEEDBACK RECEIVED:
   ): Promise<NetworkingCampaignOutput> {
     try {
       const prompt = buildNetworkingCampaignPrompt(input);
-      const response = await this.llmProvider.generate<NetworkingCampaignOutput>({
-        prompt,
-        systemPrompt: networkingCampaignSystemPrompt,
-        jsonSchema: networkingCampaignSchema,
-        temperature: 0.8,
-        maxTokens: 3000,
-      });
+      const response =
+        await this.llmProvider.generate<NetworkingCampaignOutput>({
+          prompt,
+          systemPrompt: networkingCampaignSystemPrompt,
+          jsonSchema: networkingCampaignSchema,
+          temperature: 0.8,
+          maxTokens: 3000,
+        });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating networking campaign:', error);
-      throw new Error('Failed to generate networking campaign');
+      console.error(
+        "[AI Service] Error generating networking campaign:",
+        error
+      );
+      throw new Error("Failed to generate networking campaign");
     }
   }
 
-   /**
+  /**
    * Generate Interview Analytics Insights
    */
   async generateInterviewAnalyticsInsights(
@@ -1208,172 +1316,202 @@ FEEDBACK RECEIVED:
 
       return response.content;
     } catch (error) {
-      console.error("[AI Service] Error generating interview analytics insights:", error);
+      console.error(
+        "[AI Service] Error generating interview analytics insights:",
+        error
+      );
       throw new Error("Failed to generate interview analytics insights");
     }
   }
 
-async generateFollowUpEmail(input: FollowUpEmailInput): Promise<FollowUpEmailOutput> {
-  try {
-    // Fetch job details
-    const job = await prisma.jobOpportunity.findUnique({
-      where: { id: input.jobId },
-      select: {
-        title: true,
-        company: true,
-        description: true,
-        userId: true,
-      },
-    });
-
-    if (!job) {
-      throw new Error('Job opportunity not found');
-    }
-
-    // Fetch user profile for personalization
-    const userProfile = await prisma.userProfile.findUnique({
-      where: { userId: job.userId },
-      select: {
-        firstName: true,
-        lastName: true,
-        email: true,
-      },
-    });
-
-    // Build the prompt based on email type
-    const prompt = this.buildFollowUpEmailPrompt(input, job, userProfile);
-
-    console.log('[AI Service] Generating follow-up email with prompt length:', prompt.length);
-
-    // Define the JSON schema for the response
-    const responseSchema = {
-      type: "object",
-      properties: {
-        subject: {
-          type: "string",
-          description: "The email subject line"
+  async generateFollowUpEmail(
+    input: FollowUpEmailInput
+  ): Promise<FollowUpEmailOutput> {
+    try {
+      // Fetch job details
+      const job = await prisma.jobOpportunity.findUnique({
+        where: { id: input.jobId },
+        select: {
+          title: true,
+          company: true,
+          description: true,
+          userId: true,
         },
-        body: {
-          type: "string",
-          description: "The complete email body with proper formatting"
-        }
-      },
-      required: ["subject", "body"]
-    };
+      });
 
-    // Call LLM provider with proper format
-    const result = await this.llmProvider.generate<{ subject: string; body: string }>({
-      prompt: prompt,
-      temperature: 0.7, // Slightly creative but still professional
-      maxTokens: 1000, // Enough for a professional email
-      jsonSchema: responseSchema, // Request JSON response
-    });
+      if (!job) {
+        throw new Error("Job opportunity not found");
+      }
 
-    console.log('[AI Service] Received response content:', result.content);
+      // Fetch user profile for personalization
+      const userProfile = await prisma.userProfile.findUnique({
+        where: { userId: job.userId },
+        select: {
+          firstName: true,
+          lastName: true,
+          email: true,
+        },
+      });
 
-    if (!result || !result.content) {
-      throw new Error('Empty response from AI service');
+      // Build the prompt based on email type
+      const prompt = this.buildFollowUpEmailPrompt(input, job, userProfile);
+
+      console.log(
+        "[AI Service] Generating follow-up email with prompt length:",
+        prompt.length
+      );
+
+      // Define the JSON schema for the response
+      const responseSchema = {
+        type: "object",
+        properties: {
+          subject: {
+            type: "string",
+            description: "The email subject line",
+          },
+          body: {
+            type: "string",
+            description: "The complete email body with proper formatting",
+          },
+        },
+        required: ["subject", "body"],
+      };
+
+      // Call LLM provider with proper format
+      const result = await this.llmProvider.generate<{
+        subject: string;
+        body: string;
+      }>({
+        prompt: prompt,
+        temperature: 0.7, // Slightly creative but still professional
+        maxTokens: 1000, // Enough for a professional email
+        jsonSchema: responseSchema, // Request JSON response
+      });
+
+      console.log("[AI Service] Received response content:", result.content);
+
+      if (!result || !result.content) {
+        throw new Error("Empty response from AI service");
+      }
+
+      // The content is already typed as { subject: string; body: string }
+      const emailContent = result.content;
+
+      // Validate the response has required fields
+      if (!emailContent.subject || !emailContent.body) {
+        console.error("[AI Service] Invalid response structure:", emailContent);
+        throw new Error("Invalid response structure - missing subject or body");
+      }
+
+      console.log("[AI Service] Parsed email - Subject:", emailContent.subject);
+
+      // Get suggested timing and tips based on email type
+      let suggestedTiming = "";
+      let tips: string[] = [];
+
+      switch (input.type) {
+        case "thank_you":
+          suggestedTiming = "Send within 24 hours of the interview";
+          tips = [
+            "Send within 24 hours while the interview is still fresh",
+            "Keep it concise - aim for 3-4 short paragraphs",
+            "Mention specific conversation points to show you were engaged",
+            "Proofread carefully before sending",
+            "If you met multiple interviewers, send personalized emails to each",
+          ];
+          break;
+        case "status_inquiry":
+          suggestedTiming =
+            "Send 1-2 weeks after the expected timeline or last contact";
+          tips = [
+            "Wait at least 1-2 weeks past the expected timeline before following up",
+            "Keep the tone professional and patient",
+            "Reiterate your interest without seeming desperate",
+            "Make it easy for them to respond with a simple update",
+            "If no response after 1 week, consider one more gentle follow-up",
+          ];
+          break;
+        case "feedback_request":
+          suggestedTiming =
+            "Send within a few days after receiving a rejection";
+          tips = [
+            "Only request feedback after receiving a rejection",
+            "Keep expectations low - many companies have policies against providing detailed feedback",
+            "Express genuine interest in professional growth",
+            "Thank them for their time regardless of whether they provide feedback",
+            "Use any feedback constructively for future interviews",
+          ];
+          break;
+      }
+
+      return {
+        subject: emailContent.subject.trim(),
+        body: emailContent.body.trim(),
+        suggestedTiming,
+        tips,
+      };
+    } catch (error) {
+      console.error("[AI Service] Generate Follow-Up Email Error:", error);
+
+      // Provide more specific error message
+      if (error instanceof Error) {
+        throw new Error(`Failed to generate follow-up email: ${error.message}`);
+      }
+      throw new Error("Failed to generate follow-up email");
     }
-
-    // The content is already typed as { subject: string; body: string }
-    const emailContent = result.content;
-    
-    // Validate the response has required fields
-    if (!emailContent.subject || !emailContent.body) {
-      console.error('[AI Service] Invalid response structure:', emailContent);
-      throw new Error('Invalid response structure - missing subject or body');
-    }
-
-    console.log('[AI Service] Parsed email - Subject:', emailContent.subject);
-
-    // Get suggested timing and tips based on email type
-    let suggestedTiming = '';
-    let tips: string[] = [];
-
-    switch (input.type) {
-      case 'thank_you':
-        suggestedTiming = 'Send within 24 hours of the interview';
-        tips = [
-          'Send within 24 hours while the interview is still fresh',
-          'Keep it concise - aim for 3-4 short paragraphs',
-          'Mention specific conversation points to show you were engaged',
-          'Proofread carefully before sending',
-          'If you met multiple interviewers, send personalized emails to each',
-        ];
-        break;
-      case 'status_inquiry':
-        suggestedTiming = 'Send 1-2 weeks after the expected timeline or last contact';
-        tips = [
-          'Wait at least 1-2 weeks past the expected timeline before following up',
-          'Keep the tone professional and patient',
-          'Reiterate your interest without seeming desperate',
-          'Make it easy for them to respond with a simple update',
-          'If no response after 1 week, consider one more gentle follow-up',
-        ];
-        break;
-      case 'feedback_request':
-        suggestedTiming = 'Send within a few days after receiving a rejection';
-        tips = [
-          'Only request feedback after receiving a rejection',
-          'Keep expectations low - many companies have policies against providing detailed feedback',
-          'Express genuine interest in professional growth',
-          'Thank them for their time regardless of whether they provide feedback',
-          'Use any feedback constructively for future interviews',
-        ];
-        break;
-    }
-
-    return {
-      subject: emailContent.subject.trim(),
-      body: emailContent.body.trim(),
-      suggestedTiming,
-      tips,
-    };
-  } catch (error) {
-    console.error('[AI Service] Generate Follow-Up Email Error:', error);
-    
-    // Provide more specific error message
-    if (error instanceof Error) {
-      throw new Error(`Failed to generate follow-up email: ${error.message}`);
-    }
-    throw new Error('Failed to generate follow-up email');
   }
-}
 
-private buildFollowUpEmailPrompt(
-  input: FollowUpEmailInput,
-  job: { title: string; company: string; description: string | null },
-  userProfile: { firstName: string | null; lastName: string | null; email: string | null } | null
-): string {
-  const userName = userProfile?.firstName && userProfile?.lastName
-    ? `${userProfile.firstName} ${userProfile.lastName}`
-    : '[Your Name]';
+  private buildFollowUpEmailPrompt(
+    input: FollowUpEmailInput,
+    job: { title: string; company: string; description: string | null },
+    userProfile: {
+      firstName: string | null;
+      lastName: string | null;
+      email: string | null;
+    } | null
+  ): string {
+    const userName =
+      userProfile?.firstName && userProfile?.lastName
+        ? `${userProfile.firstName} ${userProfile.lastName}`
+        : "[Your Name]";
 
-  const baseContext = `
+    const baseContext = `
 You are a professional career coach helping a job seeker write a follow-up email after an interview.
 
 Job Details:
 - Position: ${job.title}
 - Company: ${job.company}
-${input.interviewerName ? `- Interviewer: ${input.interviewerName}${input.interviewerTitle ? ` (${input.interviewerTitle})` : ''}` : ''}
-${input.interviewDate ? `- Interview Date: ${input.interviewDate}` : ''}
+${
+  input.interviewerName
+    ? `- Interviewer: ${input.interviewerName}${
+        input.interviewerTitle ? ` (${input.interviewerTitle})` : ""
+      }`
+    : ""
+}
+${input.interviewDate ? `- Interview Date: ${input.interviewDate}` : ""}
 
 Interview Context:
 ${input.conversationReferences}
-${input.specificTopics ? `\nSpecific Topics Discussed: ${input.specificTopics}` : ''}
-${input.nextSteps ? `\nMentioned Next Steps: ${input.nextSteps}` : ''}
+${
+  input.specificTopics
+    ? `\nSpecific Topics Discussed: ${input.specificTopics}`
+    : ""
+}
+${input.nextSteps ? `\nMentioned Next Steps: ${input.nextSteps}` : ""}
 
 User's Name: ${userName}
 `;
 
-  let specificInstructions = '';
+    let specificInstructions = "";
 
-  switch (input.type) {
-    case 'thank_you':
-      specificInstructions = `
+    switch (input.type) {
+      case "thank_you":
+        specificInstructions = `
 Generate a professional thank-you email with the following requirements:
 
-1. **Subject Line**: Create a clear, professional subject line (e.g., "Thank You - ${job.title} Interview")
+1. **Subject Line**: Create a clear, professional subject line (e.g., "Thank You - ${
+          job.title
+        } Interview")
 
 2. **Email Body Structure**:
    - Opening: Express sincere gratitude for the interviewer's time
@@ -1387,7 +1525,9 @@ Generate a professional thank-you email with the following requirements:
 4. **Length**: 200-300 words total
 
 5. **Personalization**: 
-   - Use the interviewer's name if provided (${input.interviewerName || 'Hiring Manager'})
+   - Use the interviewer's name if provided (${
+     input.interviewerName || "Hiring Manager"
+   })
    - Reference specific topics discussed
    - Connect your background to what was discussed
 
@@ -1397,16 +1537,18 @@ IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdow
   "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
 }
 `;
-      break;
+        break;
 
-    case 'status_inquiry':
-      specificInstructions = `
+      case "status_inquiry":
+        specificInstructions = `
 Generate a professional status inquiry email with the following requirements:
 
-1. **Subject Line**: Create a polite subject line (e.g., "Following Up: ${job.title} Application")
+1. **Subject Line**: Create a polite subject line (e.g., "Following Up: ${
+          job.title
+        } Application")
 
 2. **Email Body Structure**:
-   - Opening: Polite greeting to ${input.interviewerName || 'the hiring team'}
+   - Opening: Polite greeting to ${input.interviewerName || "the hiring team"}
    - Context: Briefly mention when you interviewed
    - Purpose: Respectfully inquire about the application status
    - Reiteration: Express continued interest
@@ -1427,10 +1569,10 @@ IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdow
   "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
 }
 `;
-      break;
+        break;
 
-    case 'feedback_request':
-      specificInstructions = `
+      case "feedback_request":
+        specificInstructions = `
 Generate a professional feedback request email with the following requirements:
 
 1. **Subject Line**: Create a respectful subject line (e.g., "Request for Feedback - ${job.title} Position")
@@ -1458,95 +1600,108 @@ IMPORTANT: Return ONLY a valid JSON object with this exact structure (no markdow
   "body": "the complete email body with proper formatting and line breaks using \\n for newlines"
 }
 `;
-      break;
+        break;
+    }
+
+    return `${baseContext}\n\n${specificInstructions}`;
   }
 
-  return `${baseContext}\n\n${specificInstructions}`;
-}
+  private parseFollowUpEmailResponse(
+    text: string,
+    emailType: FollowUpEmailType
+  ): FollowUpEmailOutput {
+    try {
+      // Remove markdown code blocks if present
+      let cleanText = text.trim();
 
-private parseFollowUpEmailResponse(
-  text: string,
-  emailType: FollowUpEmailType
-): FollowUpEmailOutput {
-  try {
-    // Remove markdown code blocks if present
-    let cleanText = text.trim();
-    
-    // Remove various markdown formats
-    cleanText = cleanText.replace(/```json\s*/g, '');
-    cleanText = cleanText.replace(/```\s*/g, '');
-    cleanText = cleanText.replace(/^```/g, '');
-    cleanText = cleanText.replace(/```$/g, '');
-    
-    // Try to find JSON object if there's extra text
-    const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      cleanText = jsonMatch[0];
+      // Remove various markdown formats
+      cleanText = cleanText.replace(/```json\s*/g, "");
+      cleanText = cleanText.replace(/```\s*/g, "");
+      cleanText = cleanText.replace(/^```/g, "");
+      cleanText = cleanText.replace(/```$/g, "");
+
+      // Try to find JSON object if there's extra text
+      const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        cleanText = jsonMatch[0];
+      }
+
+      console.log(
+        "[AI Service] Attempting to parse JSON (first 200 chars):",
+        cleanText.substring(0, 200)
+      );
+
+      const parsed = JSON.parse(cleanText);
+
+      // Validate parsed response
+      if (!parsed.subject || !parsed.body) {
+        throw new Error("Invalid response structure - missing subject or body");
+      }
+
+      // Get suggested timing and tips based on email type
+      let suggestedTiming = "";
+      let tips: string[] = [];
+
+      switch (emailType) {
+        case "thank_you":
+          suggestedTiming = "Send within 24 hours of the interview";
+          tips = [
+            "Send within 24 hours while the interview is still fresh",
+            "Keep it concise - aim for 3-4 short paragraphs",
+            "Mention specific conversation points to show you were engaged",
+            "Proofread carefully before sending",
+            "If you met multiple interviewers, send personalized emails to each",
+          ];
+          break;
+        case "status_inquiry":
+          suggestedTiming =
+            "Send 1-2 weeks after the expected timeline or last contact";
+          tips = [
+            "Wait at least 1-2 weeks past the expected timeline before following up",
+            "Keep the tone professional and patient",
+            "Reiterate your interest without seeming desperate",
+            "Make it easy for them to respond with a simple update",
+            "If no response after 1 week, consider one more gentle follow-up",
+          ];
+          break;
+        case "feedback_request":
+          suggestedTiming =
+            "Send within a few days after receiving a rejection";
+          tips = [
+            "Only request feedback after receiving a rejection",
+            "Keep expectations low - many companies have policies against providing detailed feedback",
+            "Express genuine interest in professional growth",
+            "Thank them for their time regardless of whether they provide feedback",
+            "Use any feedback constructively for future interviews",
+          ];
+          break;
+      }
+
+      return {
+        subject: parsed.subject.trim(),
+        body: parsed.body.trim(),
+        suggestedTiming,
+        tips,
+      };
+    } catch (error) {
+      console.error(
+        "[AI Service] Error parsing follow-up email response:",
+        error
+      );
+      console.error(
+        "[AI Service] Raw text (first 500 chars):",
+        text.substring(0, 500)
+      );
+
+      if (error instanceof SyntaxError) {
+        throw new Error(
+          "Failed to parse AI response as JSON. The AI may have returned invalid JSON."
+        );
+      }
+
+      throw new Error("Failed to parse AI response for follow-up email");
     }
-
-    console.log('[AI Service] Attempting to parse JSON (first 200 chars):', cleanText.substring(0, 200));
-
-    const parsed = JSON.parse(cleanText);
-
-    // Validate parsed response
-    if (!parsed.subject || !parsed.body) {
-      throw new Error('Invalid response structure - missing subject or body');
-    }
-
-    // Get suggested timing and tips based on email type
-    let suggestedTiming = '';
-    let tips: string[] = [];
-
-    switch (emailType) {
-      case 'thank_you':
-        suggestedTiming = 'Send within 24 hours of the interview';
-        tips = [
-          'Send within 24 hours while the interview is still fresh',
-          'Keep it concise - aim for 3-4 short paragraphs',
-          'Mention specific conversation points to show you were engaged',
-          'Proofread carefully before sending',
-          'If you met multiple interviewers, send personalized emails to each',
-        ];
-        break;
-      case 'status_inquiry':
-        suggestedTiming = 'Send 1-2 weeks after the expected timeline or last contact';
-        tips = [
-          'Wait at least 1-2 weeks past the expected timeline before following up',
-          'Keep the tone professional and patient',
-          'Reiterate your interest without seeming desperate',
-          'Make it easy for them to respond with a simple update',
-          'If no response after 1 week, consider one more gentle follow-up',
-        ];
-        break;
-      case 'feedback_request':
-        suggestedTiming = 'Send within a few days after receiving a rejection';
-        tips = [
-          'Only request feedback after receiving a rejection',
-          'Keep expectations low - many companies have policies against providing detailed feedback',
-          'Express genuine interest in professional growth',
-          'Thank them for their time regardless of whether they provide feedback',
-          'Use any feedback constructively for future interviews',
-        ];
-        break;
-    }
-
-    return {
-      subject: parsed.subject.trim(),
-      body: parsed.body.trim(),
-      suggestedTiming,
-      tips,
-    };
-  } catch (error) {
-    console.error('[AI Service] Error parsing follow-up email response:', error);
-    console.error('[AI Service] Raw text (first 500 chars):', text.substring(0, 500));
-    
-    if (error instanceof SyntaxError) {
-      throw new Error('Failed to parse AI response as JSON. The AI may have returned invalid JSON.');
-    }
-    
-    throw new Error('Failed to parse AI response for follow-up email');
   }
-}
   /**
    * Generate informational interview outreach message
    */
@@ -1571,8 +1726,11 @@ private parseFollowUpEmailResponse(
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating informational interview outreach:', error);
-      throw new Error('Failed to generate outreach message');
+      console.error(
+        "[AI Service] Error generating informational interview outreach:",
+        error
+      );
+      throw new Error("Failed to generate outreach message");
     }
   }
 
@@ -1599,8 +1757,11 @@ private parseFollowUpEmailResponse(
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating informational interview preparation:', error);
-      throw new Error('Failed to generate preparation framework');
+      console.error(
+        "[AI Service] Error generating informational interview preparation:",
+        error
+      );
+      throw new Error("Failed to generate preparation framework");
     }
   }
 
@@ -1626,8 +1787,11 @@ private parseFollowUpEmailResponse(
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating informational interview follow-up:', error);
-      throw new Error('Failed to generate follow-up message');
+      console.error(
+        "[AI Service] Error generating informational interview follow-up:",
+        error
+      );
+      throw new Error("Failed to generate follow-up message");
     }
   }
 
@@ -1645,13 +1809,21 @@ private parseFollowUpEmailResponse(
     recentNews?: string;
   }): Promise<{ message: string }> {
     try {
-      const prompt = `Generate a warm, professional check-in message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+      const prompt = `Generate a warm, professional check-in message for ${
+        input.contactName
+      }${input.contactCompany ? ` at ${input.contactCompany}` : ""}${
+        input.contactJobTitle ? ` (${input.contactJobTitle})` : ""
+      }.
 
 Context:
 - Relationship strength: ${input.relationshipStrength || 50}/100
-- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
-${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
-${input.recentNews ? `- Recent news/context: ${input.recentNews}` : ''}
+- Days since last contact: ${input.daysSinceLastContact || "unknown"}
+${
+  input.sharedInterests && input.sharedInterests.length > 0
+    ? `- Shared interests: ${input.sharedInterests.join(", ")}`
+    : ""
+}
+${input.recentNews ? `- Recent news/context: ${input.recentNews}` : ""}
 
 The message should:
 1. Be genuine and personalized
@@ -1662,21 +1834,22 @@ The message should:
 
       const response = await this.llmProvider.generate<{ message: string }>({
         prompt,
-        systemPrompt: 'You are a professional networking expert helping users maintain authentic relationships. Generate warm, genuine check-in messages that feel personal rather than transactional.',
+        systemPrompt:
+          "You are a professional networking expert helping users maintain authentic relationships. Generate warm, genuine check-in messages that feel personal rather than transactional.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
-            message: { type: 'string', description: 'The check-in message' }
+            message: { type: "string", description: "The check-in message" },
           },
-          required: ['message']
+          required: ["message"],
         },
         temperature: 0.8,
         maxTokens: 400,
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating check-in message:', error);
-      throw new Error('Failed to generate check-in message');
+      console.error("[AI Service] Error generating check-in message:", error);
+      throw new Error("Failed to generate check-in message");
     }
   }
 
@@ -1691,9 +1864,17 @@ The message should:
     personalConnection?: string;
   }): Promise<{ message: string }> {
     try {
-      const prompt = `Generate a congratulatory message for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} on: ${input.achievement}
+      const prompt = `Generate a congratulatory message for ${
+        input.contactName
+      }${input.contactCompany ? ` at ${input.contactCompany}` : ""} on: ${
+        input.achievement
+      }
 
-${input.personalConnection ? `Personal connection context: ${input.personalConnection}` : ''}
+${
+  input.personalConnection
+    ? `Personal connection context: ${input.personalConnection}`
+    : ""
+}
 
 The message should:
 1. Be genuinely celebratory and warm
@@ -1704,21 +1885,28 @@ The message should:
 
       const response = await this.llmProvider.generate<{ message: string }>({
         prompt,
-        systemPrompt: 'You are a professional networking expert. Generate authentic, warm congratulatory messages that celebrate achievements without being overly formal or generic.',
+        systemPrompt:
+          "You are a professional networking expert. Generate authentic, warm congratulatory messages that celebrate achievements without being overly formal or generic.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
-            message: { type: 'string', description: 'The congratulations message' }
+            message: {
+              type: "string",
+              description: "The congratulations message",
+            },
           },
-          required: ['message']
+          required: ["message"],
         },
         temperature: 0.8,
         maxTokens: 300,
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating congratulations message:', error);
-      throw new Error('Failed to generate congratulations message');
+      console.error(
+        "[AI Service] Error generating congratulations message:",
+        error
+      );
+      throw new Error("Failed to generate congratulations message");
     }
   }
 
@@ -1734,10 +1922,12 @@ The message should:
     perspective?: string;
   }): Promise<{ message: string }> {
     try {
-      const prompt = `Generate a message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} sharing this industry news: ${input.newsItem}
+      const prompt = `Generate a message to ${input.contactName}${
+        input.contactCompany ? ` at ${input.contactCompany}` : ""
+      } sharing this industry news: ${input.newsItem}
 
-${input.contactIndustry ? `Industry: ${input.contactIndustry}` : ''}
-${input.perspective ? `Your perspective: ${input.perspective}` : ''}
+${input.contactIndustry ? `Industry: ${input.contactIndustry}` : ""}
+${input.perspective ? `Your perspective: ${input.perspective}` : ""}
 
 The message should:
 1. Share the news item naturally
@@ -1748,21 +1938,28 @@ The message should:
 
       const response = await this.llmProvider.generate<{ message: string }>({
         prompt,
-        systemPrompt: 'You are a professional networking expert. Generate messages that share industry news in a way that adds value and invites meaningful conversation.',
+        systemPrompt:
+          "You are a professional networking expert. Generate messages that share industry news in a way that adds value and invites meaningful conversation.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
-            message: { type: 'string', description: 'The industry news sharing message' }
+            message: {
+              type: "string",
+              description: "The industry news sharing message",
+            },
           },
-          required: ['message']
+          required: ["message"],
         },
         temperature: 0.7,
         maxTokens: 400,
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating industry news message:', error);
-      throw new Error('Failed to generate industry news message');
+      console.error(
+        "[AI Service] Error generating industry news message:",
+        error
+      );
+      throw new Error("Failed to generate industry news message");
     }
   }
 
@@ -1778,35 +1975,46 @@ The message should:
     offerReciprocity?: boolean;
   }): Promise<{ message: string }> {
     try {
-      const prompt = `Generate a thank you message to ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''} for: ${input.reason}
+      const prompt = `Generate a thank you message to ${input.contactName}${
+        input.contactCompany ? ` at ${input.contactCompany}` : ""
+      } for: ${input.reason}
 
-${input.impact ? `Impact on you: ${input.impact}` : ''}
-${input.offerReciprocity ? 'Include an offer to reciprocate or help them in return' : ''}
+${input.impact ? `Impact on you: ${input.impact}` : ""}
+${
+  input.offerReciprocity
+    ? "Include an offer to reciprocate or help them in return"
+    : ""
+}
 
 The message should:
 1. Express genuine gratitude
 2. Be specific about what you're thanking them for
 3. Explain the impact if provided
-4. ${input.offerReciprocity ? 'Offer to return the favor or provide help' : 'Keep it sincere and heartfelt'}
+4. ${
+        input.offerReciprocity
+          ? "Offer to return the favor or provide help"
+          : "Keep it sincere and heartfelt"
+      }
 5. Be warm but professional`;
 
       const response = await this.llmProvider.generate<{ message: string }>({
         prompt,
-        systemPrompt: 'You are a professional networking expert. Generate sincere, heartfelt thank you messages that express genuine gratitude without being overly effusive.',
+        systemPrompt:
+          "You are a professional networking expert. Generate sincere, heartfelt thank you messages that express genuine gratitude without being overly effusive.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
-            message: { type: 'string', description: 'The thank you message' }
+            message: { type: "string", description: "The thank you message" },
           },
-          required: ['message']
+          required: ["message"],
         },
         temperature: 0.7,
         maxTokens: 350,
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating thank you message:', error);
-      throw new Error('Failed to generate thank you message');
+      console.error("[AI Service] Error generating thank you message:", error);
+      throw new Error("Failed to generate thank you message");
     }
   }
 
@@ -1820,17 +2028,32 @@ The message should:
     sharedInterests?: string[];
     recentInteractions?: number;
     daysSinceLastContact?: number;
-  }): Promise<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }> {
+  }): Promise<{
+    activities: Array<{
+      type: string;
+      title: string;
+      description: string;
+      effort: string;
+    }>;
+  }> {
     try {
-      const prompt = `Generate 5 personalized relationship-strengthening activity suggestions for ${input.contactName}${input.contactCompany ? ` at ${input.contactCompany}` : ''}${input.contactJobTitle ? ` (${input.contactJobTitle})` : ''}.
+      const prompt = `Generate 5 personalized relationship-strengthening activity suggestions for ${
+        input.contactName
+      }${input.contactCompany ? ` at ${input.contactCompany}` : ""}${
+        input.contactJobTitle ? ` (${input.contactJobTitle})` : ""
+      }.
 
 Context:
-- Industry: ${input.contactIndustry || 'unknown'}
-- Relationship type: ${input.relationshipType || 'professional contact'}
+- Industry: ${input.contactIndustry || "unknown"}
+- Relationship type: ${input.relationshipType || "professional contact"}
 - Relationship strength: ${input.relationshipStrength || 50}/100
-- Days since last contact: ${input.daysSinceLastContact || 'unknown'}
+- Days since last contact: ${input.daysSinceLastContact || "unknown"}
 - Recent interactions: ${input.recentInteractions || 0}
-${input.sharedInterests && input.sharedInterests.length > 0 ? `- Shared interests: ${input.sharedInterests.join(', ')}` : ''}
+${
+  input.sharedInterests && input.sharedInterests.length > 0
+    ? `- Shared interests: ${input.sharedInterests.join(", ")}`
+    : ""
+}
 
 Generate 5 diverse activities that would help strengthen this relationship, ranging from low-effort to high-effort. Include activities like:
 - Quick touchpoints (sharing articles, commenting on their posts)
@@ -1845,35 +2068,46 @@ For each activity, specify:
 - description: 1-2 sentences explaining the activity
 - effort: "low", "medium", or "high"`;
 
-      const response = await this.llmProvider.generate<{ activities: Array<{ type: string; title: string; description: string; effort: string }> }>({
+      const response = await this.llmProvider.generate<{
+        activities: Array<{
+          type: string;
+          title: string;
+          description: string;
+          effort: string;
+        }>;
+      }>({
         prompt,
-        systemPrompt: 'You are a professional relationship expert who suggests meaningful ways to strengthen professional connections.',
+        systemPrompt:
+          "You are a professional relationship expert who suggests meaningful ways to strengthen professional connections.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
             activities: {
-              type: 'array',
+              type: "array",
               items: {
-                type: 'object',
+                type: "object",
                 properties: {
-                  type: { type: 'string' },
-                  title: { type: 'string' },
-                  description: { type: 'string' },
-                  effort: { type: 'string', enum: ['low', 'medium', 'high'] }
+                  type: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  effort: { type: "string", enum: ["low", "medium", "high"] },
                 },
-                required: ['type', 'title', 'description', 'effort']
-              }
-            }
+                required: ["type", "title", "description", "effort"],
+              },
+            },
           },
-          required: ['activities']
+          required: ["activities"],
         },
         temperature: 0.8,
         maxTokens: 800,
       });
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating relationship activities:', error);
-      throw new Error('Failed to generate relationship activities');
+      console.error(
+        "[AI Service] Error generating relationship activities:",
+        error
+      );
+      throw new Error("Failed to generate relationship activities");
     }
   }
 
@@ -1890,13 +2124,21 @@ For each activity, specify:
       targetRoles: string[];
       currentCompanies: string[];
       skills: string[];
-      education: Array<{ institution: string; degree?: string | null; major?: string | null }>;
+      education: Array<{
+        institution: string;
+        degree?: string | null;
+        major?: string | null;
+      }>;
       networkingGoals: {
         companies: string[];
         roles: string[];
         industries: string[];
       };
-      existingNetwork: Array<{ company?: string | null; industry?: string | null; role?: string | null }>;
+      existingNetwork: Array<{
+        company?: string | null;
+        industry?: string | null;
+        role?: string | null;
+      }>;
     };
     potentialContacts: Array<{
       id: string;
@@ -1925,26 +2167,59 @@ For each activity, specify:
       const prompt = `You are an expert career networking strategist. Analyze the user's career profile and networking goals, then identify the most valuable professional contacts from the provided list.
 
 USER PROFILE:
-- Industry: ${input.userContext.industry || 'Not specified'}
-- Career Level: ${input.userContext.careerLevel || 'Not specified'}
-- Headline: ${input.userContext.headline || 'Not specified'}
+- Industry: ${input.userContext.industry || "Not specified"}
+- Career Level: ${input.userContext.careerLevel || "Not specified"}
+- Headline: ${input.userContext.headline || "Not specified"}
 
 CAREER GOALS:
-- Target Companies: ${input.userContext.targetCompanies.length > 0 ? input.userContext.targetCompanies.join(', ') : 'None specified'}
-- Target Industries: ${input.userContext.targetIndustries.length > 0 ? input.userContext.targetIndustries.join(', ') : 'None specified'}
-- Target Roles: ${input.userContext.targetRoles.length > 0 ? input.userContext.targetRoles.join(', ') : 'None specified'}
-- Skills: ${input.userContext.skills.slice(0, 10).join(', ')}${input.userContext.skills.length > 10 ? '...' : ''}
+- Target Companies: ${
+        input.userContext.targetCompanies.length > 0
+          ? input.userContext.targetCompanies.join(", ")
+          : "None specified"
+      }
+- Target Industries: ${
+        input.userContext.targetIndustries.length > 0
+          ? input.userContext.targetIndustries.join(", ")
+          : "None specified"
+      }
+- Target Roles: ${
+        input.userContext.targetRoles.length > 0
+          ? input.userContext.targetRoles.join(", ")
+          : "None specified"
+      }
+- Skills: ${input.userContext.skills.slice(0, 10).join(", ")}${
+        input.userContext.skills.length > 10 ? "..." : ""
+      }
 
 EDUCATION:
-${input.userContext.education.map(e => `- ${e.institution}${e.degree ? ` (${e.degree})` : ''}${e.major ? ` - ${e.major}` : ''}`).join('\n')}
+${input.userContext.education
+  .map(
+    (e) =>
+      `- ${e.institution}${e.degree ? ` (${e.degree})` : ""}${
+        e.major ? ` - ${e.major}` : ""
+      }`
+  )
+  .join("\n")}
 
 NETWORKING GOALS:
-- Target Companies: ${input.userContext.networkingGoals.companies.slice(0, 5).join(', ')}
-- Target Roles: ${input.userContext.networkingGoals.roles.slice(0, 5).join(', ')}
-- Target Industries: ${input.userContext.networkingGoals.industries.join(', ')}
+- Target Companies: ${input.userContext.networkingGoals.companies
+        .slice(0, 5)
+        .join(", ")}
+- Target Roles: ${input.userContext.networkingGoals.roles
+        .slice(0, 5)
+        .join(", ")}
+- Target Industries: ${input.userContext.networkingGoals.industries.join(", ")}
 
 POTENTIAL CONTACTS (${input.potentialContacts.length} total):
-${input.potentialContacts.map((c, i) => `${i + 1}. ${c.fullName} - ${c.jobTitle || 'Unknown role'}${c.company ? ` at ${c.company}` : ''}${c.industry ? ` (${c.industry})` : ''}`).slice(0, 50).join('\n')}
+${input.potentialContacts
+  .map(
+    (c, i) =>
+      `${i + 1}. ${c.fullName} - ${c.jobTitle || "Unknown role"}${
+        c.company ? ` at ${c.company}` : ""
+      }${c.industry ? ` (${c.industry})` : ""}`
+  )
+  .slice(0, 50)
+  .join("\n")}
 
 TASK:
 1. Analyze each potential contact and score them from 0-100 based on:
@@ -1952,7 +2227,11 @@ TASK:
    - Alignment with target industries and roles
    - Potential for warm introductions (alumni, industry connections)
    - Career advancement opportunities
-   - ${input.diversityFocused ? 'Diversity in industries and roles to build a well-rounded network' : 'Direct relevance to immediate career goals'}
+   - ${
+     input.diversityFocused
+       ? "Diversity in industries and roles to build a well-rounded network"
+       : "Direct relevance to immediate career goals"
+   }
 
 2. Select the top ${input.limit} contacts
 3. For each selected contact, provide:
@@ -1979,41 +2258,68 @@ Return your analysis as structured JSON.`;
         insights: string;
       }>({
         prompt,
-        systemPrompt: 'You are an expert career networking strategist who helps professionals build strategic, valuable networks. Provide data-driven, actionable contact suggestions.',
+        systemPrompt:
+          "You are an expert career networking strategist who helps professionals build strategic, valuable networks. Provide data-driven, actionable contact suggestions.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
             suggestions: {
-              type: 'array',
+              type: "array",
               items: {
-                type: 'object',
+                type: "object",
                 properties: {
-                  contactId: { type: 'string', description: 'The ID of the suggested contact' },
-                  score: { type: 'number', description: 'Connection value score from 0-100' },
-                  reasons: {
-                    type: 'array',
-                    items: { type: 'string' },
-                    description: '2-3 specific reasons why this contact is valuable'
+                  contactId: {
+                    type: "string",
+                    description: "The ID of the suggested contact",
                   },
-                  recommendation: { type: 'string', description: 'Brief recommendation on how to approach' },
+                  score: {
+                    type: "number",
+                    description: "Connection value score from 0-100",
+                  },
+                  reasons: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "2-3 specific reasons why this contact is valuable",
+                  },
+                  recommendation: {
+                    type: "string",
+                    description: "Brief recommendation on how to approach",
+                  },
                   connectionPaths: {
-                    type: 'array',
+                    type: "array",
                     items: {
-                      type: 'object',
+                      type: "object",
                       properties: {
-                        type: { type: 'string', description: 'Type of connection path' },
-                        details: { type: 'string', description: 'Details about this connection' }
+                        type: {
+                          type: "string",
+                          description: "Type of connection path",
+                        },
+                        details: {
+                          type: "string",
+                          description: "Details about this connection",
+                        },
                       },
-                      required: ['type', 'details']
-                    }
-                  }
+                      required: ["type", "details"],
+                    },
+                  },
                 },
-                required: ['contactId', 'score', 'reasons', 'recommendation', 'connectionPaths']
-              }
+                required: [
+                  "contactId",
+                  "score",
+                  "reasons",
+                  "recommendation",
+                  "connectionPaths",
+                ],
+              },
             },
-            insights: { type: 'string', description: 'Overall networking insights and strategy recommendations' }
+            insights: {
+              type: "string",
+              description:
+                "Overall networking insights and strategy recommendations",
+            },
           },
-          required: ['suggestions', 'insights']
+          required: ["suggestions", "insights"],
         },
         temperature: 0.7,
         maxTokens: 3000,
@@ -2021,8 +2327,11 @@ Return your analysis as structured JSON.`;
 
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating contact suggestions:', error);
-      throw new Error('Failed to generate contact suggestions');
+      console.error(
+        "[AI Service] Error generating contact suggestions:",
+        error
+      );
+      throw new Error("Failed to generate contact suggestions");
     }
   }
 
@@ -2039,13 +2348,21 @@ Return your analysis as structured JSON.`;
       targetRoles: string[];
       currentCompanies: string[];
       skills: string[];
-      education: Array<{ institution: string; degree?: string | null; major?: string | null }>;
+      education: Array<{
+        institution: string;
+        degree?: string | null;
+        major?: string | null;
+      }>;
       networkingGoals: {
         companies: string[];
         roles: string[];
         industries: string[];
       };
-      existingNetwork: Array<{ company?: string | null; industry?: string | null; role?: string | null }>;
+      existingNetwork: Array<{
+        company?: string | null;
+        industry?: string | null;
+        role?: string | null;
+      }>;
     };
     limit: number;
     diversityFocused?: boolean;
@@ -2061,7 +2378,13 @@ Return your analysis as structured JSON.`;
       reasons: string[];
       recommendation: string;
       connectionPaths: Array<{
-        type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+        type:
+          | "direct"
+          | "second_degree"
+          | "third_degree"
+          | "alumni"
+          | "industry"
+          | "event";
         through?: string;
         details: string;
       }>;
@@ -2069,29 +2392,67 @@ Return your analysis as structured JSON.`;
     insights: string;
   }> {
     try {
-      const prompt = `You are an expert career networking strategist with deep knowledge of professional industries and companies. Generate ${input.limit} realistic, fictional professional contacts that would be valuable for this user to connect with.
+      const prompt = `You are an expert career networking strategist with deep knowledge of professional industries and companies. Generate ${
+        input.limit
+      } realistic, fictional professional contacts that would be valuable for this user to connect with.
 
 USER PROFILE:
-- Industry: ${input.userContext.industry || 'Not specified'}
-- Career Level: ${input.userContext.careerLevel || 'Not specified'}
-- Headline: ${input.userContext.headline || 'Not specified'}
+- Industry: ${input.userContext.industry || "Not specified"}
+- Career Level: ${input.userContext.careerLevel || "Not specified"}
+- Headline: ${input.userContext.headline || "Not specified"}
 
 CAREER GOALS:
-- Target Companies: ${input.userContext.targetCompanies.length > 0 ? input.userContext.targetCompanies.join(', ') : 'None specified'}
-- Target Industries: ${input.userContext.targetIndustries.length > 0 ? input.userContext.targetIndustries.join(', ') : 'None specified'}
-- Target Roles: ${input.userContext.targetRoles.length > 0 ? input.userContext.targetRoles.join(', ') : 'None specified'}
-- Key Skills: ${input.userContext.skills.slice(0, 10).join(', ')}${input.userContext.skills.length > 10 ? '...' : ''}
+- Target Companies: ${
+        input.userContext.targetCompanies.length > 0
+          ? input.userContext.targetCompanies.join(", ")
+          : "None specified"
+      }
+- Target Industries: ${
+        input.userContext.targetIndustries.length > 0
+          ? input.userContext.targetIndustries.join(", ")
+          : "None specified"
+      }
+- Target Roles: ${
+        input.userContext.targetRoles.length > 0
+          ? input.userContext.targetRoles.join(", ")
+          : "None specified"
+      }
+- Key Skills: ${input.userContext.skills.slice(0, 10).join(", ")}${
+        input.userContext.skills.length > 10 ? "..." : ""
+      }
 
 EDUCATION:
-${input.userContext.education.length > 0 ? input.userContext.education.map(e => `- ${e.institution}${e.degree ? ` (${e.degree})` : ''}${e.major ? ` - ${e.major}` : ''}`).join('\n') : '- No education data provided'}
+${
+  input.userContext.education.length > 0
+    ? input.userContext.education
+        .map(
+          (e) =>
+            `- ${e.institution}${e.degree ? ` (${e.degree})` : ""}${
+              e.major ? ` - ${e.major}` : ""
+            }`
+        )
+        .join("\n")
+    : "- No education data provided"
+}
 
 NETWORKING GOALS:
-- Target Companies: ${input.userContext.networkingGoals.companies.slice(0, 5).join(', ') || 'None specified'}
-- Target Roles: ${input.userContext.networkingGoals.roles.slice(0, 5).join(', ') || 'None specified'}
-- Target Industries: ${input.userContext.networkingGoals.industries.join(', ') || 'None specified'}
+- Target Companies: ${
+        input.userContext.networkingGoals.companies.slice(0, 5).join(", ") ||
+        "None specified"
+      }
+- Target Roles: ${
+        input.userContext.networkingGoals.roles.slice(0, 5).join(", ") ||
+        "None specified"
+      }
+- Target Industries: ${
+        input.userContext.networkingGoals.industries.join(", ") ||
+        "None specified"
+      }
 
 TASK:
-Generate ${input.limit} OBVIOUSLY FICTIONAL contacts for networking practice. These should be clearly fake to avoid confusion:
+Generate ${
+        input.limit
+      } OBVIOUSLY FICTIONAL contacts for networking practice. These should be clearly fake to avoid confusion:
 1. Use CLEARLY FICTIONAL names like "Alex NetworkPro", "Sarah TechLeader", "Jordan CareerPath", etc. - names that are obviously practice examples
 2. Positions at the user's target companies OR similar companies in their target industries
 3. Job titles that align with the user's career goals and networking objectives
@@ -2106,21 +2467,31 @@ For each contact, provide:
 - **recommendation**: Brief advice on how to approach someone in this position (1-2 sentences)
 - **connectionPaths**: 1-3 potential connection paths that would apply to this type of contact
 
-${input.diversityFocused ?
-`DIVERSITY FOCUSED MODE:
+${
+  input.diversityFocused
+    ? `DIVERSITY FOCUSED MODE:
 - Include contacts from DIFFERENT industries (not just target industries)
 - Mix company sizes: 3-4 from Fortune 500, 3-4 from startups/scale-ups, 2-3 from mid-size companies
 - Vary seniority levels: junior, mid-level, senior, executive
 - Include diverse roles: technical, business, creative, operational
 - Focus on building a WELL-ROUNDED network across different sectors
 - Example: If user targets tech, also include healthcare, finance, education, non-profit sectors`
-:
-`INDUSTRY FOCUSED MODE:
-- Prioritize contacts at user's TARGET COMPANIES (${input.userContext.targetCompanies.slice(0, 3).join(', ') || 'their target companies'})
-- Focus on TARGET INDUSTRIES (${input.userContext.targetIndustries.slice(0, 2).join(', ') || 'their target industries'})
-- Align closely with TARGET ROLES (${input.userContext.targetRoles.slice(0, 3).join(', ') || 'their target roles'})
+    : `INDUSTRY FOCUSED MODE:
+- Prioritize contacts at user's TARGET COMPANIES (${
+        input.userContext.targetCompanies.slice(0, 3).join(", ") ||
+        "their target companies"
+      })
+- Focus on TARGET INDUSTRIES (${
+        input.userContext.targetIndustries.slice(0, 2).join(", ") ||
+        "their target industries"
+      })
+- Align closely with TARGET ROLES (${
+        input.userContext.targetRoles.slice(0, 3).join(", ") ||
+        "their target roles"
+      })
 - Include hiring managers, recruiters, and team leads in their field
-- All contacts should be DIRECTLY RELEVANT to user's immediate career goals`}
+- All contacts should be DIRECTLY RELEVANT to user's immediate career goals`
+}
 
 GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect the mode selected.`;
 
@@ -2136,7 +2507,13 @@ GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect 
           reasons: string[];
           recommendation: string;
           connectionPaths: Array<{
-            type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+            type:
+              | "direct"
+              | "second_degree"
+              | "third_degree"
+              | "alumni"
+              | "industry"
+              | "event";
             through?: string;
             details: string;
           }>;
@@ -2144,85 +2521,113 @@ GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect 
         insights: string;
       }>({
         prompt,
-        systemPrompt: 'You are a creative professional contact generator who creates realistic, diverse fictional contacts for networking practice. Generate authentic-feeling profiles with varied backgrounds, industries, and connection opportunities.',
+        systemPrompt:
+          "You are a creative professional contact generator who creates realistic, diverse fictional contacts for networking practice. Generate authentic-feeling profiles with varied backgrounds, industries, and connection opportunities.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
             contacts: {
-              type: 'array',
+              type: "array",
               items: {
-                type: 'object',
+                type: "object",
                 properties: {
                   fullName: {
-                    type: 'string',
-                    description: 'Full name - use diverse, realistic names from various cultural backgrounds'
+                    type: "string",
+                    description:
+                      "Full name - use diverse, realistic names from various cultural backgrounds",
                   },
                   company: {
-                    type: 'string',
-                    description: 'Company name - prefer user\'s target companies or well-known companies in target industries'
+                    type: "string",
+                    description:
+                      "Company name - prefer user's target companies or well-known companies in target industries",
                   },
                   jobTitle: {
-                    type: 'string',
-                    description: 'Job title - align with user\'s target roles and career goals'
+                    type: "string",
+                    description:
+                      "Job title - align with user's target roles and career goals",
                   },
                   industry: {
-                    type: 'string',
-                    description: 'Industry sector'
+                    type: "string",
+                    description: "Industry sector",
                   },
                   linkedinUrl: {
-                    type: 'string',
-                    description: 'LinkedIn profile URL in format: https://linkedin.com/in/firstname-lastname'
+                    type: "string",
+                    description:
+                      "LinkedIn profile URL in format: https://linkedin.com/in/firstname-lastname",
                   },
                   email: {
-                    type: 'string',
-                    description: 'Professional email address (optional)'
+                    type: "string",
+                    description: "Professional email address (optional)",
                   },
                   score: {
-                    type: 'number',
-                    description: 'Connection value score from 0-100'
+                    type: "number",
+                    description: "Connection value score from 0-100",
                   },
                   reasons: {
-                    type: 'array',
-                    items: { type: 'string' },
-                    description: '2-3 specific reasons why this contact is valuable'
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "2-3 specific reasons why this contact is valuable",
                   },
                   recommendation: {
-                    type: 'string',
-                    description: 'Brief recommendation on how to approach this person (1-2 sentences)'
+                    type: "string",
+                    description:
+                      "Brief recommendation on how to approach this person (1-2 sentences)",
                   },
                   connectionPaths: {
-                    type: 'array',
+                    type: "array",
                     items: {
-                      type: 'object',
+                      type: "object",
                       properties: {
                         type: {
-                          type: 'string',
-                          enum: ['direct', 'second_degree', 'third_degree', 'alumni', 'industry', 'event'],
-                          description: 'Type of connection path'
+                          type: "string",
+                          enum: [
+                            "direct",
+                            "second_degree",
+                            "third_degree",
+                            "alumni",
+                            "industry",
+                            "event",
+                          ],
+                          description: "Type of connection path",
                         },
                         through: {
-                          type: 'string',
-                          description: 'Optional: Who or what connects you (e.g., mutual contact name, event name)'
+                          type: "string",
+                          description:
+                            "Optional: Who or what connects you (e.g., mutual contact name, event name)",
                         },
                         details: {
-                          type: 'string',
-                          description: 'Details about this connection opportunity'
-                        }
+                          type: "string",
+                          description:
+                            "Details about this connection opportunity",
+                        },
                       },
-                      required: ['type', 'details']
+                      required: ["type", "details"],
                     },
-                    description: '1-3 potential ways to connect with this person'
-                  }
+                    description:
+                      "1-3 potential ways to connect with this person",
+                  },
                 },
-                required: ['fullName', 'company', 'jobTitle', 'industry', 'linkedinUrl', 'score', 'reasons', 'recommendation', 'connectionPaths']
-              }
+                required: [
+                  "fullName",
+                  "company",
+                  "jobTitle",
+                  "industry",
+                  "linkedinUrl",
+                  "score",
+                  "reasons",
+                  "recommendation",
+                  "connectionPaths",
+                ],
+              },
             },
             insights: {
-              type: 'string',
-              description: 'Overall networking insights and strategy recommendations based on the generated contacts (2-3 sentences)'
-            }
+              type: "string",
+              description:
+                "Overall networking insights and strategy recommendations based on the generated contacts (2-3 sentences)",
+            },
           },
-          required: ['contacts', 'insights']
+          required: ["contacts", "insights"],
         },
         temperature: 0.8,
         maxTokens: 4096,
@@ -2230,8 +2635,11 @@ GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect 
 
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating mock contact suggestions:', error);
-      throw new Error('Failed to generate mock contact suggestions');
+      console.error(
+        "[AI Service] Error generating mock contact suggestions:",
+        error
+      );
+      throw new Error("Failed to generate mock contact suggestions");
     }
   }
 
@@ -2241,7 +2649,13 @@ GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect 
     contactJobTitle?: string;
     contactIndustry?: string;
     connectionPaths?: Array<{
-      type: 'direct' | 'second_degree' | 'third_degree' | 'alumni' | 'industry' | 'event';
+      type:
+        | "direct"
+        | "second_degree"
+        | "third_degree"
+        | "alumni"
+        | "industry"
+        | "event";
       through?: string;
       details?: string;
     }>;
@@ -2257,22 +2671,39 @@ GENERATE CLEARLY DIFFERENT CONTACTS for each mode - the contacts should reflect 
 
 CONTACT INFORMATION:
 - Name: ${input.contactName}
-- Company: ${input.contactCompany || 'Not specified'}
-- Job Title: ${input.contactJobTitle || 'Not specified'}
-- Industry: ${input.contactIndustry || 'Not specified'}
+- Company: ${input.contactCompany || "Not specified"}
+- Job Title: ${input.contactJobTitle || "Not specified"}
+- Industry: ${input.contactIndustry || "Not specified"}
 
-${input.connectionPaths && input.connectionPaths.length > 0 ? `
+${
+  input.connectionPaths && input.connectionPaths.length > 0
+    ? `
 CONNECTION PATHS:
-${input.connectionPaths.map(path => `- ${path.type.replace('_', ' ')}: ${path.details}${path.through ? ` (via ${path.through})` : ''}`).join('\n')}
-` : ''}
+${input.connectionPaths
+  .map(
+    (path) =>
+      `- ${path.type.replace("_", " ")}: ${path.details}${
+        path.through ? ` (via ${path.through})` : ""
+      }`
+  )
+  .join("\n")}
+`
+    : ""
+}
 
-${input.userContext ? `
+${
+  input.userContext
+    ? `
 SENDER CONTEXT:
-- Name: ${input.userContext.name || 'Not specified'}
-- Current Role/Headline: ${input.userContext.headline || 'Not specified'}
-- Industry: ${input.userContext.industry || 'Not specified'}
-- Career Goals: ${input.userContext.careerGoals || 'Expanding professional network'}
-` : ''}
+- Name: ${input.userContext.name || "Not specified"}
+- Current Role/Headline: ${input.userContext.headline || "Not specified"}
+- Industry: ${input.userContext.industry || "Not specified"}
+- Career Goals: ${
+        input.userContext.careerGoals || "Expanding professional network"
+      }
+`
+    : ""
+}
 
 TASK:
 Write a warm, professional, and personalized outreach message (150-250 characters) that:
@@ -2292,16 +2723,18 @@ Generate ONLY the message text, no subject line or additional formatting.`;
         message: string;
       }>({
         prompt,
-        systemPrompt: 'You are an expert networking coach who helps professionals write warm, authentic, and personalized outreach messages.',
+        systemPrompt:
+          "You are an expert networking coach who helps professionals write warm, authentic, and personalized outreach messages.",
         jsonSchema: {
-          type: 'object',
+          type: "object",
           properties: {
             message: {
-              type: 'string',
-              description: 'The personalized outreach message (150-250 characters)'
-            }
+              type: "string",
+              description:
+                "The personalized outreach message (150-250 characters)",
+            },
           },
-          required: ['message']
+          required: ["message"],
         },
         temperature: 0.9,
         maxTokens: 500,
@@ -2309,23 +2742,25 @@ Generate ONLY the message text, no subject line or additional formatting.`;
 
       return response.content;
     } catch (error) {
-      console.error('[AI Service] Error generating outreach message:', error);
-      throw new Error('Failed to generate outreach message');
+      console.error("[AI Service] Error generating outreach message:", error);
+      throw new Error("Failed to generate outreach message");
     }
   }
-  
-/**
- * Research market salary data for a specific role and location
- */
-async researchMarketSalary(input: SalaryResearchInput): Promise<MarketSalaryData> {
-  const prompt = `You are a compensation research expert. Research market salary data for the following role:
+
+  /**
+   * Research market salary data for a specific role and location
+   */
+  async researchMarketSalary(
+    input: SalaryResearchInput
+  ): Promise<MarketSalaryData> {
+    const prompt = `You are a compensation research expert. Research market salary data for the following role:
 
 Role: ${input.roleTitle}
 Location: ${input.location}
 Years of Experience: ${input.yearsOfExperience}
-${input.companySize ? `Company Size: ${input.companySize}` : ''}
-${input.industry ? `Industry: ${input.industry}` : ''}
-${input.skills?.length ? `Key Skills: ${input.skills.join(', ')}` : ''}
+${input.companySize ? `Company Size: ${input.companySize}` : ""}
+${input.industry ? `Industry: ${input.industry}` : ""}
+${input.skills?.length ? `Key Skills: ${input.skills.join(", ")}` : ""}
 
 Provide comprehensive market salary data including:
 1. Salary ranges at different percentiles (25th, 50th, 75th, 90th)
@@ -2334,83 +2769,111 @@ Provide comprehensive market salary data including:
 
 Base your analysis on current market trends, location cost of living, and industry standards.`;
 
-  const schema = {
-    type: 'object',
-    properties: {
-      roleTitle: { type: 'string' },
-      location: { type: 'string' },
-      marketData: {
-        type: 'object',
-        properties: {
-          percentile25: { type: 'number' },
-          percentile50: { type: 'number' },
-          percentile75: { type: 'number' },
-          percentile90: { type: 'number' },
-          average: { type: 'number' },
-          dataPoints: { type: 'number' },
-          lastUpdated: { type: 'string' }
+    const schema = {
+      type: "object",
+      properties: {
+        roleTitle: { type: "string" },
+        location: { type: "string" },
+        marketData: {
+          type: "object",
+          properties: {
+            percentile25: { type: "number" },
+            percentile50: { type: "number" },
+            percentile75: { type: "number" },
+            percentile90: { type: "number" },
+            average: { type: "number" },
+            dataPoints: { type: "number" },
+            lastUpdated: { type: "string" },
+          },
+          required: [
+            "percentile25",
+            "percentile50",
+            "percentile75",
+            "percentile90",
+            "average",
+            "dataPoints",
+            "lastUpdated",
+          ],
         },
-        required: ['percentile25', 'percentile50', 'percentile75', 'percentile90', 'average', 'dataPoints', 'lastUpdated']
-      },
-      factors: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            factor: { type: 'string' },
-            impact: { type: 'string', enum: ['low', 'medium', 'high'] },
-            description: { type: 'string' }
+        factors: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              factor: { type: "string" },
+              impact: { type: "string", enum: ["low", "medium", "high"] },
+              description: { type: "string" },
+            },
+            required: ["factor", "impact", "description"],
           },
-          required: ['factor', 'impact', 'description']
-        }
-      },
-      comparableRoles: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            salaryRange: { type: 'string' }
+        },
+        comparableRoles: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              salaryRange: { type: "string" },
+            },
+            required: ["title", "salaryRange"],
           },
-          required: ['title', 'salaryRange']
-        }
-      }
-    },
-    required: ['roleTitle', 'location', 'marketData', 'factors', 'comparableRoles']
-  };
+        },
+      },
+      required: [
+        "roleTitle",
+        "location",
+        "marketData",
+        "factors",
+        "comparableRoles",
+      ],
+    };
 
-  const response = await this.llmProvider.generate<MarketSalaryData>({
-    prompt,
-    jsonSchema: schema,
-    temperature: 0.3,
-    maxTokens: 2000,
-  });
+    const response = await this.llmProvider.generate<MarketSalaryData>({
+      prompt,
+      jsonSchema: schema,
+      temperature: 0.3,
+      maxTokens: 2000,
+    });
 
-  return response.content;
-}
+    return response.content;
+  }
 
-/**
- * Generate negotiation talking points and scripts
- */
-async generateNegotiationPoints(input: NegotiationPointsInput): Promise<NegotiationTalkingPoints> {
-  const prompt = `You are a career negotiation coach. Generate comprehensive negotiation talking points for:
+  /**
+   * Generate negotiation talking points and scripts
+   */
+  async generateNegotiationPoints(
+    input: NegotiationPointsInput
+  ): Promise<NegotiationTalkingPoints> {
+    const prompt = `You are a career negotiation coach. Generate comprehensive negotiation talking points for:
 
 Role: ${input.roleTitle}
 Company: ${input.companyName}
 Years of Experience: ${input.yearsOfExperience}
-${input.currentOffer ? `Current Offer: $${input.currentOffer.toLocaleString()}` : ''}
-${input.targetSalary ? `Target Salary: $${input.targetSalary.toLocaleString()}` : ''}
+${
+  input.currentOffer
+    ? `Current Offer: $${input.currentOffer.toLocaleString()}`
+    : ""
+}
+${
+  input.targetSalary
+    ? `Target Salary: $${input.targetSalary.toLocaleString()}`
+    : ""
+}
 
 Key Achievements:
-${input.keyAchievements.map((a, i) => `${i + 1}. ${a}`).join('\n')}
+${input.keyAchievements.map((a, i) => `${i + 1}. ${a}`).join("\n")}
 
 Technical Skills:
-${input.technicalSkills.join(', ')}
+${input.technicalSkills.join(", ")}
 
-${input.marketData ? `Market Data Context:
+${
+  input.marketData
+    ? `Market Data Context:
 - 50th Percentile: $${input.marketData.marketData.percentile50.toLocaleString()}
 - 75th Percentile: $${input.marketData.marketData.percentile75.toLocaleString()}
-- 90th Percentile: $${input.marketData.marketData.percentile90.toLocaleString()}` : ''}
+- 90th Percentile: $${input.marketData.marketData.percentile90.toLocaleString()}`
+    : ""
+}
 
 Generate:
 1. Categorized strengths and talking points based on achievements and skills
@@ -2419,83 +2882,111 @@ Generate:
 
 Make the scripts professional, confident, and data-driven. Focus on value delivery rather than just salary numbers.`;
 
-  const schema = {
-    type: 'object',
-    properties: {
-      strengths: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            category: { type: 'string' },
-            points: { type: 'array', items: { type: 'string' } }
+    const schema = {
+      type: "object",
+      properties: {
+        strengths: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              category: { type: "string" },
+              points: { type: "array", items: { type: "string" } },
+            },
+            required: ["category", "points"],
           },
-          required: ['category', 'points']
-        }
+        },
+        scripts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              scenario: { type: "string" },
+              script: { type: "string" },
+            },
+            required: ["scenario", "script"],
+          },
+        },
+        timingStrategies: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              phase: { type: "string" },
+              strategy: { type: "string" },
+              rationale: { type: "string" },
+            },
+            required: ["phase", "strategy", "rationale"],
+          },
+        },
       },
-      scripts: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            scenario: { type: 'string' },
-            script: { type: 'string' }
-          },
-          required: ['scenario', 'script']
-        }
-      },
-      timingStrategies: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            phase: { type: 'string' },
-            strategy: { type: 'string' },
-            rationale: { type: 'string' }
-          },
-          required: ['phase', 'strategy', 'rationale']
-        }
-      }
-    },
-    required: ['strengths', 'scripts', 'timingStrategies']
-  };
+      required: ["strengths", "scripts", "timingStrategies"],
+    };
 
-  const response = await this.llmProvider.generate<NegotiationTalkingPoints>({
-    prompt,
-    jsonSchema: schema,
-    temperature: 0.4,
-    maxTokens: 3000,
-  });
+    const response = await this.llmProvider.generate<NegotiationTalkingPoints>({
+      prompt,
+      jsonSchema: schema,
+      temperature: 0.4,
+      maxTokens: 3000,
+    });
 
-  return response.content;
-}
+    return response.content;
+  }
 
-/**
- * Evaluate and compare multiple compensation offers
- */
-async evaluateCompensation(input: CompensationEvaluationInput): Promise<CompensationEvaluation> {
-  const offersText = input.offers.map((offer, idx) => `
+  /**
+   * Evaluate and compare multiple compensation offers
+   */
+  async evaluateCompensation(
+    input: CompensationEvaluationInput
+  ): Promise<CompensationEvaluation> {
+    const offersText = input.offers
+      .map(
+        (offer, idx) => `
 Offer ${idx + 1} - ${offer.company}:
 - Base Salary: $${offer.baseSalary.toLocaleString()}
-${offer.signingBonus ? `- Signing Bonus: $${offer.signingBonus.toLocaleString()}` : ''}
-${offer.equity ? `- Equity: $${offer.equity.value.toLocaleString()} (${offer.equity.type}, ${offer.equity.vesting})` : ''}
-${offer.bonus ? `- Annual Bonus: ${offer.bonus.target}% target ($${offer.bonus.amount.toLocaleString()})` : ''}
-${offer.benefits ? `- PTO: ${offer.benefits.pto} days` : ''}
-${offer.benefits?.health ? `- Health Insurance: ${offer.benefits.health}` : ''}
-${offer.benefits?.retirement401k ? `- 401k: ${offer.benefits.retirement401k}` : ''}
-${offer.notes ? `- Notes: ${offer.notes}` : ''}
-  `).join('\n');
+${
+  offer.signingBonus
+    ? `- Signing Bonus: $${offer.signingBonus.toLocaleString()}`
+    : ""
+}
+${
+  offer.equity
+    ? `- Equity: $${offer.equity.value.toLocaleString()} (${
+        offer.equity.type
+      }, ${offer.equity.vesting})`
+    : ""
+}
+${
+  offer.bonus
+    ? `- Annual Bonus: ${
+        offer.bonus.target
+      }% target ($${offer.bonus.amount.toLocaleString()})`
+    : ""
+}
+${offer.benefits ? `- PTO: ${offer.benefits.pto} days` : ""}
+${offer.benefits?.health ? `- Health Insurance: ${offer.benefits.health}` : ""}
+${
+  offer.benefits?.retirement401k
+    ? `- 401k: ${offer.benefits.retirement401k}`
+    : ""
+}
+${offer.notes ? `- Notes: ${offer.notes}` : ""}
+  `
+      )
+      .join("\n");
 
-  const prioritiesText = input.priorities ? `
+    const prioritiesText = input.priorities
+      ? `
 User Priorities (1-5 scale):
 - Base Salary: ${input.priorities.baseSalary}
 - Equity: ${input.priorities.equity}
 - Work-Life Balance: ${input.priorities.workLifeBalance}
 - Growth: ${input.priorities.growth}
 - Stability: ${input.priorities.stability}
-  ` : '';
+  `
+      : "";
 
-  const prompt = `You are a compensation analysis expert. Evaluate and compare these job offers:
+    const prompt = `You are a compensation analysis expert. Evaluate and compare these job offers:
 
 ${offersText}
 
@@ -2510,93 +3001,119 @@ Provide:
 
 Calculate total compensation including all components. For equity, assume linear vesting and calculate year 1 vs year 4 values.`;
 
-  const schema = {
-    type: 'object',
-    properties: {
-      offers: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-            company: { type: 'string' },
-            baseSalary: { type: 'number' },
-            signingBonus: { type: 'number' },
-            equity: {
-              type: 'object',
-              properties: {
-                value: { type: 'number' },
-                vesting: { type: 'string' },
-                type: { type: 'string' }
-              }
+    const schema = {
+      type: "object",
+      properties: {
+        offers: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              company: { type: "string" },
+              baseSalary: { type: "number" },
+              signingBonus: { type: "number" },
+              equity: {
+                type: "object",
+                properties: {
+                  value: { type: "number" },
+                  vesting: { type: "string" },
+                  type: { type: "string" },
+                },
+              },
+              bonus: {
+                type: "object",
+                properties: {
+                  target: { type: "number" },
+                  amount: { type: "number" },
+                },
+              },
+              benefits: {
+                type: "object",
+                properties: {
+                  pto: { type: "number" },
+                  health: { type: "string" },
+                  retirement401k: { type: "string" },
+                },
+              },
+              totalComp: { type: "number" },
+              yearOneComp: { type: "number" },
+              yearFourComp: { type: "number" },
+              notes: { type: "string" },
             },
-            bonus: {
-              type: 'object',
-              properties: {
-                target: { type: 'number' },
-                amount: { type: 'number' }
-              }
-            },
-            benefits: {
-              type: 'object',
-              properties: {
-                pto: { type: 'number' },
-                health: { type: 'string' },
-                retirement401k: { type: 'string' }
-              }
-            },
-            totalComp: { type: 'number' },
-            yearOneComp: { type: 'number' },
-            yearFourComp: { type: 'number' },
-            notes: { type: 'string' }
+            required: [
+              "id",
+              "company",
+              "baseSalary",
+              "totalComp",
+              "yearOneComp",
+              "yearFourComp",
+            ],
           },
-          required: ['id', 'company', 'baseSalary', 'totalComp', 'yearOneComp', 'yearFourComp']
-        }
-      },
-      analysis: {
-        type: 'object',
-        properties: {
-          recommendation: { type: 'string' },
-          considerations: { type: 'array', items: { type: 'string' } },
-          riskAssessment: { type: 'string' }
         },
-        required: ['recommendation', 'considerations', 'riskAssessment']
-      },
-      comparison: {
-        type: 'object',
-        properties: {
-          bestBaseSalary: { type: 'string' },
-          bestTotalComp: { type: 'string' },
-          bestEquity: { type: 'string' },
-          bestBenefits: { type: 'string' }
+        analysis: {
+          type: "object",
+          properties: {
+            recommendation: { type: "string" },
+            considerations: { type: "array", items: { type: "string" } },
+            riskAssessment: { type: "string" },
+          },
+          required: ["recommendation", "considerations", "riskAssessment"],
         },
-        required: ['bestBaseSalary', 'bestTotalComp', 'bestEquity', 'bestBenefits']
-      }
-    },
-    required: ['offers', 'analysis', 'comparison']
-  };
+        comparison: {
+          type: "object",
+          properties: {
+            bestBaseSalary: { type: "string" },
+            bestTotalComp: { type: "string" },
+            bestEquity: { type: "string" },
+            bestBenefits: { type: "string" },
+          },
+          required: [
+            "bestBaseSalary",
+            "bestTotalComp",
+            "bestEquity",
+            "bestBenefits",
+          ],
+        },
+      },
+      required: ["offers", "analysis", "comparison"],
+    };
 
-  const response = await this.llmProvider.generate<CompensationEvaluation>({
-    prompt,
-    jsonSchema: schema,
-    temperature: 0.3,
-    maxTokens: 3000,
-  });
+    const response = await this.llmProvider.generate<CompensationEvaluation>({
+      prompt,
+      jsonSchema: schema,
+      temperature: 0.3,
+      maxTokens: 3000,
+    });
 
-  return response.content;
-}
+    return response.content;
+  }
 
-/**
- * Generate counteroffer strategy and script
- */
-async generateCounterOffer(input: CounterOfferInput): Promise<CounterOfferStrategy> {
-  const prompt = `You are a salary negotiation strategist. Create a counteroffer strategy for:
+  /**
+   * Generate counteroffer strategy and script
+   */
+  async generateCounterOffer(
+    input: CounterOfferInput
+  ): Promise<CounterOfferStrategy> {
+    const prompt = `You are a salary negotiation strategist. Create a counteroffer strategy for:
 
 Current Offer:
 - Base Salary: $${input.currentOffer.baseSalary.toLocaleString()}
-${input.currentOffer.signingBonus ? `- Signing Bonus: $${input.currentOffer.signingBonus.toLocaleString()}` : ''}
-${input.currentOffer.equity ? `- Equity: $${input.currentOffer.equity.toLocaleString()}` : ''}
-${input.currentOffer.bonus ? `- Bonus: $${input.currentOffer.bonus.toLocaleString()}` : ''}
+${
+  input.currentOffer.signingBonus
+    ? `- Signing Bonus: $${input.currentOffer.signingBonus.toLocaleString()}`
+    : ""
+}
+${
+  input.currentOffer.equity
+    ? `- Equity: $${input.currentOffer.equity.toLocaleString()}`
+    : ""
+}
+${
+  input.currentOffer.bonus
+    ? `- Bonus: $${input.currentOffer.bonus.toLocaleString()}`
+    : ""
+}
 
 Target Salary: $${input.targetSalary.toLocaleString()}
 
@@ -2606,7 +3123,7 @@ Market Data:
 - 90th Percentile: $${input.marketData.marketData.percentile90.toLocaleString()}
 
 Justification Points:
-${input.justification.map((j, i) => `${i + 1}. ${j}`).join('\n')}
+${input.justification.map((j, i) => `${i + 1}. ${j}`).join("\n")}
 
 Generate:
 1. A specific counteroffer with breakdown (base, bonus, equity, signing bonus)
@@ -2617,91 +3134,99 @@ Generate:
 
 The counteroffer should be ambitious but reasonable, backed by market data and value proposition.`;
 
-  const schema = {
-    type: 'object',
-    properties: {
-      counterOffer: {
-        type: 'object',
-        properties: {
-          baseSalary: { type: 'number' },
-          signingBonus: { type: 'number' },
-          equity: { type: 'number' },
-          bonus: { type: 'number' },
-          totalValue: { type: 'number' }
+    const schema = {
+      type: "object",
+      properties: {
+        counterOffer: {
+          type: "object",
+          properties: {
+            baseSalary: { type: "number" },
+            signingBonus: { type: "number" },
+            equity: { type: "number" },
+            bonus: { type: "number" },
+            totalValue: { type: "number" },
+          },
+          required: ["baseSalary", "totalValue"],
         },
-        required: ['baseSalary', 'totalValue']
+        justification: { type: "string" },
+        alternativeRequests: { type: "array", items: { type: "string" } },
+        walkAwayPoint: { type: "number" },
+        script: { type: "string" },
       },
-      justification: { type: 'string' },
-      alternativeRequests: { type: 'array', items: { type: 'string' } },
-      walkAwayPoint: { type: 'number' },
-      script: { type: 'string' }
-    },
-    required: ['counterOffer', 'justification', 'alternativeRequests', 'walkAwayPoint', 'script']
-  };
-
-  const response = await this.llmProvider.generate<CounterOfferStrategy>({
-    prompt,
-    jsonSchema: schema,
-    temperature: 0.4,
-    maxTokens: 2000,
-  });
-
-  return response.content;
-}
-
-// Generate insights about document performance
-async generateDocumentPerformanceInsights(context: {
-  resumePerformance: Array<{
-    id: string;
-    name: string;
-    templateType: string;
-    totalApplications: number;
-    interviewRate: number;
-    offerRate: number;
-    structure: {
-      hasObjective: boolean;
-      experienceCount: number;
-      skillsCount: number;
-      educationCount: number;
+      required: [
+        "counterOffer",
+        "justification",
+        "alternativeRequests",
+        "walkAwayPoint",
+        "script",
+      ],
     };
-    industries: string[];
-  }>;
-  coverLetterPerformance: Array<{
-    id: string;
-    name: string;
-    tone: string | null;
-    totalApplications: number;
-    interviewRate: number;
-    offerRate: number;
-    contentLength: number;
-    industries: string[];
-  }>;
-  totalJobs: number;
-  overallStats: {
-    totalInterviews: number;
-    totalOffers: number;
-  };
-}): Promise<{
-  summary: string;
-  resumeInsights: Array<{
-    finding: string;
-    recommendation: string;
-    impact: 'high' | 'medium' | 'low';
-  }>;
-  coverLetterInsights: Array<{
-    finding: string;
-    recommendation: string;
-    impact: 'high' | 'medium' | 'low';
-  }>;
-  successFactors: string[];
-  improvementAreas: string[];
-}> {
-  const prompt = `You are an expert career coach and resume/cover letter specialist. Analyze the following document performance data and provide actionable insights about what elements drive success (higher interview and offer rates).
+
+    const response = await this.llmProvider.generate<CounterOfferStrategy>({
+      prompt,
+      jsonSchema: schema,
+      temperature: 0.4,
+      maxTokens: 2000,
+    });
+
+    return response.content;
+  }
+
+  // Generate insights about document performance
+  async generateDocumentPerformanceInsights(context: {
+    resumePerformance: Array<{
+      id: string;
+      name: string;
+      templateType: string;
+      totalApplications: number;
+      interviewRate: number;
+      offerRate: number;
+      structure: {
+        hasObjective: boolean;
+        experienceCount: number;
+        skillsCount: number;
+        educationCount: number;
+      };
+      industries: string[];
+    }>;
+    coverLetterPerformance: Array<{
+      id: string;
+      name: string;
+      tone: string | null;
+      totalApplications: number;
+      interviewRate: number;
+      offerRate: number;
+      contentLength: number;
+      industries: string[];
+    }>;
+    totalJobs: number;
+    overallStats: {
+      totalInterviews: number;
+      totalOffers: number;
+    };
+  }): Promise<{
+    summary: string;
+    resumeInsights: Array<{
+      finding: string;
+      recommendation: string;
+      impact: "high" | "medium" | "low";
+    }>;
+    coverLetterInsights: Array<{
+      finding: string;
+      recommendation: string;
+      impact: "high" | "medium" | "low";
+    }>;
+    successFactors: string[];
+    improvementAreas: string[];
+  }> {
+    const prompt = `You are an expert career coach and resume/cover letter specialist. Analyze the following document performance data and provide actionable insights about what elements drive success (higher interview and offer rates).
 
 ## Performance Data
 
 ### Resume Performance:
-${context.resumePerformance.map(r => `
+${context.resumePerformance
+  .map(
+    (r) => `
 - "${r.name}" (${r.templateType} template):
   - Applications: ${r.totalApplications}
   - Interview Rate: ${r.interviewRate}%
@@ -2710,18 +3235,24 @@ ${context.resumePerformance.map(r => `
   - Experience Entries: ${r.structure.experienceCount}
   - Skills Listed: ${r.structure.skillsCount}
   - Education Entries: ${r.structure.educationCount}
-  - Industries Applied: ${r.industries.join(', ') || 'Various'}
-`).join('\n')}
+  - Industries Applied: ${r.industries.join(", ") || "Various"}
+`
+  )
+  .join("\n")}
 
 ### Cover Letter Performance:
-${context.coverLetterPerformance.map(cl => `
-- "${cl.name}" (${cl.tone || 'neutral'} tone):
+${context.coverLetterPerformance
+  .map(
+    (cl) => `
+- "${cl.name}" (${cl.tone || "neutral"} tone):
   - Applications: ${cl.totalApplications}
   - Interview Rate: ${cl.interviewRate}%
   - Offer Rate: ${cl.offerRate}%
   - Content Length: ${cl.contentLength} characters
-  - Industries Applied: ${cl.industries.join(', ') || 'Various'}
-`).join('\n')}
+  - Industries Applied: ${cl.industries.join(", ") || "Various"}
+`
+  )
+  .join("\n")}
 
 ### Overall Stats:
 - Total Job Applications: ${context.totalJobs}
@@ -2742,56 +3273,69 @@ Provide your analysis in JSON format with:
 - successFactors: List of elements that appear to drive success
 - improvementAreas: List of areas that need improvement`;
 
-  const schema = {
-    type: 'object' as const,
-    properties: {
-      summary: { type: 'string' },
-      resumeInsights: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            finding: { type: 'string' },
-            recommendation: { type: 'string' },
-            impact: { type: 'string', enum: ['high', 'medium', 'low'] }
+    const schema = {
+      type: "object" as const,
+      properties: {
+        summary: { type: "string" },
+        resumeInsights: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              finding: { type: "string" },
+              recommendation: { type: "string" },
+              impact: { type: "string", enum: ["high", "medium", "low"] },
+            },
+            required: ["finding", "recommendation", "impact"],
           },
-          required: ['finding', 'recommendation', 'impact']
-        }
-      },
-      coverLetterInsights: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            finding: { type: 'string' },
-            recommendation: { type: 'string' },
-            impact: { type: 'string', enum: ['high', 'medium', 'low'] }
+        },
+        coverLetterInsights: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              finding: { type: "string" },
+              recommendation: { type: "string" },
+              impact: { type: "string", enum: ["high", "medium", "low"] },
+            },
+            required: ["finding", "recommendation", "impact"],
           },
-          required: ['finding', 'recommendation', 'impact']
-        }
+        },
+        successFactors: { type: "array", items: { type: "string" } },
+        improvementAreas: { type: "array", items: { type: "string" } },
       },
-      successFactors: { type: 'array', items: { type: 'string' } },
-      improvementAreas: { type: 'array', items: { type: 'string' } }
-    },
-    required: ['summary', 'resumeInsights', 'coverLetterInsights', 'successFactors', 'improvementAreas']
-  };
+      required: [
+        "summary",
+        "resumeInsights",
+        "coverLetterInsights",
+        "successFactors",
+        "improvementAreas",
+      ],
+    };
 
-  const response = await this.llmProvider.generate<{
-    summary: string;
-    resumeInsights: Array<{ finding: string; recommendation: string; impact: 'high' | 'medium' | 'low' }>;
-    coverLetterInsights: Array<{ finding: string; recommendation: string; impact: 'high' | 'medium' | 'low' }>;
-    successFactors: string[];
-    improvementAreas: string[];
-  }>({
-    prompt,
-    jsonSchema: schema,
-    temperature: 0.5,
-    maxTokens: 2000,
-  });
+    const response = await this.llmProvider.generate<{
+      summary: string;
+      resumeInsights: Array<{
+        finding: string;
+        recommendation: string;
+        impact: "high" | "medium" | "low";
+      }>;
+      coverLetterInsights: Array<{
+        finding: string;
+        recommendation: string;
+        impact: "high" | "medium" | "low";
+      }>;
+      successFactors: string[];
+      improvementAreas: string[];
+    }>({
+      prompt,
+      jsonSchema: schema,
+      temperature: 0.5,
+      maxTokens: 2000,
+    });
 
-  return response.content;
-}
-
+    return response.content;
+  }
 }
 
 export const aiService = new AIService();

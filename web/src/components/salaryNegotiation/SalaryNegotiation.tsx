@@ -8,7 +8,7 @@ import { researchMarketSalary } from '@/lib/salaryNegotiation.api';
 
 const SalaryNegotiationDashboard = () => {
   const [activeTab, setActiveTab] = useState('market');
-  const [marketData, setMarketData] = useState(null);
+  const [marketData, setMarketData] = useState<any | null>(null);
 
   const MarketResearchTab = () => {
     const [loading, setLoading] = useState(false);
@@ -42,7 +42,7 @@ const SalaryNegotiationDashboard = () => {
             roleTitle: form.roleTitle,
             location: form.location,
             yearsOfExperience: parseInt(form.yearsOfExperience),
-            companySize: form.companySize || undefined,
+            companySize: (form.companySize as any) || undefined,
             industry: form.industry || undefined,
             skills: skillsArray.length > 0 ? skillsArray : undefined
         });
@@ -61,7 +61,7 @@ const SalaryNegotiationDashboard = () => {
       }
     };
 
-    const formatCurrency = (num) => {
+    const formatCurrency = (num: number) => {
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
@@ -70,7 +70,7 @@ const SalaryNegotiationDashboard = () => {
       }).format(num);
     };
 
-    const getImpactColor = (impact) => {
+    const getImpactColor = (impact: string) => {
       switch (impact) {
         case 'high': return 'bg-red-100 text-red-800 border-red-200';
         case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
@@ -246,7 +246,7 @@ const SalaryNegotiationDashboard = () => {
               <div className="p-6">
                 <h3 className="text-lg font-semibold mb-4">Compensation Factors</h3>
                 <div className="space-y-3">
-                  {localMarketData.factors.map((factor, idx) => (
+                  {localMarketData.factors.map((factor: any, idx: number) => (
                     <div key={idx} className="border rounded-lg p-4">
                       <div className="flex items-start justify-between mb-2">
                         <h4 className="font-semibold">{factor.factor}</h4>
@@ -264,7 +264,7 @@ const SalaryNegotiationDashboard = () => {
             <div className="bg-white rounded-lg border shadow-sm p-6">
               <h3 className="text-lg font-semibold mb-4">Comparable Roles</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {localMarketData.comparableRoles.map((role, idx) => (
+                {localMarketData.comparableRoles.map((role: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4 bg-gray-50">
                     <h4 className="font-semibold mb-2">{role.title}</h4>
                     <p className="text-lg font-bold text-blue-600">{role.salaryRange}</p>

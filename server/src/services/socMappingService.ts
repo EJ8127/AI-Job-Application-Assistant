@@ -87,7 +87,7 @@ export class SOCMappingService {
     try {
       const response = await this.gemini.generate<SOCMappingResponse>({
         systemPrompt: 'You are an expert in the Standard Occupational Classification (SOC) system used by the US Bureau of Labor Statistics.',
-        userPrompt: prompt,
+        prompt: prompt,
         temperature: 0.3, // Lower temperature for more consistent results
         maxTokens: 300,
         jsonSchema: {

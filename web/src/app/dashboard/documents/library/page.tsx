@@ -94,7 +94,7 @@ export default function DocumentLibraryPage() {
 
       // Fetch resumes
       const resumeData = await resumeApi.getResumes();
-      setResumes(Array.isArray(resumeData) ? resumeData : []);
+      setResumes(Array.isArray(resumeData) ? resumeData as any : []);
 
       // Fetch cover letters
       if (user?.uid) {

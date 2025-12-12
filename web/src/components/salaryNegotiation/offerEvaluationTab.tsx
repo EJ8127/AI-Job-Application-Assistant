@@ -5,7 +5,7 @@ import { evaluateCompensation } from '@/lib/salaryNegotiation.api';
 const OfferEvaluationTab = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [evaluation, setEvaluation] = useState(null);
+  const [evaluation, setEvaluation] = useState<any | null>(null);
   const [expanded, setExpanded] = useState({ offers: true, analysis: true, comparison: true });
   
   const [offers, setOffers] = useState([
@@ -25,13 +25,13 @@ const OfferEvaluationTab = () => {
     }
   ]);
 
-  const handleRemoveOffer = (index) => {
+  const handleRemoveOffer = (index: number) => {
     if (offers.length > 1) {
       setOffers(offers.filter((_, i) => i !== index));
     }
   };
 
-  const handleUpdateOffer = (index, field, value) => {
+  const handleUpdateOffer = (index: number, field: string, value: any) => {
     const newOffers = [...offers];
     newOffers[index] = {
       ...newOffers[index],
@@ -79,7 +79,7 @@ const OfferEvaluationTab = () => {
     }));
 
     const data = await evaluateCompensation({
-      offers: formattedOffers,
+      offers: formattedOffers as any,
     });
 
     if (data.success) {
@@ -96,7 +96,7 @@ const OfferEvaluationTab = () => {
 };
 
 
-  const formatCurrency = (num) => {
+  const formatCurrency = (num: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
@@ -354,7 +354,7 @@ const OfferEvaluationTab = () => {
                 <div>
                   <h4 className="font-semibold mb-2">Key Considerations</h4>
                   <ul className="space-y-2">
-                    {evaluation.analysis.considerations.map((consideration, idx) => (
+                    {evaluation.analysis.considerations.map((consideration: any, idx: number) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-purple-600 mt-1">•</span>
                         <span className="text-gray-700">{consideration}</span>

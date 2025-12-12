@@ -143,14 +143,16 @@ const mockInterviewInsightsData: InterviewInsightsData = {
       {
         topic: "System Design and Architecture",
         importance: "critical",
-        resources: ["Designing Data-Intensive Applications by Martin Kleppmann"]
+        resources: [{ name: "Designing Data-Intensive Applications by Martin Kleppmann", type: "book" as const }]
       }
     ],
     keyAreasToReview: ["React hooks and modern patterns", "Node.js asynchronous programming"],
     preparationChecklist: [
       {
-        item: "Research TechCorp's recent projects and technologies",
-        category: "research"
+        task: "Research TechCorp's recent projects and technologies",
+        category: "company-research" as const,
+        priority: "high" as const,
+        completed: false
       }
     ],
     estimatedPreparationTime: "15-20 hours"
@@ -199,6 +201,7 @@ export function CombinedExample() {
 
         <TabsContent value="interview" className="mt-6">
           <InterviewPrepDashboard
+            jobId="example-job-id"
             companyName="TechCorp Inc."
             jobTitle="Senior Full Stack Engineer"
             insightsData={mockInterviewInsightsData}
@@ -239,6 +242,7 @@ export function StackedExample() {
       />
 
       <InterviewPrepDashboard
+            jobId="example-job-id"
         companyName="TechCorp Inc."
         jobTitle="Senior Full Stack Engineer"
         insightsData={mockInterviewInsightsData}
@@ -289,6 +293,7 @@ export function LoadingStatesExample() {
 
         <TabsContent value="interview" className="mt-6">
           <InterviewPrepDashboard
+            jobId="example-job-id"
             companyName="TechCorp Inc."
             jobTitle="Senior Full Stack Engineer"
             insightsData={null}

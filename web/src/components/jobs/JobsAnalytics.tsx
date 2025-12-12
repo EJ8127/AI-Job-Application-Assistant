@@ -65,7 +65,7 @@ export default function JobStatisticsDashboard() {
         
         // Load industry benchmarks
         try {
-          const userIndustry = user?.industry || 'Technology';
+          const userIndustry = (user as any)?.industry || 'Technology';
           const benchmarksData = await getIndustryBenchmarks(userIndustry);
           setBenchmarks(benchmarksData);
         } catch (err) {

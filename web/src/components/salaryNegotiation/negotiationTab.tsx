@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Loader2, MessageSquare, ChevronDown, ChevronUp, Plus, X, Award, Clock } from 'lucide-react';
 import { generateNegotiationPoints } from '@/lib/salaryNegotiation.api';
 
-const TalkingPointsTab = ({ marketData }) => {
+const TalkingPointsTab = ({ marketData }: any) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [talkingPoints, setTalkingPoints] = useState(null);
+  const [talkingPoints, setTalkingPoints] = useState<any | null>(null);
   const [expanded, setExpanded] = useState({ strengths: true, scripts: true, timing: true });
   
   const [form, setForm] = useState({
@@ -18,23 +18,23 @@ const TalkingPointsTab = ({ marketData }) => {
     technicalSkills: ['']
   });
 
-  const handleAddField = (field) => {
+  const handleAddField = (field: string) => {
     setForm({
       ...form,
-      [field]: [...form[field], '']
+      [field]: [...((form as any)[field]), '']
     });
   };
 
-  const handleRemoveField = (field, index) => {
-    const newArray = form[field].filter((_, i) => i !== index);
+  const handleRemoveField = (field: string, index: number) => {
+    const newArray = ((form as any)[field] as any[])?.filter((_: any, i: number) => i !== index);
     setForm({
       ...form,
       [field]: newArray.length > 0 ? newArray : ['']
     });
   };
 
-  const handleUpdateField = (field, index, value) => {
-    const newArray = [...form[field]];
+  const handleUpdateField = (field: string, index: number, value: string) => {
+    const newArray = [...((form as any)[field] as any[])];
     newArray[index] = value;
     setForm({
       ...form,
@@ -77,7 +77,7 @@ const TalkingPointsTab = ({ marketData }) => {
         ? parseFloat(form.targetSalary)
         : undefined,
 
-      currentOffer: form.currentOffer
+      currentOffer: typeof form.currentOffer === "object" ? (form.currentOffer as any)?.baseSalary : form.currentOffer
         ? { baseSalary: parseFloat(form.currentOffer) }
         : undefined,
 
@@ -289,11 +289,11 @@ const TalkingPointsTab = ({ marketData }) => {
             
             {expanded.strengths && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.strengths.map((strength, idx) => (
+                {talkingPoints.strengths.map((strength: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4 bg-green-50">
                     <h4 className="font-semibold text-green-900 mb-3">{strength.category}</h4>
                     <ul className="space-y-2">
-                      {strength.points.map((point, pIdx) => (
+                      {strength.points.map((point: any, pIdx: number) => (
                         <li key={pIdx} className="flex items-start gap-2">
                           <span className="text-green-600 mt-1">•</span>
                           <span className="text-gray-700">{point}</span>
@@ -320,7 +320,7 @@ const TalkingPointsTab = ({ marketData }) => {
             
             {expanded.scripts && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.scripts.map((script, idx) => (
+                {talkingPoints.scripts.map((script: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4">
                     <h4 className="font-semibold text-blue-900 mb-2">{script.scenario}</h4>
                     <p className="text-gray-700 italic bg-blue-50 p-4 rounded border border-blue-100">
@@ -346,7 +346,7 @@ const TalkingPointsTab = ({ marketData }) => {
             
             {expanded.timing && (
               <div className="px-6 pb-6 space-y-4">
-                {talkingPoints.timingStrategies.map((timing, idx) => (
+                {talkingPoints.timingStrategies.map((timing: any, idx: number) => (
                   <div key={idx} className="border rounded-lg p-4">
                     <h4 className="font-semibold text-purple-900 mb-2">{timing.phase}</h4>
                     <p className="text-gray-700 mb-2"><strong>Strategy:</strong> {timing.strategy}</p>

@@ -63,8 +63,8 @@ export default function ProjectList() {
                 </span>
               </h3>
 
-              {proj.role && (
-                <p className="text-sm text-gray-600 mt-1">Role: {proj.role}</p>
+              {(proj as any).role && (
+                <p className="text-sm text-gray-600 mt-1">Role: {(proj as any).role}</p>
               )}
 
               <p className="text-sm text-gray-600 mt-1">
@@ -76,15 +76,15 @@ export default function ProjectList() {
 
               <p className="text-sm mt-2 text-gray-800">{proj.description}</p>
 
-              {proj.technologies && (
+              {(proj as any).technologies && (
                 <p className="text-xs text-gray-500 mt-1">
-                  Skills: {proj.technologies.join(", ")}
+                  Skills: {(proj as any).technologies.join(", ")}
                 </p>
               )}
 
-              {proj.outcomes && (
+              {(proj as any).outcomes && (
                 <p className="text-xs text-gray-500 mt-1 italic">
-                  Outcome: {proj.outcomes}
+                  Outcome: {(proj as any).outcomes}
                 </p>
               )}
 
@@ -107,9 +107,9 @@ export default function ProjectList() {
                 </a>
               )}
 
-              {proj.mediaUrl && (
+              {(proj as any).mediaUrl && (
                 <img
-                  src={proj.mediaUrl}
+                  src={(proj as any).mediaUrl}
                   alt="Project screenshot"
                   className="mt-2 w-48 rounded border"
                 />

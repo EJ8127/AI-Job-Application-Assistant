@@ -1,4 +1,8 @@
-import { GitHubRepository, GitHubLanguages, GitHubContributorStats } from "../types/github.types";
+import {
+  GitHubRepository,
+  GitHubLanguages,
+  GitHubContributorStats,
+} from "../types/github.types";
 
 export class GitHubService {
   private accessToken: string;
@@ -13,7 +17,10 @@ export class GitHubService {
    * @param perPage - Results per page (default: 100, max: 100)
    * @returns Array of GitHub repositories
    */
-  async fetchUserRepositories(page: number = 1, perPage: number = 100): Promise<GitHubRepository[]> {
+  async fetchUserRepositories(
+    page: number = 1,
+    perPage: number = 100
+  ): Promise<GitHubRepository[]> {
     try {
       const response = await fetch(
         `https://api.github.com/user/repos?page=${page}&per_page=${perPage}&type=owner&sort=updated`,
@@ -27,10 +34,12 @@ export class GitHubService {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Failed to fetch repositories: ${response.status} - ${errorText}`);
+        throw new Error(
+          `Failed to fetch repositories: ${response.status} - ${errorText}`
+        );
       }
 
-      const repos = await response.json() as GitHubRepository[];
+      const repos = (await response.json()) as GitHubRepository[];
       return repos;
     } catch (error) {
       console.error("[GitHub Service - Fetch Repos Error]", error);
@@ -68,7 +77,10 @@ export class GitHubService {
    * @param repo - Repository name
    * @returns Object with language names and byte counts
    */
-  async fetchRepositoryLanguages(owner: string, repo: string): Promise<GitHubLanguages> {
+  async fetchRepositoryLanguages(
+    owner: string,
+    repo: string
+  ): Promise<GitHubLanguages> {
     try {
       const response = await fetch(
         `https://api.github.com/repos/${owner}/${repo}/languages`,
@@ -81,14 +93,19 @@ export class GitHubService {
       );
 
       if (!response.ok) {
-        console.error(`Failed to fetch languages for ${owner}/${repo}: ${response.status}`);
+        console.error(
+          `Failed to fetch languages for ${owner}/${repo}: ${response.status}`
+        );
         return {};
       }
 
-      const languages = await response.json() as GitHubLanguages;
+      const languages = (await response.json()) as GitHubLanguages;
       return languages;
     } catch (error) {
-      console.error(`[GitHub Service - Fetch Languages Error] ${owner}/${repo}`, error);
+      console.error(
+        `[GitHub Service - Fetch Languages Error] ${owner}/${repo}`,
+        error
+      );
       return {};
     }
   }
@@ -99,7 +116,10 @@ export class GitHubService {
    * @param repo - Repository name
    * @returns Array of contributor statistics
    */
-  async fetchContributorStats(owner: string, repo: string): Promise<GitHubContributorStats[]> {
+  async fetchContributorStats(
+    owner: string,
+    repo: string
+  ): Promise<GitHubContributorStats[]> {
     try {
       const response = await fetch(
         `https://api.github.com/repos/${owner}/${repo}/stats/contributors`,
@@ -113,19 +133,24 @@ export class GitHubService {
 
       if (response.status === 202) {
         // GitHub is computing stats, wait and retry
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         return this.fetchContributorStats(owner, repo);
       }
 
       if (!response.ok) {
-        console.error(`Failed to fetch contributor stats for ${owner}/${repo}: ${response.status}`);
+        console.error(
+          `Failed to fetch contributor stats for ${owner}/${repo}: ${response.status}`
+        );
         return [];
       }
 
-      const stats = await response.json() as GitHubContributorStats[];
+      const stats = (await response.json()) as GitHubContributorStats[];
       return stats;
     } catch (error) {
-      console.error(`[GitHub Service - Fetch Contributor Stats Error] ${owner}/${repo}`, error);
+      console.error(
+        `[GitHub Service - Fetch Contributor Stats Error] ${owner}/${repo}`,
+        error
+      );
       return [];
     }
   }
@@ -137,7 +162,11 @@ export class GitHubService {
    * @param perPage - Results per page (default: 30, max: 100)
    * @returns Array of public events
    */
-  async fetchUserEvents(username: string, page: number = 1, perPage: number = 30): Promise<any[]> {
+  async fetchUserEvents(
+    username: string,
+    page: number = 1,
+    perPage: number = 30
+  ): Promise<any[]> {
     try {
       const response = await fetch(
         `https://api.github.com/users/${username}/events/public?page=${page}&per_page=${perPage}`,
@@ -150,11 +179,13 @@ export class GitHubService {
       );
 
       if (!response.ok) {
-        console.error(`Failed to fetch events for ${username}: ${response.status}`);
+        console.error(
+          `Failed to fetch events for ${username}: ${response.status}`
+        );
         return [];
       }
 
-      const events = await response.json();
+      const events = (await response.json()) as any[];
       return events;
     } catch (error) {
       console.error(`[GitHub Service - Fetch Events Error] ${username}`, error);
@@ -177,15 +208,19 @@ export class GitHubService {
     try {
       const events = await this.fetchUserEvents(username, 1, 100);
 
-      const pushEvents = events.filter(e => e.type === 'PushEvent').length;
-      const pullRequestEvents = events.filter(e => e.type === 'PullRequestEvent').length;
-      const issueEvents = events.filter(e => e.type === 'IssuesEvent').length;
+      const pushEvents = events.filter((e) => e.type === "PushEvent").length;
+      const pullRequestEvents = events.filter(
+        (e) => e.type === "PullRequestEvent"
+      ).length;
+      const issueEvents = events.filter((e) => e.type === "IssuesEvent").length;
 
       let recentActivityDays = 0;
       if (events.length > 0) {
         const mostRecentEvent = new Date(events[0].created_at);
         const oldestEvent = new Date(events[events.length - 1].created_at);
-        const diffTime = Math.abs(mostRecentEvent.getTime() - oldestEvent.getTime());
+        const diffTime = Math.abs(
+          mostRecentEvent.getTime() - oldestEvent.getTime()
+        );
         recentActivityDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       }
 
@@ -197,7 +232,10 @@ export class GitHubService {
         recentActivityDays,
       };
     } catch (error) {
-      console.error(`[GitHub Service - Get Contribution Metrics Error] ${username}`, error);
+      console.error(
+        `[GitHub Service - Get Contribution Metrics Error] ${username}`,
+        error
+      );
       return {
         totalEvents: 0,
         pushEvents: 0,
@@ -249,7 +287,7 @@ export class GitHubService {
         return null;
       }
 
-      const data = await response.json();
+      const data: any = await response.json();
       const core = data.resources.core;
 
       return {

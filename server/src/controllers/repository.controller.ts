@@ -179,7 +179,7 @@ export const getRepositories = async (req: AuthRequest, res: Response): Promise<
  * Gets featured repositories for a specific user (public endpoint)
  * GET /api/repositories/featured/:userId
  */
-export const getFeaturedRepositories = async (req: Request, res: Response): Promise<void> => {
+export const getFeaturedRepositories = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { userId } = req.params;
 

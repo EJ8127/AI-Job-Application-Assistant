@@ -82,7 +82,7 @@ export const createProfessionalContact = async (data: CreateContactData): Promis
     }
 
     if ('relationshipStrength' in data) {
-        if (data.relationshipStrength === null || data.relationshipStrength === undefined || data.relationshipStrength === '') {
+        if (data.relationshipStrength === null || data.relationshipStrength === undefined) {
             payload.relationshipStrength = null;
         } else {
             const numValue = typeof data.relationshipStrength === 'number' 
@@ -139,7 +139,7 @@ export const updateProfessionalContact = async (
     }
 
     if ('relationshipStrength' in data) {
-        if (data.relationshipStrength === null || data.relationshipStrength === undefined || data.relationshipStrength === '') {
+        if (data.relationshipStrength === null || data.relationshipStrength === undefined) {
             payload.relationshipStrength = null;
         } else {
             const numValue = typeof data.relationshipStrength === 'number' 
