@@ -1,11 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,7 +34,7 @@ import {
   Eye,
   Unlink,
   AlertCircle,
-  ExternalLink
+  ExternalLink,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -34,7 +46,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import gmailApi, { TrackedEmail, GmailIntegration, StatusSuggestion, GmailApiError } from "@/lib/gmail.api";
+import gmailApi, {
+  TrackedEmail,
+  GmailIntegration,
+  StatusSuggestion,
+  GmailApiError,
+} from "@/lib/gmail.api";
 import LinkEmailDialog from "@/components/emails/LinkEmailDialog";
 import { toast } from "sonner";
 import { SideBar } from "@/components/app-sidebar";
@@ -42,20 +59,38 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 
 const EMAIL_TYPE_LABELS: Record<string, { label: string; color: string }> = {
-  interview_invitation: { label: "Interview Invite", color: "bg-green-100 text-green-800" },
-  interview_confirmation: { label: "Interview Confirmed", color: "bg-green-100 text-green-800" },
-  interview_reschedule: { label: "Reschedule", color: "bg-yellow-100 text-yellow-800" },
+  interview_invitation: {
+    label: "Interview Invite",
+    color: "bg-green-100 text-green-800",
+  },
+  interview_confirmation: {
+    label: "Interview Confirmed",
+    color: "bg-green-100 text-green-800",
+  },
+  interview_reschedule: {
+    label: "Reschedule",
+    color: "bg-yellow-100 text-yellow-800",
+  },
   rejection: { label: "Rejection", color: "bg-red-100 text-red-800" },
   offer: { label: "Offer", color: "bg-purple-100 text-purple-800" },
-  application_received: { label: "Applied", color: "bg-blue-100 text-blue-800" },
+  application_received: {
+    label: "Applied",
+    color: "bg-blue-100 text-blue-800",
+  },
   follow_up: { label: "Follow Up", color: "bg-gray-100 text-gray-800" },
-  recruiter_outreach: { label: "Recruiter", color: "bg-indigo-100 text-indigo-800" },
+  recruiter_outreach: {
+    label: "Recruiter",
+    color: "bg-indigo-100 text-indigo-800",
+  },
   assessment: { label: "Assessment", color: "bg-orange-100 text-orange-800" },
-  background_check: { label: "Background Check", color: "bg-teal-100 text-teal-800" },
+  background_check: {
+    label: "Background Check",
+    color: "bg-teal-100 text-teal-800",
+  },
   unknown: { label: "Unknown", color: "bg-gray-100 text-gray-600" },
 };
 
-export default function EmailsPage() {
+export function EmailsPageContent() {
   const { user, loading: authLoading } = useAuth();
   const searchParams = useSearchParams();
   const [connected, setConnected] = useState(false);
@@ -69,7 +104,9 @@ export default function EmailsPage() {
   const [showScanConfirm, setShowScanConfirm] = useState(false);
   const [selectedEmail, setSelectedEmail] = useState<TrackedEmail | null>(null);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<Map<string, StatusSuggestion>>(new Map());
+  const [suggestions, setSuggestions] = useState<Map<string, StatusSuggestion>>(
+    new Map()
+  );
   const [expandedEmail, setExpandedEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -100,7 +137,9 @@ export default function EmailsPage() {
       setIntegration(status.integration);
 
       if (status.connected) {
-        const emailsData = await gmailApi.getEmails({ type: filter !== "all" ? filter : undefined });
+        const emailsData = await gmailApi.getEmails({
+          type: filter !== "all" ? filter : undefined,
+        });
         setEmails(emailsData.emails);
 
         // Load suggestions for emails that have a linked job and suggested status
@@ -108,7 +147,9 @@ export default function EmailsPage() {
         for (const email of emailsData.emails) {
           if (email.jobOpportunityId && email.suggestedStatus) {
             try {
-              const { suggestion } = await gmailApi.getStatusSuggestion(email.id);
+              const { suggestion } = await gmailApi.getStatusSuggestion(
+                email.id
+              );
               if (suggestion) {
                 newSuggestions.set(email.id, suggestion);
               }
@@ -156,7 +197,9 @@ export default function EmailsPage() {
     } catch (error) {
       if (error instanceof GmailApiError) {
         if (error.isRateLimit()) {
-          toast.error("Rate limit exceeded. Please wait a few minutes before scanning again.");
+          toast.error(
+            "Rate limit exceeded. Please wait a few minutes before scanning again."
+          );
         } else if (error.isReconnectNeeded()) {
           toast.error("Gmail session expired. Please reconnect your account.");
           setConnected(false);
@@ -179,11 +222,18 @@ export default function EmailsPage() {
   const handleUnlinkEmail = async (emailId: string) => {
     try {
       await gmailApi.linkEmailToJob(emailId, null);
-      setEmails(emails.map(e =>
-        e.id === emailId
-          ? { ...e, jobOpportunityId: null, jobOpportunity: undefined, linkedManually: false }
-          : e
-      ));
+      setEmails(
+        emails.map((e) =>
+          e.id === emailId
+            ? {
+                ...e,
+                jobOpportunityId: null,
+                jobOpportunity: undefined,
+                linkedManually: false,
+              }
+            : e
+        )
+      );
       toast.success("Email unlinked from job");
     } catch (error) {
       toast.error("Failed to unlink email");
@@ -191,11 +241,13 @@ export default function EmailsPage() {
   };
 
   const handleEmailLinked = (emailId: string, jobId: string | null) => {
-    setEmails(emails.map(e =>
-      e.id === emailId
-        ? { ...e, jobOpportunityId: jobId, linkedManually: !!jobId }
-        : e
-    ));
+    setEmails(
+      emails.map((e) =>
+        e.id === emailId
+          ? { ...e, jobOpportunityId: jobId, linkedManually: !!jobId }
+          : e
+      )
+    );
     loadData(); // Reload to get updated job info
   };
 
@@ -208,7 +260,9 @@ export default function EmailsPage() {
     } catch (error) {
       if (error instanceof GmailApiError) {
         if (error.isRateLimit()) {
-          toast.error("Rate limit exceeded. Please wait a few minutes before analyzing again.");
+          toast.error(
+            "Rate limit exceeded. Please wait a few minutes before analyzing again."
+          );
         } else if (error.isReconnectNeeded()) {
           toast.error("Gmail session expired. Please reconnect your account.");
           setConnected(false);
@@ -226,7 +280,9 @@ export default function EmailsPage() {
   const handleMarkRead = async (emailId: string) => {
     try {
       await gmailApi.markAsRead(emailId);
-      setEmails(emails.map(e => e.id === emailId ? { ...e, isRead: true } : e));
+      setEmails(
+        emails.map((e) => (e.id === emailId ? { ...e, isRead: true } : e))
+      );
     } catch (error) {
       toast.error("Failed to mark as read");
     }
@@ -235,17 +291,20 @@ export default function EmailsPage() {
   const handleArchive = async (emailId: string) => {
     try {
       await gmailApi.archiveEmail(emailId);
-      setEmails(emails.filter(e => e.id !== emailId));
+      setEmails(emails.filter((e) => e.id !== emailId));
       toast.success("Email archived");
     } catch (error) {
       toast.error("Failed to archive email");
     }
   };
 
-  const handleUpdateSettings = async (settings: { scanningEnabled?: boolean; scanFrequency?: string }) => {
+  const handleUpdateSettings = async (settings: {
+    scanningEnabled?: boolean;
+    scanFrequency?: string;
+  }) => {
     try {
       await gmailApi.updateSettings(settings);
-      setIntegration(prev => prev ? { ...prev, ...settings } : null);
+      setIntegration((prev) => (prev ? { ...prev, ...settings } : null));
       toast.success("Settings updated");
     } catch (error) {
       toast.error("Failed to update settings");
@@ -259,7 +318,10 @@ export default function EmailsPage() {
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) {
-      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     } else if (diffDays === 1) {
       return "Yesterday";
     } else if (diffDays < 7) {
@@ -323,7 +385,8 @@ export default function EmailsPage() {
                   </div>
                   <CardTitle>Connect Gmail</CardTitle>
                   <CardDescription>
-                    Track your job application emails automatically. We only request read-only access to identify job-related emails.
+                    Track your job application emails automatically. We only
+                    request read-only access to identify job-related emails.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -342,7 +405,9 @@ export default function EmailsPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-green-600" />
-                      <span>Control scanning frequency and opt-out anytime</span>
+                      <span>
+                        Control scanning frequency and opt-out anytime
+                      </span>
                     </div>
                   </div>
                   <Button onClick={handleConnect} className="w-full" size="lg">
@@ -350,7 +415,8 @@ export default function EmailsPage() {
                     Connect Gmail Account
                   </Button>
                   <p className="text-xs text-center text-muted-foreground">
-                    Your email content is never shared. You can disconnect at any time.
+                    Your email content is never shared. You can disconnect at
+                    any time.
                   </p>
                   <div className="text-xs text-center">
                     <a
@@ -382,260 +448,327 @@ export default function EmailsPage() {
         </div>
         <div className="flex-1 p-4">
           <div className="container mx-auto py-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Email Tracking</h1>
-          <p className="text-muted-foreground">
-            Connected as {integration?.email}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowSettings(!showSettings)}>
-            <Settings className="h-4 w-4 mr-1" />
-            Settings
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleAnalyze} disabled={analyzing}>
-            <Sparkles className={`h-4 w-4 mr-1 ${analyzing ? "animate-pulse" : ""}`} />
-            {analyzing ? "Analyzing..." : "Analyze"}
-          </Button>
-          <Button size="sm" onClick={handleScanClick} disabled={scanning}>
-            <RefreshCw className={`h-4 w-4 mr-1 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Scanning..." : "Scan Inbox"}
-          </Button>
-        </div>
-      </div>
-
-      {showSettings && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Email Settings</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <Label>Enable Email Scanning</Label>
-                <p className="text-sm text-muted-foreground">
-                  Automatically scan for job-related emails
+                <h1 className="text-2xl font-bold">Email Tracking</h1>
+                <p className="text-muted-foreground">
+                  Connected as {integration?.email}
                 </p>
               </div>
-              <Checkbox
-                checked={integration?.scanningEnabled ?? true}
-                onCheckedChange={(checked: boolean) => handleUpdateSettings({ scanningEnabled: checked })}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Scan Frequency</Label>
-                <p className="text-sm text-muted-foreground">
-                  How often to check for new emails
-                </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowSettings(!showSettings)}
+                >
+                  <Settings className="h-4 w-4 mr-1" />
+                  Settings
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAnalyze}
+                  disabled={analyzing}
+                >
+                  <Sparkles
+                    className={`h-4 w-4 mr-1 ${
+                      analyzing ? "animate-pulse" : ""
+                    }`}
+                  />
+                  {analyzing ? "Analyzing..." : "Analyze"}
+                </Button>
+                <Button size="sm" onClick={handleScanClick} disabled={scanning}>
+                  <RefreshCw
+                    className={`h-4 w-4 mr-1 ${scanning ? "animate-spin" : ""}`}
+                  />
+                  {scanning ? "Scanning..." : "Scan Inbox"}
+                </Button>
               </div>
-              <Select
-                value={integration?.scanFrequency ?? "daily"}
-                onValueChange={(value) => handleUpdateSettings({ scanFrequency: value })}
-              >
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hourly">Hourly</SelectItem>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="manual">Manual Only</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
-            <div className="pt-4 border-t">
-              <Button variant="destructive" size="sm" onClick={handleDisconnect}>
-                Disconnect Gmail
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
-      <div className="flex items-center gap-4">
-        <Select value={filter} onValueChange={(value) => { setFilter(value); loadData(); }}>
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder="Filter by type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Emails</SelectItem>
-            <SelectItem value="interview_invitation">Interview Invites</SelectItem>
-            <SelectItem value="offer">Offers</SelectItem>
-            <SelectItem value="rejection">Rejections</SelectItem>
-            <SelectItem value="recruiter_outreach">Recruiter Outreach</SelectItem>
-            <SelectItem value="application_received">Application Received</SelectItem>
-            <SelectItem value="unknown">Unclassified</SelectItem>
-          </SelectContent>
-        </Select>
-        {integration?.lastScanAt && (
-          <span className="text-sm text-muted-foreground">
-            Last scan: {new Date(integration.lastScanAt).toLocaleString()}
-          </span>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        {emails.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Mail className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">
-                No job-related emails found. Click "Scan Inbox" to check for new emails.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          emails.map((email) => {
-            const suggestion = suggestions.get(email.id);
-            const isExpanded = expandedEmail === email.id;
-            return (
-              <Card key={email.id} className={`${!email.isRead ? "border-l-4 border-l-blue-500" : ""}`}>
-                <CardContent className="py-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="font-medium truncate">
-                          {email.senderName || email.sender}
-                        </span>
-                        {email.emailType && EMAIL_TYPE_LABELS[email.emailType] && (
-                          <Badge className={EMAIL_TYPE_LABELS[email.emailType].color} variant="secondary">
-                            {EMAIL_TYPE_LABELS[email.emailType].label}
-                          </Badge>
-                        )}
-                        {email.jobOpportunity ? (
-                          <div className="flex items-center gap-1">
-                            <Badge variant="outline" className="gap-1">
-                              <Building2 className="h-3 w-3" />
-                              {email.jobOpportunity.company}
-                            </Badge>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
-                              onClick={() => handleUnlinkEmail(email.id)}
-                              title="Unlink from job"
-                            >
-                              <Unlink className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs"
-                            onClick={() => handleLinkEmail(email)}
-                          >
-                            <Link2 className="h-3 w-3 mr-1" />
-                            Link to Job
-                          </Button>
-                        )}
-                      </div>
-                      <p className="font-medium text-sm mb-1">{email.subject}</p>
-
-                      {/* Email body - expandable */}
-                      <div
-                        className={`text-sm text-muted-foreground ${isExpanded ? "" : "line-clamp-2"} cursor-pointer`}
-                        onClick={() => setExpandedEmail(isExpanded ? null : email.id)}
-                      >
-                        {email.bodyPreview || email.snippet}
-                      </div>
-                      {(email.bodyPreview || email.snippet) && (email.bodyPreview?.length || 0) > 200 && (
-                        <button
-                          className="text-xs text-blue-600 mt-1 hover:underline"
-                          onClick={() => setExpandedEmail(isExpanded ? null : email.id)}
-                        >
-                          {isExpanded ? "Show less" : "Show more"}
-                        </button>
-                      )}
-
-                      {email.suggestedAction && (
-                        <div className="mt-2 flex items-center gap-1 text-xs text-blue-600">
-                          <Sparkles className="h-3 w-3" />
-                          {email.suggestedAction}
-                        </div>
-                      )}
-
-                      {/* Status suggestion banner */}
-                      {suggestion && (
-                        <div className="mt-3 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg p-2">
-                          <div className="flex items-center gap-2 text-sm">
-                            <AlertCircle className="h-4 w-4 text-amber-600" />
-                            <span className="text-amber-800">
-                              Suggested: Update job status from <strong>{suggestion.currentStatus}</strong> to <strong>{suggestion.suggestedStatus}</strong>
-                            </span>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-xs border-amber-300 hover:bg-amber-100"
-                            onClick={() => {
-                              // Navigate to job with suggestion
-                              window.location.href = `/jobs/${email.jobOpportunityId}?suggestStatus=${suggestion.suggestedStatus}`;
-                            }}
-                          >
-                            Review
-                          </Button>
-                        </div>
-                      )}
+            {showSettings && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Email Settings</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Enable Email Scanning</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Automatically scan for job-related emails
+                      </p>
                     </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">
-                        {formatDate(email.receivedAt)}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {!email.isRead && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => handleMarkRead(email.id)}
-                            title="Mark as read"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => handleArchive(email.id)}
-                          title="Archive"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </Button>
-                      </div>
+                    <Checkbox
+                      checked={integration?.scanningEnabled ?? true}
+                      onCheckedChange={(checked: boolean) =>
+                        handleUpdateSettings({ scanningEnabled: checked })
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Scan Frequency</Label>
+                      <p className="text-sm text-muted-foreground">
+                        How often to check for new emails
+                      </p>
                     </div>
+                    <Select
+                      value={integration?.scanFrequency ?? "daily"}
+                      onValueChange={(value) =>
+                        handleUpdateSettings({ scanFrequency: value })
+                      }
+                    >
+                      <SelectTrigger className="w-32">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="hourly">Hourly</SelectItem>
+                        <SelectItem value="daily">Daily</SelectItem>
+                        <SelectItem value="weekly">Weekly</SelectItem>
+                        <SelectItem value="manual">Manual Only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="pt-4 border-t">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDisconnect}
+                    >
+                      Disconnect Gmail
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
-            );
-          })
-        )}
-      </div>
+            )}
 
-      {/* Scan Confirmation Dialog */}
-      <AlertDialog open={showScanConfirm} onOpenChange={setShowScanConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Scan your inbox?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will scan your Gmail inbox for job-related emails from the last 30 days.
-              We only look for emails containing keywords like "interview", "application", "offer", etc.
-              Your email content is processed securely and never shared.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleScanConfirm}>
-              Yes, scan my inbox
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            <div className="flex items-center gap-4">
+              <Select
+                value={filter}
+                onValueChange={(value) => {
+                  setFilter(value);
+                  loadData();
+                }}
+              >
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Filter by type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Emails</SelectItem>
+                  <SelectItem value="interview_invitation">
+                    Interview Invites
+                  </SelectItem>
+                  <SelectItem value="offer">Offers</SelectItem>
+                  <SelectItem value="rejection">Rejections</SelectItem>
+                  <SelectItem value="recruiter_outreach">
+                    Recruiter Outreach
+                  </SelectItem>
+                  <SelectItem value="application_received">
+                    Application Received
+                  </SelectItem>
+                  <SelectItem value="unknown">Unclassified</SelectItem>
+                </SelectContent>
+              </Select>
+              {integration?.lastScanAt && (
+                <span className="text-sm text-muted-foreground">
+                  Last scan: {new Date(integration.lastScanAt).toLocaleString()}
+                </span>
+              )}
+            </div>
 
-      {/* Link Email Dialog */}
+            <div className="space-y-2">
+              {emails.length === 0 ? (
+                <Card>
+                  <CardContent className="py-12 text-center">
+                    <Mail className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">
+                      No job-related emails found. Click "Scan Inbox" to check
+                      for new emails.
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                emails.map((email) => {
+                  const suggestion = suggestions.get(email.id);
+                  const isExpanded = expandedEmail === email.id;
+                  return (
+                    <Card
+                      key={email.id}
+                      className={`${
+                        !email.isRead ? "border-l-4 border-l-blue-500" : ""
+                      }`}
+                    >
+                      <CardContent className="py-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <span className="font-medium truncate">
+                                {email.senderName || email.sender}
+                              </span>
+                              {email.emailType &&
+                                EMAIL_TYPE_LABELS[email.emailType] && (
+                                  <Badge
+                                    className={
+                                      EMAIL_TYPE_LABELS[email.emailType].color
+                                    }
+                                    variant="secondary"
+                                  >
+                                    {EMAIL_TYPE_LABELS[email.emailType].label}
+                                  </Badge>
+                                )}
+                              {email.jobOpportunity ? (
+                                <div className="flex items-center gap-1">
+                                  <Badge variant="outline" className="gap-1">
+                                    <Building2 className="h-3 w-3" />
+                                    {email.jobOpportunity.company}
+                                  </Badge>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+                                    onClick={() => handleUnlinkEmail(email.id)}
+                                    title="Unlink from job"
+                                  >
+                                    <Unlink className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 text-xs"
+                                  onClick={() => handleLinkEmail(email)}
+                                >
+                                  <Link2 className="h-3 w-3 mr-1" />
+                                  Link to Job
+                                </Button>
+                              )}
+                            </div>
+                            <p className="font-medium text-sm mb-1">
+                              {email.subject}
+                            </p>
+
+                            {/* Email body - expandable */}
+                            <div
+                              className={`text-sm text-muted-foreground ${
+                                isExpanded ? "" : "line-clamp-2"
+                              } cursor-pointer`}
+                              onClick={() =>
+                                setExpandedEmail(isExpanded ? null : email.id)
+                              }
+                            >
+                              {email.bodyPreview || email.snippet}
+                            </div>
+                            {(email.bodyPreview || email.snippet) &&
+                              (email.bodyPreview?.length || 0) > 200 && (
+                                <button
+                                  className="text-xs text-blue-600 mt-1 hover:underline"
+                                  onClick={() =>
+                                    setExpandedEmail(
+                                      isExpanded ? null : email.id
+                                    )
+                                  }
+                                >
+                                  {isExpanded ? "Show less" : "Show more"}
+                                </button>
+                              )}
+
+                            {email.suggestedAction && (
+                              <div className="mt-2 flex items-center gap-1 text-xs text-blue-600">
+                                <Sparkles className="h-3 w-3" />
+                                {email.suggestedAction}
+                              </div>
+                            )}
+
+                            {/* Status suggestion banner */}
+                            {suggestion && (
+                              <div className="mt-3 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg p-2">
+                                <div className="flex items-center gap-2 text-sm">
+                                  <AlertCircle className="h-4 w-4 text-amber-600" />
+                                  <span className="text-amber-800">
+                                    Suggested: Update job status from{" "}
+                                    <strong>{suggestion.currentStatus}</strong>{" "}
+                                    to{" "}
+                                    <strong>
+                                      {suggestion.suggestedStatus}
+                                    </strong>
+                                  </span>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs border-amber-300 hover:bg-amber-100"
+                                  onClick={() => {
+                                    // Navigate to job with suggestion
+                                    window.location.href = `/jobs/${email.jobOpportunityId}?suggestStatus=${suggestion.suggestedStatus}`;
+                                  }}
+                                >
+                                  Review
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              {formatDate(email.receivedAt)}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {!email.isRead && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => handleMarkRead(email.id)}
+                                  title="Mark as read"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => handleArchive(email.id)}
+                                title="Archive"
+                              >
+                                <Archive className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Scan Confirmation Dialog */}
+            <AlertDialog
+              open={showScanConfirm}
+              onOpenChange={setShowScanConfirm}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Scan your inbox?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will scan your Gmail inbox for job-related emails from
+                    the last 30 days. We only look for emails containing
+                    keywords like "interview", "application", "offer", etc. Your
+                    email content is processed securely and never shared.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleScanConfirm}>
+                    Yes, scan my inbox
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Link Email Dialog */}
             <LinkEmailDialog
               open={linkDialogOpen}
               onOpenChange={setLinkDialogOpen}
@@ -646,5 +779,20 @@ export default function EmailsPage() {
         </div>
       </main>
     </SidebarProvider>
+  );
+}
+
+// Add this new default export with Suspense wrapper
+export default function EmailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-screen">
+          <div>Loading...</div>
+        </div>
+      }
+    >
+      <EmailsPageContent />
+    </Suspense>
   );
 }

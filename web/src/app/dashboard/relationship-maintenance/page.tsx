@@ -252,7 +252,7 @@ export default function RelationshipMaintenancePage() {
                         contactName: contact.fullName,
                         contactCompany: contact.company || undefined,
                         contactJobTitle: contact.jobTitle || undefined,
-                        relationshipStrength: contact.relationshipStrength || undefined,
+                        relationshipStrength: contact.relationshipStrength ?? undefined,
                         lastContactDate: contact.lastContactDate || undefined,
                     });
                     break;
@@ -301,7 +301,7 @@ export default function RelationshipMaintenancePage() {
                         contactName: contact.fullName,
                         contactCompany: contact.company || undefined,
                         contactJobTitle: contact.jobTitle || undefined,
-                        relationshipStrength: contact.relationshipStrength || undefined,
+                        relationshipStrength: contact.relationshipStrength ?? undefined,
                         lastContactDate: contact.lastContactDate || undefined,
                     });
                     break;
@@ -335,7 +335,7 @@ export default function RelationshipMaintenancePage() {
                 contactJobTitle: contact.jobTitle || undefined,
                 contactIndustry: contact.industry || undefined,
                 relationshipType: 'professional contact',
-                relationshipStrength: contact.relationshipStrength || undefined,
+                relationshipStrength: contact.relationshipStrength ?? undefined,
                 recentInteractions: healthScores[selectedContact]?.recentEngagements,
                 daysSinceLastContact: healthScores[selectedContact]?.daysSinceLastContact,
             });

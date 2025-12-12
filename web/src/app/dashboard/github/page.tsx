@@ -23,7 +23,7 @@ export default function GitHubPage() {
     if (!user) return;
 
     try {
-      const profile: any = await apiClient.fetch(`/user-profiles/${user.uid}`);
+      const profile = await apiClient.fetch<any>(`/user-profiles/${user.uid}`);
       setIsConnected(!!profile.githubUsername);
     } catch (error) {
       console.error("Failed to check GitHub connection:", error);
