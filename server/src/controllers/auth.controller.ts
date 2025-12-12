@@ -200,6 +200,7 @@ export const linkedinAuth = async (
   try {
     const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID;
     const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
+    console.log("CLIENT_URL", CLIENT_URL);
 
     if (!LINKEDIN_CLIENT_ID) {
       sendErrorResponse(
@@ -224,6 +225,9 @@ export const linkedinAuth = async (
     const redirectUri = `${
       process.env.API_URL || "http://localhost:5000"
     }/api/auth/linkedin/callback`;
+
+    console.log("redirectUri:", redirectUri);
+
     const scope = "openid profile email";
     const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${LINKEDIN_CLIENT_ID}&redirect_uri=${encodeURIComponent(
       redirectUri
@@ -248,6 +252,9 @@ export const linkedinCallback = async (
   try {
     const { code, state, error } = req.query;
     const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
+
+    console.log("CLIENT_URL", CLIENT_URL);
+
     const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID;
     const LINKEDIN_CLIENT_SECRET = process.env.LINKEDIN_CLIENT_SECRET;
 
@@ -277,6 +284,8 @@ export const linkedinCallback = async (
     const redirectUri = `${
       process.env.API_URL || "http://localhost:5000"
     }/api/auth/linkedin/callback`;
+
+    console.log("redirectUri:", redirectUri);
 
     const tokenResponse = await fetch(
       "https://www.linkedin.com/oauth/v2/accessToken",
