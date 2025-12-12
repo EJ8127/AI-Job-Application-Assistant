@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Loader2, MessageSquare, ChevronDown, ChevronUp, Plus, X, Award, Clock } from 'lucide-react';
 import { generateNegotiationPoints } from '@/lib/salaryNegotiation.api';
 
-const TalkingPointsTab = ({ marketData }) => {
+const TalkingPointsTab = ({ marketData }: any) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [talkingPoints, setTalkingPoints] = useState(null);
+  const [talkingPoints, setTalkingPoints] = useState<any | null>(null);
   const [expanded, setExpanded] = useState({ strengths: true, scripts: true, timing: true });
   
   const [form, setForm] = useState({
@@ -18,14 +18,14 @@ const TalkingPointsTab = ({ marketData }) => {
     technicalSkills: ['']
   });
 
-  const handleAddField = (field) => {
+  const handleAddField = (field: string) => {
     setForm({
       ...form,
       [field]: [...form[field], '']
     });
   };
 
-  const handleRemoveField = (field, index) => {
+  const handleRemoveField = (field: string, index: number) => {
     const newArray = form[field].filter((_, i) => i !== index);
     setForm({
       ...form,
@@ -33,7 +33,7 @@ const TalkingPointsTab = ({ marketData }) => {
     });
   };
 
-  const handleUpdateField = (field, index, value) => {
+  const handleUpdateField = (field: string, index: number, value: string) => {
     const newArray = [...form[field]];
     newArray[index] = value;
     setForm({

@@ -125,7 +125,7 @@ export default function JobOpportunitiesManager() {
       const resumeData = await resumeApi.getResumes();
       setResumes(Array.isArray(resumeData) ? resumeData : []);
 
-      const coverLetterResponse = await getCoverLettersByUserId(user.uid);
+      const coverLetterResponse = await getCoverLettersByUserId(user.uid) as any[] | { data: any[] };
       let coverLetterData: any[] = [];
       if (Array.isArray(coverLetterResponse)) {
         coverLetterData = coverLetterResponse;

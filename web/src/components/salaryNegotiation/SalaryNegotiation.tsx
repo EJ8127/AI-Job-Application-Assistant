@@ -8,7 +8,7 @@ import { researchMarketSalary } from '@/lib/salaryNegotiation.api';
 
 const SalaryNegotiationDashboard = () => {
   const [activeTab, setActiveTab] = useState('market');
-  const [marketData, setMarketData] = useState(null);
+  const [marketData, setMarketData] = useState<any | null>(null);
 
   const MarketResearchTab = () => {
     const [loading, setLoading] = useState(false);
@@ -61,7 +61,7 @@ const SalaryNegotiationDashboard = () => {
       }
     };
 
-    const formatCurrency = (num) => {
+    const formatCurrency = (num: number) => {
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
@@ -70,7 +70,7 @@ const SalaryNegotiationDashboard = () => {
       }).format(num);
     };
 
-    const getImpactColor = (impact) => {
+    const getImpactColor = (impact: string) => {
       switch (impact) {
         case 'high': return 'bg-red-100 text-red-800 border-red-200';
         case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
