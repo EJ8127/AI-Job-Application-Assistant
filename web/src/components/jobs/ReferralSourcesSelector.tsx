@@ -95,9 +95,7 @@ export default function ReferralSourcesSelector({
             linkedinUrl: contact.linkedinUrl ?? undefined,
             relationshipType: contact.relationshipType ?? undefined,
             relationshipStrength: contact.relationshipStrength ?? undefined,
-            notes: (contact as any).notes ?? undefined,
             lastContactDate: contact.lastContactDate ?? undefined,
-            nextFollowUpDate: contact.nextFollowUpDate ?? undefined,
             optimalTimingScore: contact.relationshipStrength || 50,
             timingReason: 'Manual selection',
             daysSinceLastContact: contact.lastContactDate

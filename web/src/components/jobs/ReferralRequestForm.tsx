@@ -155,7 +155,6 @@ export default function ReferralRequestForm({
                     timingReason: contactInfo.timingReason,
                 });
             }
-            if (onUpdate) onUpdate();
             onSuccess();
         } catch (error: any) {
             alert(error.message || 'Failed to save referral request');
@@ -193,7 +192,6 @@ export default function ReferralRequestForm({
                     timingReason: contactInfo.timingReason,
                 });
             }
-            if (onUpdate) onUpdate();
             onSuccess();
         } catch (error: any) {
             alert(error.message || 'Failed to send referral request');

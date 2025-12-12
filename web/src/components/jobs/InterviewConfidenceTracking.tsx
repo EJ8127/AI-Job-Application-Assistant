@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type {
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,7 +13,7 @@ import type {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import type {
+import {
   TrendingUp,
   TrendingDown,
   Brain,
@@ -22,7 +22,7 @@ import type {
   Loader2,
   BarChart3
 } from 'lucide-react';
-import type {
+import {
   LineChart,
   Line,
   XAxis,
@@ -32,11 +32,11 @@ import type {
   Legend,
   ResponsiveContainer
 } from 'recharts';
-import { 
-  saveInterviewConfidence, 
+import {
+  saveInterviewConfidence,
   getInterviewConfidenceTrends,
   InterviewConfidenceInput,
-  InterviewConfidenceTracking,
+  type InterviewConfidenceTracking,
   InterviewConfidenceTrends
 } from '@/lib/jobs.api';
 

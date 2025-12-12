@@ -416,7 +416,7 @@ const loadAllData = async () => {
                         <div className="flex-1 h-8 bg-gray-200 rounded-full overflow-hidden" style={{ width: '400px' }}>
                           <div 
                             className={`h-full ${stage.color} flex items-center justify-end px-3 text-white text-sm font-medium transition-all duration-500`}
-                            style={{ width: `${(stage.value / overview?.totalJobs) * 100}%` }}
+                            style={{ width: `${((stage.value || 0) / (overview?.totalJobs || 1)) * 100}%` }}
                           >
                             {stage.value}
                           </div>
@@ -471,7 +471,7 @@ const loadAllData = async () => {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                {getTrendIcon(trends?.improvementTrend)}
+                {getTrendIcon(trends?.improvementTrend || "stable")}
                 <div>
                   <p className="text-sm text-gray-600">Performance Trend</p>
                   <p className="text-lg font-semibold capitalize">{trends?.improvementTrend}</p>
@@ -805,13 +805,13 @@ const loadAllData = async () => {
                 </div>
               </div>
 
-              {insights?.benchmarks?.yourSuccessRate > insights?.benchmarks?.industryAverage && (
+              {(insights?.benchmarks?.yourSuccessRate || 0) > (insights?.benchmarks?.industryAverage || 0) && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
                   <CheckCircle2 className="text-green-600 shrink-0 mt-0.5" size={20} />
                   <div>
                     <p className="font-medium text-green-900">Above Industry Average!</p>
                     <p className="text-sm text-green-700 mt-1">
-                      You're performing {(insights?.benchmarks?.yourSuccessRate - insights?.benchmarks?.industryAverage).toFixed(1)}% better than the average candidate.
+                      You're performing {((insights?.benchmarks?.yourSuccessRate || 0) - (insights?.benchmarks?.industryAverage || 0)).toFixed(1)}% better than the average candidate.
                     </p>
                   </div>
                 </div>

@@ -79,7 +79,7 @@ const OfferEvaluationTab = () => {
     }));
 
     const data = await evaluateCompensation({
-      offers: formattedOffers,
+      offers: formattedOffers as any,
     });
 
     if (data.success) {

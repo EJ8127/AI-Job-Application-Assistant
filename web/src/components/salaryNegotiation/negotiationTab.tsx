@@ -77,7 +77,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
         ? parseFloat(form.targetSalary)
         : undefined,
 
-      currentOffer: (form.currentOffer as any)
+      currentOffer: typeof form.currentOffer === "object" ? (form.currentOffer as any)?.baseSalary : form.currentOffer
         ? { baseSalary: parseFloat(form.currentOffer) }
         : undefined,
 

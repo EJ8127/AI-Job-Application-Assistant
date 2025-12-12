@@ -149,8 +149,10 @@ const mockInterviewInsightsData: InterviewInsightsData = {
     keyAreasToReview: ["React hooks and modern patterns", "Node.js asynchronous programming"],
     preparationChecklist: [
       {
-        item: "Research TechCorp's recent projects and technologies",
-        category: "company-research" as const
+        task: "Research TechCorp's recent projects and technologies",
+        category: "company-research" as const,
+        priority: "high" as const,
+        completed: false
       }
     ],
     estimatedPreparationTime: "15-20 hours"
