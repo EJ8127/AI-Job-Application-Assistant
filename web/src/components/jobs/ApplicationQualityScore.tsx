@@ -164,7 +164,7 @@ export function ApplicationQualityScore({
       setCached(result.cached);
 
       if (onScoreUpdate) {
-        const score = result.data.application_quality_score || result.data.applicationQualityScore;
+        const score =  result.data.applicationQualityScore;
         console.log('ApplicationQualityScore - calling onScoreUpdate with score:', score);
         onScoreUpdate(score);
       }

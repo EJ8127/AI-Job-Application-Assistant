@@ -280,8 +280,6 @@ export default function RelationshipMaintenancePage() {
                         contactName: contact.fullName,
                         contactCompany: contact.company || undefined,
                         contactIndustry: contact.industry || undefined,
-                        contactCompany: contact.company || undefined,
-                        contactIndustry: contact.industry || undefined,
                         newsItem: newsItemInput,
                     });
                     break;
