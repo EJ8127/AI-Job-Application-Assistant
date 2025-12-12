@@ -66,7 +66,7 @@ model UserProfile {
   referralRequests            ReferralRequest[]
   relationship_reminders      relationship_reminders[]
   salaryOffers                SalaryOffer[]
-  scheduledApplications       ScheduledApplications[]
+  scheduledApplications       ScheduledApplication[]
   sharedJobs                  SharedJobOpportunity[]
   skills                      Skill[]
   skills_gap_analysis         skills_gap_analysis[]
@@ -269,7 +269,7 @@ model JobOpportunity {
   reference_requests          reference_requests[]
   referralRequests            ReferralRequest[]
   salaryOffers                SalaryOffer[]
-  scheduledApplications       ScheduledApplications[]
+  scheduledApplications       ScheduledApplication[]
   sharedWith                  SharedJobOpportunity[]
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
@@ -330,7 +330,7 @@ model Resume {
   jobsUsedIn                  JobOpportunity[]
   versions                    ResumeVersion[]
   template                    ResumeTemplate           @relation(fields: [templateId], references: [id], onUpdate: NoAction)
-  scheduledApplications       ScheduledApplications[]
+  scheduledApplications       ScheduledApplication[]
 
   @@index([templateId], map: "idx_resumes_template_id")
   @@index([userId, isDefault], map: "idx_resumes_user_default")
@@ -392,7 +392,7 @@ model cover_letters {
   versions                    CoverLetterVersion[]
   job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
   jobsUsedIn                  JobOpportunity[]        @relation("JobCoverLetter")
-  scheduledApplications       ScheduledApplications[]
+  scheduledApplications       ScheduledApplication[]
 
   @@index([job_id], map: "idx_cover_letters_job_id")
   @@index([user_id], map: "idx_cover_letters_user_id")
@@ -1648,31 +1648,32 @@ model TrackedEmail {
   @@map("tracked_emails")
 }
 
-model ScheduledApplications {
-  id                    String                       @id @default(dbgenerated("uuid_generate_v4()"))
-  user_id               String
-  job_id                String
-  resume_id             String?
-  cover_letter_id       String?
-  scheduled_time        DateTime                     @db.Timestamp(6)
-  status                scheduled_application_status @default(pending)
-  last_quality_score    Int?
-  last_quality_check_at DateTime?                    @db.Timestamp(6)
-  submitted_at          DateTime?                    @db.Timestamp(6)
-  failure_reason        String?
-  notes                 String?
-  created_at            DateTime                     @default(now()) @db.Timestamp(6)
-  updated_at            DateTime                     @db.Timestamp(6)
-  cover_letters         cover_letters?               @relation(fields: [cover_letter_id], references: [id], onUpdate: NoAction)
-  job_opportunity       JobOpportunity               @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  resumes               Resume?                      @relation(fields: [resume_id], references: [id], onUpdate: NoAction)
-  user_profiles         UserProfile                  @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+model ScheduledApplication {
+  id                        String                       @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                    String                       @map("user_id")
+  jobId                     String                       @map("job_id")
+  resumeId                  String?                      @map("resume_id")
+  coverLetterId             String?                      @map("cover_letter_id")
+  scheduledTime             DateTime                     @map("scheduled_time") @db.Timestamp(6)
+  status                    scheduled_application_status @default(pending)
+  lastQualityScore          Int?                         @map("last_quality_score")
+  lastQualityCheckAt        DateTime?                    @map("last_quality_check_at") @db.Timestamp(6)
+  submittedAt               DateTime?                    @map("submitted_at") @db.Timestamp(6)
+  failureReason             String?                      @map("failure_reason")
+  notes                     String?
+  createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                 DateTime                     @updatedAt @map("updated_at") @db.Timestamp(6)
+  user                      UserProfile                  @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  job                       JobOpportunity               @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  resume                    Resume?                      @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
+  coverLetter               cover_letters?               @relation(fields: [coverLetterId], references: [id], onUpdate: NoAction)
 
-  @@index([job_id], map: "idx_scheduled_applications_job_id")
-  @@index([scheduled_time], map: "idx_scheduled_applications_scheduled_time")
+  @@index([userId], map: "idx_scheduled_applications_user_id")
+  @@index([jobId], map: "idx_scheduled_applications_job_id")
+  @@index([scheduledTime], map: "idx_scheduled_applications_scheduled_time")
   @@index([status], map: "idx_scheduled_applications_status")
-  @@index([user_id], map: "idx_scheduled_applications_user_id")
-  @@index([user_id, status, scheduled_time], map: "idx_scheduled_applications_user_status_time")
+  @@index([userId, status, scheduledTime], map: "idx_scheduled_applications_user_status_time")
+  @@map("scheduled_applications")
 }
 
 enum application_status {
