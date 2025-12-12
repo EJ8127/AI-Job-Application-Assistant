@@ -97,10 +97,11 @@ export function ApplicationQualityScore({
           coverLettersArray = coverLettersData;
         } else if (coverLettersData && typeof coverLettersData === 'object') {
           // Check if it's wrapped in a data property or similar
-          if (Array.isArray(coverLettersData.data)) {
-            coverLettersArray = coverLettersData.data;
-          } else if (Array.isArray(coverLettersData.coverLetters)) {
-            coverLettersArray = coverLettersData.coverLetters;
+          const coverLettersObj = coverLettersData as any;
+          if (Array.isArray(coverLettersObj.data)) {
+            coverLettersArray = coverLettersObj.data;
+          } else if (Array.isArray(coverLettersObj.coverLetters)) {
+            coverLettersArray = coverLettersObj.coverLetters;
           }
         }
 

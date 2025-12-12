@@ -21,12 +21,12 @@ const TalkingPointsTab = ({ marketData }: any) => {
   const handleAddField = (field: string) => {
     setForm({
       ...form,
-      [field]: [...form[field], '']
+      [field]: [...((form as any)[field]), '']
     });
   };
 
   const handleRemoveField = (field: string, index: number) => {
-    const newArray = form[field].filter((_: any, i: number) => i !== index);
+    const newArray = ((form as any)[field] as any[])?.filter((_: any, i: number) => i !== index);
     setForm({
       ...form,
       [field]: newArray.length > 0 ? newArray : ['']
@@ -34,7 +34,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
   };
 
   const handleUpdateField = (field: string, index: number, value: string) => {
-    const newArray = [...form[field]];
+    const newArray = [...((form as any)[field] as any[])];
     newArray[index] = value;
     setForm({
       ...form,
@@ -77,7 +77,7 @@ const TalkingPointsTab = ({ marketData }: any) => {
         ? parseFloat(form.targetSalary)
         : undefined,
 
-      currentOffer: form.currentOffer
+      currentOffer: typeof form.currentOffer === "object" ? (form.currentOffer as any)?.baseSalary : form.currentOffer
         ? { baseSalary: parseFloat(form.currentOffer) }
         : undefined,
 

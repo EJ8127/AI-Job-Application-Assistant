@@ -32,11 +32,11 @@ import {
   Legend,
   ResponsiveContainer
 } from 'recharts';
-import { 
-  saveInterviewConfidence, 
+import {
+  saveInterviewConfidence,
   getInterviewConfidenceTrends,
   InterviewConfidenceInput,
-  InterviewConfidenceTracking,
+  type InterviewConfidenceTracking,
   InterviewConfidenceTrends
 } from '@/lib/jobs.api';
 

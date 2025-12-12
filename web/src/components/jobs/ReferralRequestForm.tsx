@@ -53,7 +53,6 @@ export default function ReferralRequestForm({
     onSuccess,
     onCancel,
     existingRequest,
-    onUpdate,
 }: ReferralRequestFormProps) {
     const [loading, setLoading] = useState(false);
     const [generatingTemplate, setGeneratingTemplate] = useState(false);
@@ -156,7 +155,6 @@ export default function ReferralRequestForm({
                     timingReason: contactInfo.timingReason,
                 });
             }
-            if (onUpdate) onUpdate();
             onSuccess();
         } catch (error: any) {
             alert(error.message || 'Failed to save referral request');
@@ -194,7 +192,6 @@ export default function ReferralRequestForm({
                     timingReason: contactInfo.timingReason,
                 });
             }
-            if (onUpdate) onUpdate();
             onSuccess();
         } catch (error: any) {
             alert(error.message || 'Failed to send referral request');
