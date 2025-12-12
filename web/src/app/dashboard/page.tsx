@@ -5,7 +5,7 @@ import Dashboard from "@/components/Dashboard"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
 
-export default function dashboard({ children }: { children: React.ReactNode }) {
+export default function dashboard() {
   const { user, loading } = useAuth();
 
   if (loading) {

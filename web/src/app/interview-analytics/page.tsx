@@ -5,7 +5,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
 import InterviewPreparationDashboard from "@/components/jobs/InterviewPreparationDashboard";
 
-export default function InterviewAnalyticsPage({ children }: { children?: React.ReactNode }) {
+export default function InterviewAnalyticsPage() {
   const { user, loading } = useAuth();
 
   if (loading) {

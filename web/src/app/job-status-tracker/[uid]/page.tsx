@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import JobOpportunitiesManager from "@/components/jobs/jobManagement";
 import JobApplicationPipeline from "@/components/jobs/jobPipeline";
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function profile() {
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;

@@ -8,7 +8,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import ProfileContent from "@/components/ProfileContent"
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function profile() {
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;
@@ -61,7 +61,6 @@ export default function profile({ children }: { children: React.ReactNode }) {
         <div className="container mx-auto max-w-4xl px-4 space-y-6">
           <ProfileHeader />
           <ProfileContent userId={urlUid} />
-          {children}
         </div>
       </main>
     </SidebarProvider>

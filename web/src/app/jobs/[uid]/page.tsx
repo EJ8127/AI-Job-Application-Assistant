@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import JobOpportunitiesManager from "@/components/jobs/jobManagement";
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function profile() {
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;

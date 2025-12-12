@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import InterviewAnalyticsDashboard from "@/components/jobs/interviewAnalytics";
 import SalaryNegotiationDashboard from "@/components/salaryNegotiation/SalaryNegotiation";
 
-export default function profile({ children }: { children: React.ReactNode }) {
+export default function profile() {
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;
