@@ -135,3 +135,66 @@ export interface CounterOfferStrategy {
   walkAwayPoint: number;
   script: string;
 }
+
+// Compare Offers Types
+export interface OfferForComparison {
+  company: string;
+  baseSalary: number;
+  signingBonus?: number;
+  equity?: {
+    value: number;
+    vesting: string;
+    type: 'RSUs' | 'Stock Options' | 'ISO' | 'NSO';
+  };
+  bonus?: {
+    target: number; // percentage
+    amount: number;
+  };
+  benefits?: {
+    pto: number;
+    health: string;
+    retirement401k?: string;
+    other?: string[];
+  };
+  location: {
+    city: string;
+    state: string;
+  };
+  remotePolicy: string;
+  nonFinancialFactors: {
+    cultureFit: number; // 1-10
+    growthOpportunities: number; // 1-10
+    workLifeBalance: number; // 1-10
+  };
+  notes?: string;
+}
+
+export interface OfferComparisonInput {
+  offers: OfferForComparison[];
+}
+
+export interface OfferComparisonResult {
+  offers: Array<OfferForComparison & {
+    id: string;
+    totalComp: number;
+    yearOneComp: number;
+    yearFourComp: number;
+    costOfLivingAdjustedComp: number;
+    negotiationRecommendation: string;
+  }>;
+  analysis: {
+    recommendation: string;
+    considerations: string[];
+    riskAssessment: string;
+  };
+  comparison: {
+    bestBaseSalary: string;
+    bestTotalComp: string;
+    bestAdjustedComp: string;
+    bestEquity: string;
+    bestBenefits: string;
+    bestWorkLifeBalance: string;
+    bestGrowth: string;
+    bestCulture: string;
+  };
+}

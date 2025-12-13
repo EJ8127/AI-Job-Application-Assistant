@@ -19,6 +19,8 @@ import {
   CompensationEvaluation,
   CounterOfferInput,
   CounterOfferStrategy,
+  OfferComparisonInput,
+  OfferComparisonResult,
 } from "../types/ai.types";
 import {
   LinkedInMessageInput,
@@ -140,6 +142,10 @@ import {
   ReferralTemplateInput,
   ReferralTemplateOutput,
 } from "../types/ai.types";
+import {
+  buildOfferComparisonPrompt,
+  offerComparisonSystemPrompt,
+} from "./llm/prompts/salaryNegotiation.prompts";
 import { prisma } from "../db";
 
 interface GenerateQuestionsInput {
@@ -3084,6 +3090,136 @@ Calculate total compensation including all components. For equity, assume linear
       jsonSchema: schema,
       temperature: 0.3,
       maxTokens: 3000,
+    });
+
+    return response.content;
+  }
+
+  /**
+   * Compare multiple job offers with cost of living and non-financial factors
+   */
+  async compareOffers(
+    input: OfferComparisonInput
+  ): Promise<OfferComparisonResult> {
+    const prompt = buildOfferComparisonPrompt(input);
+
+    const schema = {
+      type: "object",
+      properties: {
+        offers: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              company: { type: "string" },
+              baseSalary: { type: "number" },
+              signingBonus: { type: "number" },
+              equity: {
+                type: "object",
+                properties: {
+                  value: { type: "number" },
+                  vesting: { type: "string" },
+                  type: { type: "string" },
+                },
+              },
+              bonus: {
+                type: "object",
+                properties: {
+                  target: { type: "number" },
+                  amount: { type: "number" },
+                },
+              },
+              benefits: {
+                type: "object",
+                properties: {
+                  pto: { type: "number" },
+                  health: { type: "string" },
+                  retirement401k: { type: "string" },
+                },
+              },
+              location: {
+                type: "object",
+                properties: {
+                  city: { type: "string" },
+                  state: { type: "string" },
+                },
+                required: ["city", "state"],
+              },
+              remotePolicy: { type: "string" },
+              nonFinancialFactors: {
+                type: "object",
+                properties: {
+                  cultureFit: { type: "number" },
+                  growthOpportunities: { type: "number" },
+                  workLifeBalance: { type: "number" },
+                },
+                required: ["cultureFit", "growthOpportunities", "workLifeBalance"],
+              },
+              totalComp: { type: "number" },
+              yearOneComp: { type: "number" },
+              yearFourComp: { type: "number" },
+              costOfLivingAdjustedComp: { type: "number" },
+              negotiationRecommendation: { type: "string" },
+              notes: { type: "string" },
+            },
+            required: [
+              "id",
+              "company",
+              "baseSalary",
+              "totalComp",
+              "yearOneComp",
+              "yearFourComp",
+              "costOfLivingAdjustedComp",
+              "negotiationRecommendation",
+              "location",
+              "remotePolicy",
+              "nonFinancialFactors",
+            ],
+          },
+        },
+        analysis: {
+          type: "object",
+          properties: {
+            recommendation: { type: "string" },
+            considerations: { type: "array", items: { type: "string" } },
+            riskAssessment: { type: "string" },
+          },
+          required: ["recommendation", "considerations", "riskAssessment"],
+        },
+        comparison: {
+          type: "object",
+          properties: {
+            bestBaseSalary: { type: "string" },
+            bestTotalComp: { type: "string" },
+            bestAdjustedComp: { type: "string" },
+            bestEquity: { type: "string" },
+            bestBenefits: { type: "string" },
+            bestWorkLifeBalance: { type: "string" },
+            bestGrowth: { type: "string" },
+            bestCulture: { type: "string" },
+          },
+          required: [
+            "bestBaseSalary",
+            "bestTotalComp",
+            "bestAdjustedComp",
+            "bestEquity",
+            "bestBenefits",
+            "bestWorkLifeBalance",
+            "bestGrowth",
+            "bestCulture",
+          ],
+        },
+      },
+      required: ["offers", "analysis", "comparison"],
+    };
+
+    const response = await this.llmProvider.generate<OfferComparisonResult>({
+      prompt,
+      systemPrompt: offerComparisonSystemPrompt,
+      jsonSchema: schema,
+      temperature: 0.3,
+      maxTokens: 4000,
     });
 
     return response.content;

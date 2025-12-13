@@ -4,7 +4,7 @@ import { Request, Response } from 'express';
 import { sendErrorResponse } from '../utils/errorResponse';
 import { aiService } from '../services/aiService';
 import { AuthRequest } from '../middleware/auth.middleware';
-import { CompensationEvaluationInput, CounterOfferInput, NegotiationPointsInput, SalaryResearchInput } from '../types/ai.types';
+import { CompensationEvaluationInput, CounterOfferInput, NegotiationPointsInput, OfferComparisonInput, SalaryResearchInput } from '../types/ai.types';
 
 
 /**
@@ -372,6 +372,101 @@ export const generateCounterOffer = async (
       500,
       'INTERNAL_ERROR',
       error.message || 'Failed to generate counteroffer strategy'
+    );
+  }
+};
+
+/**
+ * Compare multiple job offers with comprehensive analysis
+ * POST /api/salary-negotiation/compare-offers
+ */
+export const compareOffersController = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, 'UNAUTHORIZED', 'Authentication required');
+      return;
+    }
+
+    const { offers } = req.body as OfferComparisonInput;
+
+    // Validation
+    if (!offers || offers.length < 2) {
+      sendErrorResponse(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'At least 2 offers are required for comparison',
+        [{ field: 'offers', message: 'At least 2 offers required' }]
+      );
+      return;
+    }
+
+    // Validate each offer has required fields
+    for (let i = 0; i < offers.length; i++) {
+      const offer = offers[i];
+      if (!offer.company || !offer.company.trim()) {
+        sendErrorResponse(
+          res,
+          400,
+          'VALIDATION_ERROR',
+          `Company name is required for offer ${i + 1}`,
+          [{ field: `offers[${i}].company`, message: 'Company name is required' }]
+        );
+        return;
+      }
+      if (!offer.baseSalary || offer.baseSalary <= 0) {
+        sendErrorResponse(
+          res,
+          400,
+          'VALIDATION_ERROR',
+          `Valid base salary is required for offer ${i + 1}`,
+          [{ field: `offers[${i}].baseSalary`, message: 'Base salary is required' }]
+        );
+        return;
+      }
+      if (!offer.location || !offer.location.city || !offer.location.state) {
+        sendErrorResponse(
+          res,
+          400,
+          'VALIDATION_ERROR',
+          `Location (city and state) is required for offer ${i + 1}`,
+          [{ field: `offers[${i}].location`, message: 'Location is required' }]
+        );
+        return;
+      }
+      if (!offer.remotePolicy) {
+        sendErrorResponse(
+          res,
+          400,
+          'VALIDATION_ERROR',
+          `Remote policy is required for offer ${i + 1}`,
+          [{ field: `offers[${i}].remotePolicy`, message: 'Remote policy is required' }]
+        );
+        return;
+      }
+    }
+
+    console.log(`[Compare Offers] Comparing ${offers.length} offers`);
+
+    const comparison = await aiService.compareOffers({
+      offers,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: comparison,
+    });
+  } catch (error: any) {
+    console.error('[Compare Offers Error]', error);
+    sendErrorResponse(
+      res,
+      500,
+      'INTERNAL_ERROR',
+      error.message || 'Failed to compare offers'
     );
   }
 };
