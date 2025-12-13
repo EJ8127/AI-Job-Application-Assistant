@@ -180,16 +180,16 @@ model Certification {
   displayOrder        Int?                    @default(0) @map("display_order")
   createdAt           DateTime?               @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt           DateTime?               @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  badge_image_url     String?                 @db.VarChar(500)
+  badgeImageUrl       String?                 @map("badge_image_url") @db.VarChar(500)
   category            certification_category? @default(other)
-  credential_id       String?                 @db.VarChar(255)
+  credentialId        String?                 @map("credential_id") @db.VarChar(255)
   description         String?
-  is_visible          Boolean                 @default(true)
+  isVisible           Boolean                 @default(true) @map("is_visible")
   percentile          Int?
   score               String?                 @db.VarChar(50)
-  skills_validated    String[]
-  verification_url    String?                 @db.VarChar(500)
-  custom_category     String?                 @db.VarChar(100)
+  skillsValidated     String[]                @map("skills_validated")
+  verificationUrl     String?                 @map("verification_url") @db.VarChar(500)
+  customCategory      String?                 @map("custom_category") @db.VarChar(100)
   userProfile         UserProfile             @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([expirationDate], map: "idx_certifications_expiration")
@@ -1891,4 +1891,3 @@ enum location_type {
   onsite
   flexible
 }
-
