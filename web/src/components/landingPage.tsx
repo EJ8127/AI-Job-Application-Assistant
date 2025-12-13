@@ -223,10 +223,10 @@ export default function LandingPage() {
             </section >
 
             {/* Footer */}
-            < footer className="bg-slate-950 border-t border-slate-800 text-slate-400 py-12" >
+            <footer className="bg-slate-950 border-t border-slate-800 text-slate-400 py-12">
                 <div className="container mx-auto px-6">
-                    <div className="flex flex-col md:flex-row justify-between items-center">
-                        <Link href="/" className="flex items-center gap-3 mb-4 md:mb-0 hover:opacity-80 transition-opacity">
+                    <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+                        <Link href="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                             <Image
                                 src="/Logo/favicon-16x16.png"
                                 alt="JobBuddy Logo"
@@ -236,12 +236,15 @@ export default function LandingPage() {
                             />
                             <span className="text-lg font-bold text-white">JobBuddy</span>
                         </Link>
-                        <div className="text-sm">
-                            © 2025 JobBuddy. Built with ❤️ for job seekers.
+                        <div className="flex items-center gap-6 text-sm">
+                            <Link href="/privacy-policy" className="hover:text-cyan-400 transition-colors">
+                                Privacy Policy
+                            </Link>
+                            <span>© 2025 JobBuddy. Built with ❤️ for job seekers.</span>
                         </div>
                     </div>
                 </div>
-            </footer >
+            </footer>
         </div >
     )
 }
