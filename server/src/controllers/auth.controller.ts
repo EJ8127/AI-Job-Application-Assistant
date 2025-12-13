@@ -116,6 +116,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
+    console.log("[Auth Login] Login endpoint called");
     const { idToken } = req.body;
 
     if (!idToken) {
@@ -159,8 +160,10 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 
     const sessionToken = createSessionToken(uid);
+    console.log("[Auth Login] Setting session cookie for user:", uid);
     setSessionCookie(res, sessionToken);
 
+    console.log("[Auth Login] Login successful for user:", uid);
     res.status(200).json({
       message: "Login successful",
       user: {
@@ -269,6 +272,10 @@ export const linkedinCallback = async (
     }
 
     const storedState = req.cookies.linkedin_oauth_state;
+    console.log("[LinkedIn Callback] Stored state cookie:", storedState);
+    console.log("[LinkedIn Callback] Received state param:", state);
+    console.log("[LinkedIn Callback] All cookies:", req.cookies);
+
     if (storedState !== state) {
       res.clearCookie("linkedin_oauth_state");
       res.redirect(`${CLIENT_URL}/signin?error=invalid_state`);
