@@ -1,4 +1,4 @@
-import { CompensationEvaluation, CompensationEvaluationInput, CounterOfferInput, CounterOfferStrategy, MarketSalaryData, NegotiationPointsInput, NegotiationTalkingPoints, SalaryResearchInput } from '@/types/salaryNegotiation.types';
+import { CompensationEvaluation, CompensationEvaluationInput, CounterOfferInput, CounterOfferStrategy, MarketSalaryData, NegotiationPointsInput, NegotiationTalkingPoints, OfferComparisonInput, OfferComparisonResult, SalaryResearchInput } from '@/types/salaryNegotiation.types';
 import { apiClient } from './api';
 
 
@@ -96,6 +96,29 @@ export const generateCounterOffer = async (
     console.error('[API] Generate Counter Offer Error:', error);
     throw new Error(
       error?.message || 'Failed to generate counteroffer strategy. Please try again.'
+    );
+  }
+};
+
+/**
+ * Compare multiple job offers with cost of living and non-financial factors
+ */
+export const compareOffers = async (
+  input: OfferComparisonInput
+): Promise<ApiResponse<OfferComparisonResult>> => {
+  try {
+    const response = await apiClient.fetch<ApiResponse<OfferComparisonResult>>(
+      '/salary-negotiation/compare-offers',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+    return response;
+  } catch (error: any) {
+    console.error('[API] Compare Offers Error:', error);
+    throw new Error(
+      error?.message || 'Failed to compare offers. Please try again.'
     );
   }
 };

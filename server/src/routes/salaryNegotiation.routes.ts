@@ -2,7 +2,7 @@
 
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.middleware';
-import { evaluateCompensation, generateCounterOffer, generateNegotiationPoints, researchMarketSalary } from '../controllers/salaryNegotiation.controller';
+import { compareOffersController, evaluateCompensation, generateCounterOffer, generateNegotiationPoints, researchMarketSalary } from '../controllers/salaryNegotiation.controller';
 
 const router = Router();
 
@@ -32,5 +32,11 @@ router.post('/evaluate-offers', evaluateCompensation);
  * Generate counteroffer strategy and script
  */
 router.post('/counter-offer', generateCounterOffer);
+
+/**
+ * POST /api/salary-negotiation/compare-offers
+ * Compare multiple job offers with comprehensive analysis
+ */
+router.post('/compare-offers', compareOffersController);
 
 export default router;

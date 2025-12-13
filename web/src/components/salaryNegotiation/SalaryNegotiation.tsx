@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { DollarSign, TrendingUp, MessageSquare, Calculator, Target } from 'lucide-react';
+import { DollarSign, TrendingUp, MessageSquare, Calculator, Target, Scale } from 'lucide-react';
 import TalkingPointsTab from './negotiationTab';
 import OfferEvaluationTab from './offerEvaluationTab';
 import CounterOfferTab from './counterOffer';
+import CompareOffersTab from './compareOffersTab';
 import { apiClient } from '@/lib/api';
 import { researchMarketSalary } from '@/lib/salaryNegotiation.api';
 
@@ -281,6 +282,7 @@ const SalaryNegotiationDashboard = () => {
   const tabs = [
     { id: 'market', name: 'Market Research', icon: TrendingUp },
     { id: 'evaluation', name: 'Offer Evaluation', icon: Calculator },
+    { id: 'compare', name: 'Compare Offers', icon: Scale },
     { id: 'talking', name: 'Talking Points', icon: MessageSquare },
   ];
 
@@ -328,6 +330,11 @@ const SalaryNegotiationDashboard = () => {
         {activeTab === 'evaluation' && (
           <div className="text-center py-12 text-gray-500">
             <OfferEvaluationTab />
+          </div>
+        )}
+        {activeTab === 'compare' && (
+          <div className="text-center py-12 text-gray-500">
+            <CompareOffersTab />
           </div>
         )}
         {activeTab === 'counter' && (
