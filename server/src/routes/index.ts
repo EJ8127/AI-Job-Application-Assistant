@@ -40,6 +40,7 @@ import gmailRoutes from './gmail.routes';
 import githubRoutes from './github.routes';
 import repositoryRoutes from './repository.routes';
 import scheduledApplicationRoutes from './scheduledApplication.routes';
+import jobLocationRoutes from './jobLocation.routes';
 
 const router = Router();
 
@@ -91,6 +92,9 @@ router.use("/ab-tests", abTestRoutes);
 
 // Scheduled Applications and Reminders
 router.use("/", scheduledApplicationRoutes);
+
+// Job Location and Geomapping routes
+router.use("/locations", jobLocationRoutes);
 
 export default router;
 

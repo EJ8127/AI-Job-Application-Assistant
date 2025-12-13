@@ -101,7 +101,7 @@ export const resumeApi = {
     async deleteResume(id: string): Promise<void> {
         try {
             const response = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/resumes/${id}`,
+                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/resumes/${id}`,
                 {
                     method: 'DELETE',
                     credentials: 'include',
@@ -123,7 +123,7 @@ export const resumeApi = {
     async setDefaultResume(id: string): Promise<void> {
         try {
             const response = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/resumes/${id}/set-default`,
+                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/resumes/${id}/set-default`,
                 {
                     method: 'PATCH',
                     credentials: 'include',
