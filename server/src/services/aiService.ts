@@ -92,6 +92,11 @@ import {
   CompanyResearchResult,
 } from "../types/company.types";
 import {
+  CareerPathSimulationInput,
+  CareerPathSimulationResult,
+  UserProfileContext,
+} from "../types/careerPath.types";
+import {
   CompanyNewsInput,
   CompanyNewsOutput,
   JobMatchingInput,
@@ -3472,6 +3477,341 @@ Provide your analysis in JSON format with:
 
     return response.content;
   }
+
+  /**
+   * Generate comprehensive career path simulation
+   */
+  async simulateCareerPaths(
+    input: CareerPathSimulationInput,
+    userProfile?: UserProfileContext
+  ): Promise<CareerPathSimulationResult> {
+    try {
+      const prompt = this.buildCareerPathSimulationPrompt(input, userProfile);
+
+      const response = await this.llmProvider.generate<CareerPathSimulationResult>({
+        prompt,
+        systemPrompt: CAREER_PATH_SIMULATION_SYSTEM_PROMPT,
+        jsonSchema: CAREER_PATH_SIMULATION_SCHEMA,
+        temperature: 0.4,  // Balance creativity with consistency
+        maxTokens: 8000,   // Large output for comprehensive simulation
+      });
+
+      // Add metadata
+      const result = response.content;
+      const generatedAt = new Date().toISOString();
+      const validUntil = new Date();
+      validUntil.setDate(validUntil.getDate() + 7); // 1 week validity
+
+      result.metadata = {
+        generatedAt,
+        validUntil: validUntil.toISOString(),
+        confidenceLevel: 75, // Default confidence
+        dataSources: ['Gemini AI Analysis', 'Market Trends 2024-2025']
+      };
+
+      return result;
+    } catch (error) {
+      console.error('[AI Service] Error simulating career paths:', error);
+      throw new Error('Failed to generate career path simulation');
+    }
+  }
+
+  /**
+   * Build career path simulation prompt
+   */
+  private buildCareerPathSimulationPrompt(
+    input: CareerPathSimulationInput,
+    userProfile?: UserProfileContext
+  ): string {
+    return `Generate a comprehensive career path simulation for the following profile:
+
+CURRENT SITUATION:
+- Current Role: ${input.currentRole}
+- Years of Experience: ${input.yearsOfExperience}
+- Current Salary: $${input.currentSalary.toLocaleString()}
+- Industry: ${input.industry}
+- Location: ${input.location}
+${input.companySize ? `- Company Size: ${input.companySize}` : ''}
+${input.companyGrowthStage ? `- Company Growth Stage: ${input.companyGrowthStage}` : ''}
+
+${input.targetRole ? `TARGET ROLE: ${input.targetRole}` : 'TARGET: Optimize career growth'}
+
+USER SUCCESS CRITERIA (1-10 scale):
+- Work-Life Balance: ${input.successCriteria.workLifeBalance}/10
+- Learning Opportunities: ${input.successCriteria.learningOpportunities}/10
+- Impact: ${input.successCriteria.impact}/10
+- Salary Growth: ${input.successCriteria.salaryGrowth}/10
+- Title Progression: ${input.successCriteria.titleProgression}/10
+
+${userProfile ? `
+USER BACKGROUND:
+- Skills: ${userProfile.skills.join(', ')}
+- Education: ${userProfile.education.join(', ')}
+- Work History:
+${userProfile.workHistory.map(w => `  - ${w.title} at ${w.company} (${w.years} years)`).join('\n')}
+` : ''}
+
+${input.offerDetails ? `
+PENDING OFFER:
+- Base Salary: $${input.offerDetails.baseSalary.toLocaleString()}
+${input.offerDetails.equity ? `- Equity Value: $${input.offerDetails.equity.toLocaleString()}` : ''}
+${input.offerDetails.bonus ? `- Bonus: $${input.offerDetails.bonus.toLocaleString()}` : ''}
+` : ''}
+
+GENERATE:
+1. **3-5 Distinct Career Paths:**
+   - Individual Contributor (Specialist Track)
+   - Management Track
+   - Entrepreneurial/Startup Track
+   - (Industry-specific paths as appropriate)
+
+2. **For Each Path:**
+   - Realistic 5-year milestones (title, salary, skills, probability of attainment 0-100)
+   - Realistic 10-year milestones
+   - Salary projections with best/average/worst case scenarios for years 1, 3, 5, 7, 10
+   - Total earnings over 5 and 10 years (sum of all years)
+   - Lifetime earnings estimate (assume 40-year career, extrapolate conservatively)
+   - Success criteria alignment scores (0-100 for each criterion)
+   - Risk factors and mitigation strategies
+
+3. **Decision Points:**
+   - Critical junctures where paths diverge (e.g., "Stay IC vs. Move to Management at Year 3")
+   - Impact of each decision on long-term outcomes
+   - Recommendations based on user's success criteria weights
+
+4. **Industry Context:**
+   - Current trends affecting ${input.industry}
+   - Economic outlook and demand forecast for 2024-2035
+   - Technology/disruption risks
+   - Growth opportunities
+
+5. **Recommendation:**
+   - Optimal next role based on long-term goals and user success criteria
+   - Specific action steps
+   - Skills to develop
+   - Timeline for transitions
+
+6. **Comparison Matrix:**
+   - Compare paths across key metrics (5Y earnings, 10Y earnings, work-life balance, learning, impact, risk level)
+
+IMPORTANT GUIDELINES:
+- Base salary growth on realistic market trends: 3-7% annually for stable roles, 15-30% for promotions
+- Account for industry-specific growth rates (AI/ML roles growing faster, traditional roles slower)
+- Consider current market conditions (2024-2025) and inflation
+- Factor in company growth stage impact on equity appreciation and career acceleration
+- Be realistic about probability distributions - most careers follow average case, not best case
+- Probability of attainment should decrease for ambitious milestones (90+ for Year 1, 70+ for Year 5, 50+ for Year 10)
+- Lifetime earnings should account for career plateau, diminishing returns after peak earning years
+- Success criteria scores should genuinely reflect trade-offs (high salary growth often means lower work-life balance)`;
+  }
 }
+
+// Career Path Simulation System Prompt
+const CAREER_PATH_SIMULATION_SYSTEM_PROMPT = `You are an expert career strategist and data analyst specializing in long-term career planning and compensation forecasting.
+
+Your expertise includes:
+- Career trajectory modeling across industries
+- Salary growth projections based on market trends
+- Industry trend analysis and economic forecasting
+- Skills gap identification and development planning
+- Risk assessment for career decisions
+- Work-life balance and quality-of-life factors
+
+When generating career path simulations:
+1. Base projections on realistic market data and industry trends (2024-2035)
+2. Account for economic cycles, technology disruption, and industry evolution
+3. Provide probability distributions (best/average/worst case) with realistic confidence intervals
+4. Identify critical decision points where career paths diverge significantly
+5. Consider company growth stage impact on equity value and career acceleration
+6. Factor in user's custom success criteria when making recommendations
+7. Provide actionable next steps and skill development recommendations
+8. Be transparent about assumptions and data limitations
+
+Use conservative estimates for salary growth (3-7% annually in stable roles, 15-30% for promotions).
+Account for industry-specific trends (e.g., AI/ML roles growing faster, traditional roles slower).
+Consider macroeconomic factors like inflation, market volatility, and recession risks.`;
+
+// Career Path Simulation JSON Schema
+const CAREER_PATH_SIMULATION_SCHEMA = {
+  type: "object",
+  properties: {
+    trajectories: {
+      type: "array",
+      minItems: 3,
+      maxItems: 5,
+      items: {
+        type: "object",
+        properties: {
+          pathName: { type: "string" },
+          description: { type: "string" },
+          fiveYearMilestones: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                year: { type: "number" },
+                title: { type: "string" },
+                salary: { type: "number" },
+                totalComp: { type: "number" },
+                description: { type: "string" },
+                skillsRequired: { type: "array", items: { type: "string" } },
+                probabilityOfAttainment: { type: "number", minimum: 0, maximum: 100 }
+              },
+              required: ["year", "title", "salary", "totalComp", "description", "skillsRequired", "probabilityOfAttainment"]
+            }
+          },
+          fiveYearSalaryProjection: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                year: { type: "number" },
+                bestCase: { type: "number" },
+                averageCase: { type: "number" },
+                worstCase: { type: "number" },
+                marketPercentile: { type: "number" }
+              },
+              required: ["year", "bestCase", "averageCase", "worstCase", "marketPercentile"]
+            }
+          },
+          fiveYearTotalEarnings: {
+            type: "object",
+            properties: {
+              bestCase: { type: "number" },
+              averageCase: { type: "number" },
+              worstCase: { type: "number" },
+              assumptions: { type: "array", items: { type: "string" } }
+            },
+            required: ["bestCase", "averageCase", "worstCase"]
+          },
+          tenYearMilestones: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                year: { type: "number" },
+                title: { type: "string" },
+                salary: { type: "number" },
+                totalComp: { type: "number" },
+                description: { type: "string" },
+                skillsRequired: { type: "array", items: { type: "string" } },
+                probabilityOfAttainment: { type: "number", minimum: 0, maximum: 100 }
+              },
+              required: ["year", "title", "salary", "totalComp", "description", "skillsRequired", "probabilityOfAttainment"]
+            }
+          },
+          tenYearSalaryProjection: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                year: { type: "number" },
+                bestCase: { type: "number" },
+                averageCase: { type: "number" },
+                worstCase: { type: "number" },
+                marketPercentile: { type: "number" }
+              },
+              required: ["year", "bestCase", "averageCase", "worstCase", "marketPercentile"]
+            }
+          },
+          tenYearTotalEarnings: {
+            type: "object",
+            properties: {
+              bestCase: { type: "number" },
+              averageCase: { type: "number" },
+              worstCase: { type: "number" },
+              assumptions: { type: "array", items: { type: "string" } }
+            },
+            required: ["bestCase", "averageCase", "worstCase"]
+          },
+          lifetimeEarnings: {
+            type: "object",
+            properties: {
+              bestCase: { type: "number" },
+              averageCase: { type: "number" },
+              worstCase: { type: "number" },
+              assumptions: { type: "array", items: { type: "string" } }
+            },
+            required: ["bestCase", "averageCase", "worstCase", "assumptions"]
+          },
+          successCriteriaScore: {
+            type: "object",
+            properties: {
+              workLifeBalance: { type: "number", minimum: 0, maximum: 100 },
+              learningOpportunities: { type: "number", minimum: 0, maximum: 100 },
+              impact: { type: "number", minimum: 0, maximum: 100 },
+              salaryGrowth: { type: "number", minimum: 0, maximum: 100 },
+              titleProgression: { type: "number", minimum: 0, maximum: 100 },
+              overall: { type: "number", minimum: 0, maximum: 100 }
+            },
+            required: ["workLifeBalance", "learningOpportunities", "impact", "salaryGrowth", "titleProgression", "overall"]
+          },
+          riskFactors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                factor: { type: "string" },
+                severity: { type: "string", enum: ["high", "medium", "low"] },
+                mitigation: { type: "string" }
+              },
+              required: ["factor", "severity", "mitigation"]
+            }
+          }
+        },
+        required: ["pathName", "description", "fiveYearMilestones", "fiveYearSalaryProjection", "fiveYearTotalEarnings",
+                   "tenYearMilestones", "tenYearSalaryProjection", "tenYearTotalEarnings", "lifetimeEarnings",
+                   "successCriteriaScore", "riskFactors"]
+      }
+    },
+    decisionPoints: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          year: { type: "number" },
+          title: { type: "string" },
+          decision: { type: "string" },
+          pathDivergence: { type: "string" },
+          impact: { type: "string", enum: ["high", "medium", "low"] },
+          recommendation: { type: "string" }
+        },
+        required: ["year", "title", "decision", "pathDivergence", "impact", "recommendation"]
+      }
+    },
+    recommendation: {
+      type: "object",
+      properties: {
+        optimalPath: { type: "string" },
+        reasoning: { type: "string" },
+        nextSteps: { type: "array", items: { type: "string" } },
+        alternativePaths: { type: "array", items: { type: "string" } }
+      },
+      required: ["optimalPath", "reasoning", "nextSteps", "alternativePaths"]
+    },
+    industryContext: {
+      type: "object",
+      properties: {
+        trends: { type: "array", items: { type: "string" } },
+        economicOutlook: { type: "string" },
+        demandForecast: { type: "string" },
+        disruptionRisks: { type: "array", items: { type: "string" } }
+      },
+      required: ["trends", "economicOutlook", "demandForecast", "disruptionRisks"]
+    },
+    comparisonMatrix: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          criteria: { type: "string" },
+          paths: { type: "object", additionalProperties: { type: "number" } }
+        },
+        required: ["criteria", "paths"]
+      }
+    }
+  },
+  required: ["trajectories", "decisionPoints", "recommendation", "industryContext", "comparisonMatrix"]
+};
 
 export const aiService = new AIService();
