@@ -142,6 +142,9 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
           <Card>
             <CardHeader>
               <CardTitle>Certifications</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Showcase certifications from platforms like HackerRank, LeetCode, Coursera, AWS, and more.
+              </p>
             </CardHeader>
             <CardContent>
               <CertificationList />

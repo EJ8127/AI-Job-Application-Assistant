@@ -80,6 +80,51 @@ export const validateCertification = (
     }
   }
 
+  // Validate new fields
+  const validCategories = ['coding', 'cloud', 'data', 'design', 'business', 'security', 'devops', 'other'];
+  if (data.category && !validCategories.includes(data.category)) {
+    errors.push({
+      field: "category",
+      message: `Category must be one of: ${validCategories.join(', ')}`,
+    });
+  }
+
+  if (data.verificationUrl && typeof data.verificationUrl === 'string') {
+    try {
+      new URL(data.verificationUrl);
+    } catch {
+      errors.push({
+        field: "verificationUrl",
+        message: "Verification URL must be a valid URL",
+      });
+    }
+  }
+
+  if (data.badgeImageUrl && typeof data.badgeImageUrl === 'string') {
+    // Allow both full URLs and local upload paths
+    const isLocalUpload = data.badgeImageUrl.startsWith('/uploads/');
+    if (!isLocalUpload) {
+      try {
+        new URL(data.badgeImageUrl);
+      } catch {
+        errors.push({
+          field: "badgeImageUrl",
+          message: "Badge image URL must be a valid URL or upload path",
+        });
+      }
+    }
+  }
+
+  if (data.percentile !== undefined && data.percentile !== null) {
+    const percentile = Number(data.percentile);
+    if (isNaN(percentile) || percentile < 0 || percentile > 100) {
+      errors.push({
+        field: "percentile",
+        message: "Percentile must be a number between 0 and 100",
+      });
+    }
+  }
+
   return errors;
 };
 
@@ -153,6 +198,51 @@ export const validateCertificationUpdate = (
       errors.push({
         field: "displayOrder",
         message: "Display order must be a non-negative number",
+      });
+    }
+  }
+
+  // Validate new fields for update
+  const validCategories = ['coding', 'cloud', 'data', 'design', 'business', 'security', 'devops', 'other'];
+  if (data.category && !validCategories.includes(data.category)) {
+    errors.push({
+      field: "category",
+      message: `Category must be one of: ${validCategories.join(', ')}`,
+    });
+  }
+
+  if (data.verificationUrl && typeof data.verificationUrl === 'string') {
+    try {
+      new URL(data.verificationUrl);
+    } catch {
+      errors.push({
+        field: "verificationUrl",
+        message: "Verification URL must be a valid URL",
+      });
+    }
+  }
+
+  if (data.badgeImageUrl && typeof data.badgeImageUrl === 'string') {
+    // Allow both full URLs and local upload paths
+    const isLocalUpload = data.badgeImageUrl.startsWith('/uploads/');
+    if (!isLocalUpload) {
+      try {
+        new URL(data.badgeImageUrl);
+      } catch {
+        errors.push({
+          field: "badgeImageUrl",
+          message: "Badge image URL must be a valid URL or upload path",
+        });
+      }
+    }
+  }
+
+  if (data.percentile !== undefined && data.percentile !== null) {
+    const percentile = Number(data.percentile);
+    if (isNaN(percentile) || percentile < 0 || percentile > 100) {
+      errors.push({
+        field: "percentile",
+        message: "Percentile must be a number between 0 and 100",
       });
     }
   }
