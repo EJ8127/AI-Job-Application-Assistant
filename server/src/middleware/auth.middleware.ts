@@ -17,6 +17,12 @@ export const authMiddleware = (
   try {
     const token = req.cookies.session;
 
+    // Debug logging - remove after fixing
+    if (!token) {
+      console.log("[Auth Middleware] No session cookie. All cookies:", req.cookies);
+      console.log("[Auth Middleware] Request origin:", req.headers.origin);
+    }
+
     if (!token) {
       sendErrorResponse(res, 401, "UNAUTHORIZED", "Authentication required");
       return;

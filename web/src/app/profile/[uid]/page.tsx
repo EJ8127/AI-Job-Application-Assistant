@@ -4,38 +4,29 @@ import { SideBar } from "@/components/app-sidebar"
 import ProfileHeader from "@/components/profileHeader"
 import { Sidebar, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import ProfileContent from "@/components/ProfileContent"
 
 export default function profile() {
+  const router = useRouter();
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;
-  const [shouldRedirect, setShouldRedirect] = useState<string | null>(null);
 
   useEffect(() => {
     if (loading) return;
 
     if (!user) {
-      setShouldRedirect('/');
+      router.push('/');
       return;
     }
 
     if (user.uid !== urlUid) {
-      setShouldRedirect(`/profile/${user.uid}`);
+      router.push(`/profile/${user.uid}`);
       return;
     }
-
-    setShouldRedirect(null);
-  }, [user, loading, urlUid]);
-
-  // Handle redirect
-  useEffect(() => {
-    if (shouldRedirect) {
-      window.location.href = shouldRedirect;
-    }
-  }, [shouldRedirect]);
+  }, [user, loading, urlUid, router]);
 
   if (loading) {
     return (
@@ -45,7 +36,7 @@ export default function profile() {
     );
   }
 
-  if (!user || user.uid !== urlUid || shouldRedirect) {
+  if (!user || user.uid !== urlUid) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div>Redirecting...</div>

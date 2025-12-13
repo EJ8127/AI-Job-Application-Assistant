@@ -1,12 +1,21 @@
 'use client'
 
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { SideBar } from "@/components/app-sidebar"
 import Dashboard from "@/components/Dashboard"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
 
 export default function dashboard() {
+  const router = useRouter();
   const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/');
+    }
+  }, [user, loading, router]);
 
   if (loading) {
     return (
@@ -17,7 +26,11 @@ export default function dashboard() {
   }
 
   if (!user) {
-    window.location.href = '/';
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div>Redirecting...</div>
+      </div>
+    );
   }
 
   return (
