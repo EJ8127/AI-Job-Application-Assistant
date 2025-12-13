@@ -1397,6 +1397,12 @@ const [exportingComparison, setExportingComparison] = useState(false);
         >
           <Mail size={18} /> Interview Follow-Up
         </Button>
+        <Button
+          onClick={() => router.push(`/career-path-simulation/${user?.uid}?jobId=${selectedJob.id}`)}
+          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700"
+        >
+          <TrendingUp size={18} /> Career Path Simulation
+        </Button>
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowScheduleModal(true)}
