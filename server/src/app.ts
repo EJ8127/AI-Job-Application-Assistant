@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import path from "path";
 import routes from "./routes";
 import { initializeFirebaseAdmin } from "./config/firebase";
 import { env } from "./config/environment";
@@ -11,7 +12,10 @@ const app: Application = express();
 
 initializeFirebaseAdmin();
 
-app.use(helmet());
+// Configure helmet to allow cross-origin resource sharing for uploaded images
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
 app.use(
   cors({
     origin: env.CORS_ORIGINS,
@@ -33,6 +37,9 @@ app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// Serve static files from uploads directory
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 app.use("/api", routes);
 

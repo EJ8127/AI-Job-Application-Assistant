@@ -25,9 +25,6 @@ model UserProfile {
   willingToRelocate           Boolean?                      @default(false) @map("willing_to_relocate")
   linkedinUrl                 String?                       @map("linkedin_url") @db.VarChar(255)
   githubUrl                   String?                       @map("github_url") @db.VarChar(255)
-  githubUsername              String?                       @map("github_username") @db.VarChar(100)
-  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
-  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
   portfolioUrl                String?                       @map("portfolio_url") @db.VarChar(255)
   websiteUrl                  String?                       @map("website_url") @db.VarChar(255)
   yearsOfExperience           Decimal?                      @map("years_of_experience") @db.Decimal(4, 1)
@@ -42,6 +39,9 @@ model UserProfile {
   profileVisibility           String?                       @default("private") @map("profile_visibility") @db.VarChar(50)
   createdAt                   DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                   DateTime?                     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
+  githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
+  githubUsername              String?                       @map("github_username") @db.VarChar(100)
   certifications              Certification[]
   companyFollows              CompanyFollows[]
   education                   Education[]
@@ -67,6 +67,7 @@ model UserProfile {
   referralRequests            ReferralRequest[]
   relationship_reminders      relationship_reminders[]
   salaryOffers                SalaryOffer[]
+  scheduledApplications       ScheduledApplication[]
   sharedJobs                  SharedJobOpportunity[]
   skills                      Skill[]
   skills_gap_analysis         skills_gap_analysis[]
@@ -81,7 +82,6 @@ model UserProfile {
   assignedTasks               TeamTask[]                    @relation("TaskAssignee")
   ownedTeams                  Team[]                        @relation("TeamOwner")
   workExperiences             WorkExperience[]
-  scheduledApplications       ScheduledApplication[]
 
   @@index([userId], map: "idx_user_profiles_user_id")
   @@map("user_profiles")
@@ -165,20 +165,32 @@ model Skill {
 }
 
 model Certification {
-  id                  String      @id @default(dbgenerated("uuid_generate_v4()"))
-  userId              String      @map("user_id")
-  name                String      @db.VarChar(255)
-  issuingOrganization String      @map("issuing_organization") @db.VarChar(255)
-  issueDate           DateTime    @map("issue_date") @db.Date
-  expirationDate      DateTime?   @map("expiration_date") @db.Date
-  doesNotExpire       Boolean?    @default(false) @map("does_not_expire")
-  displayOrder        Int?        @default(0) @map("display_order")
-  createdAt           DateTime?   @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt           DateTime?   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  userProfile         UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  id                  String                        @id @default(dbgenerated("uuid_generate_v4()"))
+  userId              String                        @map("user_id")
+  name                String                        @db.VarChar(255)
+  issuingOrganization String                        @map("issuing_organization") @db.VarChar(255)
+  issueDate           DateTime                      @map("issue_date") @db.Date
+  expirationDate      DateTime?                     @map("expiration_date") @db.Date
+  doesNotExpire       Boolean?                      @default(false) @map("does_not_expire")
+  displayOrder        Int?                          @default(0) @map("display_order")
+  // New fields for skill certifications
+  category            certification_category?       @default(other)
+  customCategory      String?                       @map("custom_category") @db.VarChar(100)
+  description         String?
+  badgeImageUrl       String?                       @map("badge_image_url") @db.VarChar(500)
+  verificationUrl     String?                       @map("verification_url") @db.VarChar(500)
+  credentialId        String?                       @map("credential_id") @db.VarChar(255)
+  score               String?                       @db.VarChar(50)
+  percentile          Int?
+  skillsValidated     String[]                      @map("skills_validated")
+  isVisible           Boolean                       @default(true) @map("is_visible")
+  createdAt           DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime?                     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  userProfile         UserProfile                   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([expirationDate], map: "idx_certifications_expiration")
   @@index([userId], map: "idx_certifications_user_id")
+  @@index([category], map: "idx_certifications_category")
   @@map("certifications")
 }
 
@@ -238,10 +250,8 @@ model JobOpportunity {
   company_size                String?                       @map("company_size") @db.VarChar(50)
   posting_date                DateTime?                     @map("posting_date") @db.Date
   application_date            DateTime?                     @map("application_date") @db.Date
-  resumeId                    String?                       @map("resume_id")
   coverLetterId               String?                       @map("cover_letter_id")
-  resumeUsed                  Resume?                       @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
-  coverLetterUsed             cover_letters?                @relation("JobCoverLetter", fields: [coverLetterId], references: [id], onUpdate: NoAction)
+  resumeId                    String?                       @map("resume_id")
   applicationHistory          ApplicationHistory[]
   applicationMaterials        ApplicationMaterial[]
   cover_letters               cover_letters[]
@@ -252,18 +262,20 @@ model JobOpportunity {
   jobContacts                 JobContact[]
   job_match_analysis          job_match_analysis[]
   companyRef                  Company?                      @relation(fields: [companyId], references: [id], onUpdate: NoAction)
+  coverLetterUsed             cover_letters?                @relation("JobCoverLetter", fields: [coverLetterId], references: [id], onUpdate: NoAction)
+  resumeUsed                  Resume?                       @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
   user_profiles               UserProfile                   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
   jobSearchActivityLogs       JobSearchActivityLog[]
   networkingActivityLogs      NetworkingActivityLog[]
   reference_requests          reference_requests[]
   referralRequests            ReferralRequest[]
   salaryOffers                SalaryOffer[]
+  scheduledApplications       ScheduledApplication[]
   sharedWith                  SharedJobOpportunity[]
   skills_gap_analysis         skills_gap_analysis[]
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
   trackedEmails               TrackedEmail[]
-  scheduledApplications       ScheduledApplication[]
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -302,23 +314,23 @@ model ResumeTemplate {
 }
 
 model Resume {
-  id                          String                @id @default(dbgenerated("uuid_generate_v4()"))
-  userId                      String                @map("user_id")
-  name                        String                @db.VarChar(255)
-  templateId                  String                @map("template_id")
-  isDefault                   Boolean               @default(false) @map("is_default")
+  id                          String                   @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                      String                   @map("user_id")
+  name                        String                   @db.VarChar(255)
+  templateId                  String                   @map("template_id")
+  isDefault                   Boolean                  @default(false) @map("is_default")
   content                     Json
-  lastModified                DateTime?             @default(now()) @map("last_modified") @db.Timestamp(6)
-  createdAt                   DateTime?             @default(now()) @map("created_at") @db.Timestamp(6)
-  customization_level         String?               @default("full") @map("customization_level") @db.VarChar(20)
-  job_specific_customizations Json?                 @default("{}") @map("job_specific_customizations")
-  abTestGroup                 String?               @map("ab_test_group") @db.VarChar(50)
-  currentVersion              Int                   @default(1) @map("current_version")
-  isArchived                  Boolean               @default(false) @map("is_archived")
+  lastModified                DateTime?                @default(now()) @map("last_modified") @db.Timestamp(6)
+  createdAt                   DateTime?                @default(now()) @map("created_at") @db.Timestamp(6)
+  customization_level         String?                  @default("full") @map("customization_level") @db.VarChar(20)
+  job_specific_customizations Json?                    @default("{}") @map("job_specific_customizations")
+  abTestGroup                 String?                  @map("ab_test_group") @db.VarChar(50)
+  currentVersion              Int                      @default(1) @map("current_version")
+  isArchived                  Boolean                  @default(false) @map("is_archived")
   applicationMaterials        ApplicationMaterial[]
-  versions                    ResumeVersion[]
-  template                    ResumeTemplate        @relation(fields: [templateId], references: [id], onUpdate: NoAction)
   jobsUsedIn                  JobOpportunity[]
+  versions                    ResumeVersion[]
+  template                    ResumeTemplate           @relation(fields: [templateId], references: [id], onUpdate: NoAction)
   scheduledApplications       ScheduledApplication[]
 
   @@index([templateId], map: "idx_resumes_template_id")
@@ -363,21 +375,21 @@ model JobContact {
 }
 
 model cover_letters {
-  id                          String                  @id @default(dbgenerated("uuid_generate_v4()"))
+  id                          String                   @id @default(dbgenerated("uuid_generate_v4()"))
   user_id                     String
   job_id                      String?
-  title                       String                  @db.VarChar(255)
+  title                       String                   @db.VarChar(255)
   content                     Json
-  tone                        String?                 @db.VarChar(50)
-  culture                     String?                 @db.VarChar(50)
-  created_at                  DateTime?               @default(now()) @db.Timestamp(6)
-  updated_at                  DateTime?               @default(now()) @db.Timestamp(6)
-  customization_level         String?                 @default("full") @map("customization_level") @db.VarChar(20)
-  job_specific_customizations Json?                   @default("{}") @map("job_specific_customizations")
-  ab_test_group               String?                 @db.VarChar(50)
-  current_version             Int                     @default(1)
-  is_archived                 Boolean                 @default(false)
-  applicationMaterials        ApplicationMaterial[]   @relation("CoverLetterMaterials")
+  tone                        String?                  @db.VarChar(50)
+  culture                     String?                  @db.VarChar(50)
+  created_at                  DateTime?                @default(now()) @db.Timestamp(6)
+  updated_at                  DateTime?                @default(now()) @db.Timestamp(6)
+  customization_level         String?                  @default("full") @map("customization_level") @db.VarChar(20)
+  job_specific_customizations Json?                    @default("{}") @map("job_specific_customizations")
+  ab_test_group               String?                  @db.VarChar(50)
+  current_version             Int                      @default(1)
+  is_archived                 Boolean                  @default(false)
+  applicationMaterials        ApplicationMaterial[]    @relation("CoverLetterMaterials")
   versions                    CoverLetterVersion[]
   job_opportunity             JobOpportunity?         @relation(fields: [job_id], references: [id], onUpdate: NoAction)
   jobsUsedIn                  JobOpportunity[]        @relation("JobCoverLetter")
@@ -465,30 +477,29 @@ model interview_insights {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model job_match_analysis {
-  id                      String         @id @default(dbgenerated("uuid_generate_v4()"))
-  job_id                  String
-  user_id                 String
-  overall_match_score     Int
-  category_scores         Json
-  strengths               Json
-  gaps                    Json
-  improvement_suggestions Json
-  matched_skills          Json
-  missing_skills          Json
-  analysis_date           DateTime?      @default(now()) @db.Timestamp(6)
-  created_at              DateTime?      @default(now()) @db.Timestamp(6)
-  updated_at              DateTime?      @default(now()) @db.Timestamp(6)
-  weights_used            Json?
-  // Application Quality Score Fields
-  application_quality_score       Int?
-  resume_quality_metrics          Json?
-  cover_letter_quality_metrics    Json?
+  id                              String         @id @default(dbgenerated("uuid_generate_v4()"))
+  job_id                          String
+  user_id                         String
+  overall_match_score             Int
+  category_scores                 Json
+  strengths                       Json
+  gaps                            Json
+  improvement_suggestions         Json
+  matched_skills                  Json
+  missing_skills                  Json
+  analysis_date                   DateTime?      @default(now()) @db.Timestamp(6)
+  created_at                      DateTime?      @default(now()) @db.Timestamp(6)
+  updated_at                      DateTime?      @default(now()) @db.Timestamp(6)
+  weights_used                    Json?
   alignment_metrics               Json?
-  quality_improvement_suggestions Json?
-  quality_flags                   Json?
+  application_quality_score       Int?
   comparison_stats                Json?
-  job_opportunity         JobOpportunity @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user_profiles           UserProfile    @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  cover_letter_quality_metrics    Json?
+  quality_flags                   Json?
+  quality_improvement_suggestions Json?
+  resume_quality_metrics          Json?
+  job_opportunity                 JobOpportunity @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user_profiles                   UserProfile    @relation(fields: [user_id], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([analysis_date], map: "idx_job_match_analysis_date")
   @@index([job_id], map: "idx_job_match_analysis_job_id")
@@ -1638,6 +1649,34 @@ model TrackedEmail {
   @@map("tracked_emails")
 }
 
+model ScheduledApplication {
+  id                        String                       @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                    String                       @map("user_id")
+  jobId                     String                       @map("job_id")
+  resumeId                  String?                      @map("resume_id")
+  coverLetterId             String?                      @map("cover_letter_id")
+  scheduledTime             DateTime                     @map("scheduled_time") @db.Timestamp(6)
+  status                    scheduled_application_status @default(pending)
+  lastQualityScore          Int?                         @map("last_quality_score")
+  lastQualityCheckAt        DateTime?                    @map("last_quality_check_at") @db.Timestamp(6)
+  submittedAt               DateTime?                    @map("submitted_at") @db.Timestamp(6)
+  failureReason             String?                      @map("failure_reason")
+  notes                     String?
+  createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                 DateTime                     @updatedAt @map("updated_at") @db.Timestamp(6)
+  user                      UserProfile                  @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  job                       JobOpportunity               @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  resume                    Resume?                      @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
+  coverLetter               cover_letters?               @relation(fields: [coverLetterId], references: [id], onUpdate: NoAction)
+
+  @@index([userId], map: "idx_scheduled_applications_user_id")
+  @@index([jobId], map: "idx_scheduled_applications_job_id")
+  @@index([scheduledTime], map: "idx_scheduled_applications_scheduled_time")
+  @@index([status], map: "idx_scheduled_applications_status")
+  @@index([userId, status, scheduledTime], map: "idx_scheduled_applications_user_status_time")
+  @@map("scheduled_applications")
+}
+
 enum application_status {
   interested
   applied
@@ -1800,30 +1839,14 @@ enum scheduled_application_status {
   cancelled
 }
 
-model ScheduledApplication {
-  id                        String                       @id @default(dbgenerated("uuid_generate_v4()"))
-  userId                    String                       @map("user_id")
-  jobId                     String                       @map("job_id")
-  resumeId                  String?                      @map("resume_id")
-  coverLetterId             String?                      @map("cover_letter_id")
-  scheduledTime             DateTime                     @map("scheduled_time") @db.Timestamp(6)
-  status                    scheduled_application_status @default(pending)
-  lastQualityScore          Int?                         @map("last_quality_score")
-  lastQualityCheckAt        DateTime?                    @map("last_quality_check_at") @db.Timestamp(6)
-  submittedAt               DateTime?                    @map("submitted_at") @db.Timestamp(6)
-  failureReason             String?                      @map("failure_reason")
-  notes                     String?
-  createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt                 DateTime                     @updatedAt @map("updated_at") @db.Timestamp(6)
-  user                      UserProfile                  @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
-  job                       JobOpportunity               @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  resume                    Resume?                      @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
-  coverLetter               cover_letters?               @relation(fields: [coverLetterId], references: [id], onUpdate: NoAction)
-
-  @@index([userId], map: "idx_scheduled_applications_user_id")
-  @@index([jobId], map: "idx_scheduled_applications_job_id")
-  @@index([scheduledTime], map: "idx_scheduled_applications_scheduled_time")
-  @@index([status], map: "idx_scheduled_applications_status")
-  @@index([userId, status, scheduledTime], map: "idx_scheduled_applications_user_status_time")
-  @@map("scheduled_applications")
+enum certification_category {
+  coding
+  cloud
+  data
+  design
+  business
+  security
+  devops
+  other
 }
+

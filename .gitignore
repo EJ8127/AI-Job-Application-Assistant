@@ -41,3 +41,8 @@ migrations
 
 # Project requirements
 sprint1req.txt
+
+# Uploaded files (keep directory structure with .gitkeep)
+server/uploads/*
+!server/uploads/.gitkeep
+!server/uploads/badges/.gitkeep
