@@ -128,7 +128,9 @@ export const gmailApi = {
   },
 
   connect: (): void => {
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/auth/gmail`;
+    // NEXT_PUBLIC_API_URL already includes /api, so we use it directly
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+    window.location.href = `${apiUrl}/auth/gmail`;
   },
 
   disconnect: async (): Promise<void> => {

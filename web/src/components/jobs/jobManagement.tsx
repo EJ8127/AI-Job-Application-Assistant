@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, X, MapPin, Building2, DollarSign, Calendar, ExternalLink, Briefcase, AlertTriangle, Edit2, Save, ArrowLeft, ArrowUp, ArrowDown, User, Phone, Mail, Clock, FileText, Loader2, AlertCircle, SlidersHorizontal, RefreshCw, Download, BarChart2, Bell, ChevronDown, ChevronUp, TrendingUp, Info } from 'lucide-react';
+import { Plus, X, MapPin, Building2, DollarSign, Calendar, ExternalLink, Briefcase, AlertTriangle, Edit2, Save, ArrowLeft, ArrowUp, ArrowDown, User, Phone, Mail, Clock, FileText, Loader2, AlertCircle, SlidersHorizontal, RefreshCw, Download, BarChart2, Bell, ChevronDown, ChevronUp, TrendingUp, Info, Map } from 'lucide-react';
 import JobNotesCard from './jobNotesCard';
 import SearchBox, {JobFilters} from './SearchBox';
 import JobCard from './jobCard';
@@ -79,6 +79,20 @@ import { CompanyNewsArticle } from './CompanyNewsFeed';
 import InterviewFollowUp from './intervewFollowUp';
 import JobEmailsCard from './JobEmailsCard';
 import ScheduleSubmissionModal from './ScheduleSubmissionModal';
+import dynamic from 'next/dynamic';
+
+// Dynamic import for JobLocationMap to avoid SSR issues with Leaflet
+const JobLocationMap = dynamic(() => import('./JobLocationMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[500px] flex items-center justify-center bg-gray-100 rounded-lg">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3bafba] mx-auto mb-4"></div>
+        <p className="text-gray-600">Loading map...</p>
+      </div>
+    </div>
+  ),
+});
 
 
 
@@ -228,6 +242,13 @@ export default function JobOpportunitiesManager() {
     resumeId: '', coverLetterId: ''
   });
 
+  // Derive locationType from jobType: Remote -> remote, Hybrid -> hybrid, anything else -> on_site
+  const getLocationType = (jobType: string): string => {
+    if (jobType === 'Remote') return 'remote';
+    if (jobType === 'Hybrid') return 'hybrid';
+    return 'on_site';
+  };
+
   // Resume and cover letter state for A/B testing integration
   const [resumes, setResumes] = useState<any[]>([]);
   const [coverLetters, setCoverLetters] = useState<any[]>([]);
@@ -299,6 +320,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
 
   // Accordion state
   const [jobsAccordionOpen, setJobsAccordionOpen] = useState(true);
+  const [jobMapAccordionOpen, setJobMapAccordionOpen] = useState(false);
   const [skillsGapAccordionOpen, setSkillsGapAccordionOpen] = useState(false);
   const [navigatingToCoverLetter, setNavigatingToCoverLetter] = useState(false);
 
@@ -595,6 +617,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
         description: formData.description || undefined,
         industry: formData.industry,
         jobType: formData.jobType,
+        locationType: getLocationType(formData.jobType),
         personalNotes: formData.personalNotes || undefined,
         salaryNegotiationNotes: formData.salaryNegotiationNotes || undefined,
         interviewNotes: formData.interviewNotes || undefined,
@@ -1049,10 +1072,10 @@ const [exportingComparison, setExportingComparison] = useState(false);
     setSelectedJobId(job.id);
     const jobAny = job as any;
     setFormData({
-      title: job.title, company: job.company, location: job.location,
-      salaryMin: job.salaryMin, salaryMax: job.salaryMax, postingUrl: job.postingUrl,
-      deadline: job.deadline ? job.deadline.split('T')[0] : '', description: job.description, industry: job.industry,
-      jobType: job.jobType, personalNotes: job.personalNotes || '',
+      title: job.title || '', company: job.company || '', location: job.location || '',
+      salaryMin: job.salaryMin || '', salaryMax: job.salaryMax || '', postingUrl: job.postingUrl || '',
+      deadline: job.deadline ? job.deadline.split('T')[0] : '', description: job.description || '', industry: job.industry || 'Technology',
+      jobType: job.jobType || 'Full-time', personalNotes: job.personalNotes || '',
       salaryNegotiationNotes: job.salaryNegotiationNotes || '',
       interviewNotes: job.interviewNotes || '',
       applicationSource: jobAny.application_source || '',
@@ -1149,6 +1172,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
         description: formData.description,
         industry: formData.industry,
         jobType: formData.jobType,
+        locationType: getLocationType(formData.jobType),
         personalNotes: formData.personalNotes,
         salaryNegotiationNotes: formData.salaryNegotiationNotes,
         interviewNotes: formData.interviewNotes,
@@ -2199,6 +2223,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
                     className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                     {JOB_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
                   </select>
+                  <p className="text-xs text-gray-500 mt-1">Selecting Remote or Hybrid will set location type for map filtering</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Application Source</label>
@@ -2534,6 +2559,7 @@ const [exportingComparison, setExportingComparison] = useState(false);
                     className="w-full h-10 px-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                     {JOB_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
                   </select>
+                  <p className="text-xs text-gray-500 mt-1">Selecting Remote or Hybrid will set location type for map filtering</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Resume Used</label>
@@ -2641,10 +2667,50 @@ const [exportingComparison, setExportingComparison] = useState(false);
         )}
       </Card>
 
+      {/* Job Map Accordion */}
+      {jobs.length > 0 && (
+        <Card>
+          <CardHeader
+            className="cursor-pointer hover:bg-gray-50 transition-colors"
+            onClick={() => setJobMapAccordionOpen(!jobMapAccordionOpen)}
+          >
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Map size={20} />
+                Job Location Map
+                <Badge variant="secondary" className="ml-2">
+                  {filteredJobs.filter(j => j.location).length} with locations
+                </Badge>
+              </CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setJobMapAccordionOpen(!jobMapAccordionOpen);
+                }}
+              >
+                {jobMapAccordionOpen ? (
+                  <ChevronUp size={20} />
+                ) : (
+                  <ChevronDown size={20} />
+                )}
+              </Button>
+            </div>
+          </CardHeader>
+          {jobMapAccordionOpen && (
+            <CardContent>
+              <JobLocationMap />
+            </CardContent>
+          )}
+        </Card>
+      )}
+
       {/* Skills Gap Trends Accordion */}
       {jobs.length > 0 && (
         <Card>
-          <CardHeader 
+          <CardHeader
             className="cursor-pointer hover:bg-gray-50 transition-colors"
             onClick={() => setSkillsGapAccordionOpen(!skillsGapAccordionOpen)}
           >

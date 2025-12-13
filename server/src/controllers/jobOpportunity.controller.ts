@@ -307,9 +307,17 @@ export const updateJobOpportunity = async (
       return;
     }
 
+    // If location changed, clear the geocoded coordinates so it can be re-geocoded
+    const updateData = { ...req.body };
+    if (req.body.location && req.body.location !== existingJob.location) {
+      updateData.locationLatitude = null;
+      updateData.locationLongitude = null;
+      updateData.locationTimezone = null;
+    }
+
     const jobOpportunity = await prisma.jobOpportunity.update({
       where: { id },
-      data: req.body,
+      data: updateData,
     });
 
     // If resume/cover letter was added/changed, link to A/B test
