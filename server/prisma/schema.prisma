@@ -42,11 +42,11 @@ model UserProfile {
   githubAccessToken           String?                       @map("github_access_token") @db.VarChar(500)
   githubConnectedAt           DateTime?                     @map("github_connected_at") @db.Timestamp(6)
   githubUsername              String?                       @map("github_username") @db.VarChar(100)
-  home_latitude               Decimal?                      @db.Decimal(10, 8)
-  home_longitude              Decimal?                      @db.Decimal(11, 8)
-  home_timezone               String?                       @db.VarChar(50)
-  max_commute_distance_km     Decimal?                      @db.Decimal(6, 2)
-  max_commute_minutes         Int?
+  homeLatitude                Decimal?                      @map("home_latitude") @db.Decimal(10, 8)
+  homeLongitude               Decimal?                      @map("home_longitude") @db.Decimal(11, 8)
+  homeTimezone                String?                       @map("home_timezone") @db.VarChar(50)
+  maxCommuteDistanceKm        Decimal?                      @map("max_commute_distance_km") @db.Decimal(6, 2)
+  maxCommuteMinutes           Int?                          @map("max_commute_minutes")
   careerPathSimulations       CareerPathSimulation[]
   certifications              Certification[]
   companyFollows              CompanyFollows[]
@@ -257,12 +257,12 @@ model JobOpportunity {
   application_date            DateTime?                     @map("application_date") @db.Date
   coverLetterId               String?                       @map("cover_letter_id")
   resumeId                    String?                       @map("resume_id")
-  commute_distance_km         Decimal?                      @db.Decimal(8, 2)
-  commute_time_minutes        Int?
-  location_latitude           Decimal?                      @db.Decimal(10, 8)
-  location_longitude          Decimal?                      @db.Decimal(11, 8)
-  location_timezone           String?                       @db.VarChar(50)
-  location_type               String?                       @db.VarChar(20)
+  commuteDistanceKm           Decimal?                      @map("commute_distance_km") @db.Decimal(8, 2)
+  commuteTimeMinutes          Int?                          @map("commute_time_minutes")
+  locationLatitude            Decimal?                      @map("location_latitude") @db.Decimal(10, 8)
+  locationLongitude           Decimal?                      @map("location_longitude") @db.Decimal(11, 8)
+  locationTimezone            String?                       @map("location_timezone") @db.VarChar(50)
+  locationType                String?                       @map("location_type") @db.VarChar(20)
   applicationHistory          ApplicationHistory[]
   applicationMaterials        ApplicationMaterial[]
   careerPathSimulations       CareerPathSimulation[]
@@ -1714,28 +1714,29 @@ model ScheduledApplication {
   @@map("scheduled_applications")
 }
 
-model geocoding_cache {
-  id               String    @id @default(dbgenerated("uuid_generate_v4()"))
-  location_query   String    @unique @db.VarChar(500)
-  normalized_query String    @db.VarChar(500)
-  latitude         Decimal   @db.Decimal(10, 8)
-  longitude        Decimal   @db.Decimal(11, 8)
-  display_name     String?   @db.VarChar(500)
-  city             String?   @db.VarChar(100)
-  state            String?   @db.VarChar(100)
-  country          String?   @db.VarChar(100)
-  country_code     String?   @db.VarChar(10)
-  timezone         String?   @db.VarChar(50)
-  confidence       Decimal?  @db.Decimal(5, 4)
-  source           String    @default("nominatim") @db.VarChar(50)
-  created_at       DateTime  @default(now()) @db.Timestamp(6)
-  updated_at       DateTime  @default(now()) @db.Timestamp(6)
-  expires_at       DateTime? @db.Timestamp(6)
-  hit_count        Int       @default(1)
+model GeocodingCache {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()"))
+  locationQuery   String    @unique @map("location_query") @db.VarChar(500)
+  normalizedQuery String    @map("normalized_query") @db.VarChar(500)
+  latitude        Decimal   @db.Decimal(10, 8)
+  longitude       Decimal   @db.Decimal(11, 8)
+  displayName     String?   @map("display_name") @db.VarChar(500)
+  city            String?   @db.VarChar(100)
+  state           String?   @db.VarChar(100)
+  country         String?   @db.VarChar(100)
+  countryCode     String?   @map("country_code") @db.VarChar(10)
+  timezone        String?   @db.VarChar(50)
+  confidence      Decimal?  @db.Decimal(5, 4)
+  source          String    @default("nominatim") @db.VarChar(50)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  expiresAt       DateTime? @map("expires_at") @db.Timestamp(6)
+  hitCount        Int       @default(1) @map("hit_count")
 
   @@index([latitude, longitude], map: "idx_geocoding_cache_coordinates")
-  @@index([expires_at], map: "idx_geocoding_cache_expires")
-  @@index([normalized_query], map: "idx_geocoding_cache_normalized_query")
+  @@index([expiresAt], map: "idx_geocoding_cache_expires")
+  @@index([normalizedQuery], map: "idx_geocoding_cache_normalized_query")
+  @@map("geocoding_cache")
 }
 
 enum application_status {
