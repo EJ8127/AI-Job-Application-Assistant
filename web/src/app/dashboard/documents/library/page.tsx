@@ -22,6 +22,10 @@ import {
   MoreVertical,
   Calendar,
   Tag,
+  MessageSquare,
+  Star,
+  Briefcase,
+  Building2,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -39,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { resumeApi } from "@/lib/resume.api";
 import { getCoverLettersByUserId } from "@/lib/coverLetter.api";
+import { getInterviewPracticeHistory } from "@/lib/jobs.api";
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -71,16 +76,34 @@ interface CoverLetter {
   };
 }
 
+interface InterviewResponse {
+  id: string;
+  question: string;
+  response: string;
+  questionCategory: string;
+  jobTitle?: string;
+  companyName?: string;
+  score: number;
+  strengths: string[];
+  improvements: string[];
+  starFrameworkUsed: boolean;
+  detailedFeedback?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export default function DocumentLibraryPage() {
   const { user } = useAuth();
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([]);
+  const [interviewResponses, setInterviewResponses] = useState<InterviewResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<"all" | "active" | "archived">(
     "all"
   );
   const [sortBy, setSortBy] = useState<"date" | "name">("date");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
   useEffect(() => {
     if (user) {
@@ -113,6 +136,16 @@ export default function DocumentLibraryPage() {
         }
         // API returns { success: true, data: [...] }
         setCoverLetters(Array.isArray(coverLetterData) ? coverLetterData : []);
+
+        // Fetch interview responses
+        try {
+          const interviewData = await getInterviewPracticeHistory(undefined, 100);
+          if (interviewData?.practices && Array.isArray(interviewData.practices)) {
+            setInterviewResponses(interviewData.practices);
+          }
+        } catch (err) {
+          console.error("Error fetching interview responses:", err);
+        }
       }
     } catch (error) {
       console.error("Error fetching documents:", error);
@@ -207,10 +240,31 @@ export default function DocumentLibraryPage() {
   const filteredResumes = filterAndSortDocuments(resumes);
   const filteredCoverLetters = filterAndSortDocuments(coverLetters);
 
-  const totalDocuments = resumes.length + coverLetters.length;
+  // Filter interview responses
+  const filteredInterviewResponses = interviewResponses
+    .filter((ir) => {
+      const matchesSearch =
+        ir.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ir.response.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (ir.jobTitle?.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (ir.companyName?.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      const matchesCategory = categoryFilter === "all" || ir.questionCategory === categoryFilter;
+
+      return matchesSearch && matchesCategory;
+    })
+    .sort((a, b) => {
+      if (sortBy === "name") {
+        return a.question.localeCompare(b.question);
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+  const totalDocuments = resumes.length + coverLetters.length + interviewResponses.length;
   const activeDocuments =
     resumes.filter((r) => !r.isArchived).length +
-    coverLetters.filter((c) => !c.is_archived).length;
+    coverLetters.filter((c) => !c.is_archived).length +
+    interviewResponses.length;
   const archivedDocuments =
     resumes.filter((r) => r.isArchived).length +
     coverLetters.filter((c) => c.is_archived).length;
@@ -334,6 +388,9 @@ export default function DocumentLibraryPage() {
           </TabsTrigger>
           <TabsTrigger value="cover-letters">
             Cover Letters ({filteredCoverLetters.length})
+          </TabsTrigger>
+          <TabsTrigger value="interview-responses">
+            Interview Responses ({filteredInterviewResponses.length})
           </TabsTrigger>
         </TabsList>
 
@@ -460,6 +517,53 @@ export default function DocumentLibraryPage() {
                   onArchive={() => handleArchiveCoverLetter(cl.id)}
                   onUnarchive={() => handleUnarchiveCoverLetter(cl.id)}
                 />
+              ))
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="interview-responses" className="mt-6">
+          {/* Category filter for interview responses */}
+          <div className="mb-4">
+            <Select
+              value={categoryFilter}
+              onValueChange={setCategoryFilter}
+            >
+              <SelectTrigger className="w-[200px]">
+                <SelectValue placeholder="Filter by category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="behavioral">Behavioral</SelectItem>
+                <SelectItem value="technical">Technical</SelectItem>
+                <SelectItem value="situational">Situational</SelectItem>
+                <SelectItem value="cultural">Cultural Fit</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-4">
+            {filteredInterviewResponses.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900">
+                    No interview responses found
+                  </h3>
+                  <p className="text-gray-500 mt-1">
+                    <Link
+                      href="/interview-practice"
+                      className="text-blue-600 hover:underline"
+                    >
+                      Practice interview questions
+                    </Link>{" "}
+                    to build your response library
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              filteredInterviewResponses.map((ir) => (
+                <InterviewResponseCard key={ir.id} response={ir} />
               ))
             )}
           </div>
@@ -620,6 +724,141 @@ function DocumentCard({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Interview Response Card Component
+function InterviewResponseCard({ response }: { response: InterviewResponse }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const getCategoryColor = (category: string) => {
+    switch (category) {
+      case "behavioral":
+        return "bg-blue-100 text-blue-800";
+      case "technical":
+        return "bg-purple-100 text-purple-800";
+      case "situational":
+        return "bg-orange-100 text-orange-800";
+      case "cultural":
+        return "bg-green-100 text-green-800";
+      default:
+        return "bg-gray-100 text-gray-800";
+    }
+  };
+
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return "text-green-600";
+    if (score >= 60) return "text-yellow-600";
+    return "text-red-600";
+  };
+
+  return (
+    <Card className="transition-all hover:shadow-md">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between">
+          <div className="flex items-start gap-4 flex-1">
+            <div className="p-2 rounded-lg bg-cyan-100">
+              <MessageSquare className="h-5 w-5 text-cyan-600" />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-medium text-gray-900 line-clamp-1">
+                  {response.question.length > 80
+                    ? response.question.substring(0, 80) + "..."
+                    : response.question}
+                </h3>
+                <Badge className={getCategoryColor(response.questionCategory)}>
+                  {response.questionCategory}
+                </Badge>
+                {response.starFrameworkUsed && (
+                  <Badge variant="outline" className="text-xs">
+                    STAR
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-3 mt-1 text-sm text-gray-500">
+                <span className={`flex items-center gap-1 font-medium ${getScoreColor(response.score)}`}>
+                  <Star className="h-3 w-3" />
+                  Score: {response.score}/100
+                </span>
+                {response.jobTitle && (
+                  <span className="flex items-center gap-1">
+                    <Briefcase className="h-3 w-3" />
+                    {response.jobTitle}
+                  </span>
+                )}
+                {response.companyName && (
+                  <span className="flex items-center gap-1">
+                    <Building2 className="h-3 w-3" />
+                    {response.companyName}
+                  </span>
+                )}
+                <span className="flex items-center gap-1">
+                  <Calendar className="h-3 w-3" />
+                  {format(new Date(response.createdAt), "MMM d, yyyy")}
+                </span>
+              </div>
+
+              {/* Expandable content */}
+              {expanded && (
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-700 mb-1">Your Response:</h4>
+                    <p className="text-sm text-gray-600 whitespace-pre-wrap bg-gray-50 p-3 rounded-lg">
+                      {response.response}
+                    </p>
+                  </div>
+
+                  {response.strengths && response.strengths.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium text-green-700 mb-1">Strengths:</h4>
+                      <ul className="text-sm text-gray-600 list-disc list-inside">
+                        {response.strengths.map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {response.improvements && response.improvements.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium text-orange-700 mb-1">Areas for Improvement:</h4>
+                      <ul className="text-sm text-gray-600 list-disc list-inside">
+                        {response.improvements.map((imp, i) => (
+                          <li key={i}>{imp}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {response.detailedFeedback && (
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-700 mb-1">Detailed Feedback:</h4>
+                      <p className="text-sm text-gray-600">{response.detailedFeedback}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setExpanded(!expanded)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Link href="/interview-practice">
+              <Button variant="ghost" size="sm">
+                <Edit className="h-4 w-4" />
+              </Button>
+            </Link>
           </div>
         </div>
       </CardContent>
