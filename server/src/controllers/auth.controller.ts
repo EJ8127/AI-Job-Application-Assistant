@@ -446,6 +446,12 @@ export const linkedinCallback = async (
       // Non-critical, continue anyway
     }
 
+    // Set session cookie directly here (first-party context) before redirecting
+    const sessionToken = createSessionToken(uid);
+    console.log("[LinkedIn Callback] Setting session cookie for user:", uid);
+    setSessionCookie(res, sessionToken);
+    console.log("[LinkedIn Callback] Session cookie set, redirecting to:", `${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`);
+
     res.redirect(`${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`);
   } catch (error) {
     console.error("[LinkedIn Callback Error]", error);
