@@ -1177,12 +1177,12 @@ model InterviewResponsePractice {
   timeLimitMinutes      Int?               @map("time_limit_minutes")
   timeTakenSeconds      Int?               @map("time_taken_seconds")
   completedWithinTime   Boolean?           @map("completed_within_time")
-  skillsTags            Json               @default("[]") @map("skills_tags")
-  experiencesTags       Json               @default("[]") @map("experiences_tags")
-  outcome               String?            @map("outcome") @db.VarChar(50) // 'offer', 'next_round', 'rejected', 'pending', null
-  versionHistory        Json               @default("[]") @map("version_history") // Array of {response, updatedAt, score}
-  isArchived            Boolean            @default(false) @map("is_archived")
-  isFavorite            Boolean            @default(false) @map("is_favorite")
+  experiencesTags      Json               @default("[]")
+  isArchived           Boolean            @default(false)
+  isFavorite           Boolean            @default(false)
+  outcome               String?            @db.VarChar(50)
+  skillsTags           Json               @default("[]")
+  versionHistory       Json               @default("[]")
   practiceSession       practice_sessions? @relation(fields: [practiceSessionId], references: [id], onUpdate: NoAction)
   userProfile           UserProfile        @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 
