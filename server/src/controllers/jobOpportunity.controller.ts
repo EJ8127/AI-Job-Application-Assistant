@@ -156,8 +156,41 @@ export const createJobOpportunity = async (
       return;
     }
 
+    // Auto-set version labels from resume/cover letter names if not explicitly provided
+    const jobData: any = { ...req.body, userId };
+    
+    if (req.body.resumeId && !req.body.resume_version_label) {
+      try {
+        const resume = await prisma.resume.findUnique({
+          where: { id: req.body.resumeId },
+          select: { name: true },
+        });
+        if (resume) {
+          jobData.resume_version_label = resume.name;
+        }
+      } catch (error) {
+        console.error("Error fetching resume for version label:", error);
+        // Continue without setting label if resume fetch fails
+      }
+    }
+
+    if (req.body.coverLetterId && !req.body.cover_letter_version_label) {
+      try {
+        const coverLetter = await prisma.cover_letters.findUnique({
+          where: { id: req.body.coverLetterId },
+          select: { title: true },
+        });
+        if (coverLetter) {
+          jobData.cover_letter_version_label = coverLetter.title;
+        }
+      } catch (error) {
+        console.error("Error fetching cover letter for version label:", error);
+        // Continue without setting label if cover letter fetch fails
+      }
+    }
+
     const jobOpportunity = await prisma.jobOpportunity.create({
-      data: { ...req.body, userId },
+      data: jobData,
     });
 
     // UC-063: Company research is automatically triggered by the frontend
@@ -308,11 +341,66 @@ export const updateJobOpportunity = async (
     }
 
     // If location changed, clear the geocoded coordinates so it can be re-geocoded
-    const updateData = { ...req.body };
+    const updateData: any = { ...req.body };
     if (req.body.location && req.body.location !== existingJob.location) {
       updateData.locationLatitude = null;
       updateData.locationLongitude = null;
       updateData.locationTimezone = null;
+    }
+
+    // Auto-set version labels from resume/cover letter names if resumeId/coverLetterId changed
+    if (req.body.resumeId && req.body.resumeId !== existingJob.resumeId && !req.body.resume_version_label) {
+      try {
+        const resume = await prisma.resume.findUnique({
+          where: { id: req.body.resumeId },
+          select: { name: true },
+        });
+        if (resume) {
+          updateData.resume_version_label = resume.name;
+        }
+      } catch (error) {
+        console.error("Error fetching resume for version label:", error);
+      }
+    }
+
+    if (req.body.coverLetterId && req.body.coverLetterId !== existingJob.coverLetterId && !req.body.cover_letter_version_label) {
+      try {
+        const coverLetter = await prisma.cover_letters.findUnique({
+          where: { id: req.body.coverLetterId },
+          select: { title: true },
+        });
+        if (coverLetter) {
+          updateData.cover_letter_version_label = coverLetter.title;
+        }
+      } catch (error) {
+        console.error("Error fetching cover letter for version label:", error);
+      }
+    }
+
+    // Auto-calculate days_to_first_response if first_response_date is set
+    if (req.body.first_response_date && !req.body.days_to_first_response) {
+      const applicationDate =
+        existingJob.application_date ||
+        (existingJob.application_timestamp
+          ? new Date(existingJob.application_timestamp)
+          : null);
+
+      if (applicationDate) {
+        const responseDate = new Date(req.body.first_response_date);
+        const diffTime =
+          responseDate.getTime() - new Date(applicationDate).getTime();
+        const daysToResponse = Math.floor(
+          diffTime / (1000 * 60 * 60 * 24)
+        );
+        if (daysToResponse >= 0) {
+          updateData.days_to_first_response = daysToResponse;
+        }
+      }
+    }
+
+    // Set outcome_marked_at if application_outcome is being set
+    if (req.body.application_outcome && !req.body.outcome_marked_at) {
+      updateData.outcome_marked_at = new Date();
     }
 
     const jobOpportunity = await prisma.jobOpportunity.update({
