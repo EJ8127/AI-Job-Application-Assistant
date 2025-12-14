@@ -5590,6 +5590,435 @@ export const saveInterviewPractice = async (
 };
 
 /**
+ * Update an interview response practice (with version history)
+ * PUT /api/ai/interview-practice/:id
+ */
+export const updateInterviewPractice = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params;
+    const { response, skillsTags, experiencesTags, outcome, isFavorite } = req.body;
+
+    // First verify the practice belongs to the user
+    const existingPractice = await prisma.interviewResponsePractice.findFirst({
+      where: { id, userId },
+    });
+
+    if (!existingPractice) {
+      sendErrorResponse(
+        res,
+        404,
+        "NOT_FOUND",
+        "Interview practice not found"
+      );
+      return;
+    }
+
+    const updateData: any = {
+      updatedAt: new Date(),
+    };
+
+    // If response is being updated, save to version history and re-analyze with AI
+    if (response && response !== existingPractice.response) {
+      const currentHistory = (existingPractice.versionHistory as any[]) || [];
+      const newHistoryEntry = {
+        response: existingPractice.response,
+        score: existingPractice.score,
+        updatedAt: existingPractice.updatedAt,
+      };
+      updateData.response = response;
+      updateData.versionHistory = [...currentHistory, newHistoryEntry];
+
+      // Re-analyze the updated response with AI to get new score and feedback
+      try {
+        const analysisResult = await aiService.analyzeInterviewResponse({
+          question: existingPractice.question,
+          questionCategory: existingPractice.questionCategory,
+          response: response,
+          jobTitle: existingPractice.jobTitle || undefined,
+          companyName: existingPractice.companyName || undefined,
+        });
+
+        // Update with new AI analysis
+        updateData.score = analysisResult.score;
+        updateData.strengths = analysisResult.strengths;
+        updateData.improvements = analysisResult.improvements;
+        updateData.detailedFeedback = analysisResult.detailedFeedback;
+        updateData.starFrameworkUsed = analysisResult.starFrameworkUsed;
+      } catch (aiError) {
+        console.error("[AI Re-analysis Error]", aiError);
+        // Continue with update even if AI analysis fails
+      }
+    }
+
+    // Update optional fields if provided
+    if (skillsTags !== undefined) updateData.skillsTags = skillsTags;
+    if (experiencesTags !== undefined) updateData.experiencesTags = experiencesTags;
+    if (outcome !== undefined) updateData.outcome = outcome;
+    if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
+
+    const updatedPractice = await prisma.interviewResponsePractice.update({
+      where: { id },
+      data: updateData,
+    });
+
+    res.status(200).json({ success: true, data: updatedPractice });
+  } catch (error) {
+    console.error("[Update Interview Practice Error]", error);
+    sendErrorResponse(
+      res,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to update interview practice"
+    );
+  }
+};
+
+/**
+ * Delete an interview response practice
+ * DELETE /api/ai/interview-practice/:id
+ */
+export const deleteInterviewPractice = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params;
+
+    const existingPractice = await prisma.interviewResponsePractice.findFirst({
+      where: { id, userId },
+    });
+
+    if (!existingPractice) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "Interview practice not found");
+      return;
+    }
+
+    await prisma.interviewResponsePractice.delete({
+      where: { id },
+    });
+
+    res.status(200).json({ success: true, message: "Interview practice deleted" });
+  } catch (error) {
+    console.error("[Delete Interview Practice Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to delete interview practice");
+  }
+};
+
+/**
+ * Get gaps analysis - identify question types user hasn't prepared
+ * GET /api/ai/interview-practice/gaps
+ */
+export const getInterviewPracticeGaps = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+
+    // Get counts per category
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where: { userId, isArchived: false },
+      select: { questionCategory: true, score: true },
+    });
+
+    const allCategories = ['behavioral', 'technical', 'situational', 'cultural'];
+    const categoryCounts: Record<string, { count: number; avgScore: number; scores: number[] }> = {};
+
+    allCategories.forEach(cat => {
+      categoryCounts[cat] = { count: 0, avgScore: 0, scores: [] };
+    });
+
+    practices.forEach(p => {
+      const cat = p.questionCategory;
+      if (categoryCounts[cat]) {
+        categoryCounts[cat].count++;
+        categoryCounts[cat].scores.push(p.score);
+      }
+    });
+
+    // Calculate averages and identify gaps
+    const gaps: { category: string; count: number; avgScore: number; recommendation: string }[] = [];
+
+    allCategories.forEach(cat => {
+      const data = categoryCounts[cat];
+      data.avgScore = data.scores.length > 0
+        ? Math.round(data.scores.reduce((a, b) => a + b, 0) / data.scores.length)
+        : 0;
+
+      let recommendation = '';
+      if (data.count === 0) {
+        recommendation = `You haven't practiced any ${cat} questions yet. Start building your library!`;
+      } else if (data.count < 3) {
+        recommendation = `You only have ${data.count} ${cat} response(s). Add more variety.`;
+      } else if (data.avgScore < 60) {
+        recommendation = `Your ${cat} responses average ${data.avgScore}%. Focus on improving these.`;
+      }
+
+      gaps.push({
+        category: cat,
+        count: data.count,
+        avgScore: data.avgScore,
+        recommendation,
+      });
+    });
+
+    // Sort by priority (lowest count first, then lowest score)
+    gaps.sort((a, b) => {
+      if (a.count === 0 && b.count > 0) return -1;
+      if (b.count === 0 && a.count > 0) return 1;
+      if (a.count < 3 && b.count >= 3) return -1;
+      if (b.count < 3 && a.count >= 3) return 1;
+      return a.avgScore - b.avgScore;
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        gaps,
+        totalResponses: practices.length,
+        categoryCounts,
+      },
+    });
+  } catch (error) {
+    console.error("[Get Interview Practice Gaps Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to get gaps analysis");
+  }
+};
+
+/**
+ * Suggest best responses for a job based on requirements
+ * POST /api/ai/interview-practice/suggest
+ */
+export const suggestBestResponses = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { jobTitle, companyName, requiredSkills } = req.body;
+
+    // Get all user's responses with good scores
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where: {
+        userId,
+        isArchived: false,
+        score: { gte: 60 },
+      },
+      orderBy: { score: 'desc' },
+    });
+
+    // Group by category and filter by relevance
+    const suggestions: Record<string, any[]> = {
+      behavioral: [],
+      technical: [],
+      situational: [],
+      cultural: [],
+    };
+
+    practices.forEach(p => {
+      const cat = p.questionCategory;
+      if (suggestions[cat] && suggestions[cat].length < 3) {
+        // Prioritize responses from same company or matching skills
+        const relevanceScore = calculateRelevance(p, jobTitle, companyName, requiredSkills || []);
+        suggestions[cat].push({
+          ...p,
+          relevanceScore,
+        });
+      }
+    });
+
+    // Sort each category by relevance
+    Object.keys(suggestions).forEach(cat => {
+      suggestions[cat].sort((a, b) => b.relevanceScore - a.relevanceScore);
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        suggestions,
+        jobTitle,
+        companyName,
+      },
+    });
+  } catch (error) {
+    console.error("[Suggest Best Responses Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to suggest responses");
+  }
+};
+
+// Helper function to calculate relevance score
+function calculateRelevance(
+  practice: any,
+  jobTitle?: string,
+  companyName?: string,
+  requiredSkills?: string[]
+): number {
+  let score = practice.score; // Base score
+
+  // Bonus for same company
+  if (companyName && practice.companyName?.toLowerCase() === companyName.toLowerCase()) {
+    score += 20;
+  }
+
+  // Bonus for similar job title
+  if (jobTitle && practice.jobTitle?.toLowerCase().includes(jobTitle.toLowerCase().split(' ')[0])) {
+    score += 10;
+  }
+
+  // Bonus for matching skills
+  const practiceSkills = (practice.skillsTags as string[]) || [];
+  if (requiredSkills && requiredSkills.length > 0) {
+    const matchingSkills = practiceSkills.filter(s =>
+      requiredSkills.some(rs => rs.toLowerCase() === s.toLowerCase())
+    );
+    score += matchingSkills.length * 5;
+  }
+
+  // Bonus for successful outcomes
+  if (practice.outcome === 'offer') score += 15;
+  if (practice.outcome === 'next_round') score += 10;
+
+  // Bonus for favorites
+  if (practice.isFavorite) score += 5;
+
+  return score;
+}
+
+/**
+ * Export interview responses as prep guide
+ * POST /api/ai/interview-practice/export
+ */
+export const exportInterviewResponses = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { ids, responseIds, format = 'json', includeAnalysis = true } = req.body;
+
+    // Support both 'ids' (frontend) and 'responseIds' (legacy) parameter names
+    const selectedIds = ids || responseIds;
+    const hasSelectedIds = Array.isArray(selectedIds) && selectedIds.length > 0;
+
+    // Build query - if no IDs provided, export all user's responses
+    const whereClause: any = { userId };
+    if (hasSelectedIds) {
+      whereClause.id = { in: selectedIds };
+    }
+
+    const practices = await prisma.interviewResponsePractice.findMany({
+      where: whereClause,
+      orderBy: [
+        { questionCategory: 'asc' },
+        { score: 'desc' },
+      ],
+    });
+
+    if (practices.length === 0) {
+      sendErrorResponse(res, 404, "NOT_FOUND", "No responses found to export");
+      return;
+    }
+
+    // Group by category for better organization
+    const grouped: Record<string, any[]> = {};
+    practices.forEach(p => {
+      const cat = p.questionCategory;
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push({
+        question: p.question,
+        response: p.response,
+        score: p.score,
+        strengths: p.strengths,
+        improvements: p.improvements,
+        jobTitle: p.jobTitle,
+        companyName: p.companyName,
+        outcome: p.outcome,
+        skillsTags: p.skillsTags,
+      });
+    });
+
+    if (format === 'markdown') {
+      // Generate markdown format
+      let markdown = '# Interview Preparation Guide\n\n';
+      markdown += `*Exported on ${new Date().toLocaleDateString()}*\n\n`;
+      markdown += `---\n\n`;
+
+      Object.entries(grouped).forEach(([category, responses]) => {
+        markdown += `## ${category.charAt(0).toUpperCase() + category.slice(1)} Questions\n\n`;
+        responses.forEach((r, i) => {
+          markdown += `### ${i + 1}. ${r.question}\n\n`;
+          markdown += `**Score:** ${r.score}/100\n\n`;
+          if (r.jobTitle || r.companyName) {
+            markdown += `*Used for: ${r.jobTitle || ''} ${r.companyName ? 'at ' + r.companyName : ''}*\n\n`;
+          }
+          markdown += `**Response:**\n${r.response}\n\n`;
+          if (r.strengths && (r.strengths as string[]).length > 0) {
+            markdown += `**Strengths:**\n`;
+            (r.strengths as string[]).forEach(s => markdown += `- ${s}\n`);
+            markdown += '\n';
+          }
+          if (r.improvements && (r.improvements as string[]).length > 0) {
+            markdown += `**Areas to Improve:**\n`;
+            (r.improvements as string[]).forEach(imp => markdown += `- ${imp}\n`);
+            markdown += '\n';
+          }
+          markdown += `---\n\n`;
+        });
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          format: 'markdown',
+          content: markdown,
+          filename: `interview-prep-guide-${new Date().toISOString().split('T')[0]}.md`,
+          responseCount: practices.length,
+        },
+      });
+    } else {
+      // JSON format (default)
+      const jsonContent = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        responseCount: practices.length,
+        responses: practices.map(p => ({
+          id: p.id,
+          question: p.question,
+          response: p.response,
+          questionCategory: p.questionCategory,
+          score: p.score,
+          strengths: p.strengths,
+          improvements: p.improvements,
+          jobTitle: p.jobTitle,
+          companyName: p.companyName,
+          outcome: p.outcome,
+          skillsTags: p.skillsTags,
+          experiencesTags: p.experiencesTags,
+          createdAt: p.createdAt,
+        })),
+      }, null, 2);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          format: 'json',
+          content: jsonContent,
+          filename: `interview-responses-${new Date().toISOString().split('T')[0]}.json`,
+          responseCount: practices.length,
+        },
+      });
+    }
+  } catch (error) {
+    console.error("[Export Interview Responses Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to export responses");
+  }
+};
+
+/**
  * Get interview response practice history
  * GET /api/ai/interview-practice/history
  */

@@ -397,6 +397,17 @@ export interface InterviewPractice {
   timeLimitMinutes?: number;
   timeTakenSeconds?: number;
   completedWithinTime?: boolean;
+  // UC-126: Interview Response Library enhancements
+  skillsTags?: string[];
+  experiencesTags?: string[];
+  outcome?: 'offer' | 'next_round' | 'rejected' | 'pending' | null;
+  versionHistory?: Array<{
+    response: string;
+    updatedAt: string;
+    score?: number;
+  }>;
+  isArchived?: boolean;
+  isFavorite?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -453,12 +464,119 @@ export const getInterviewPracticeTrends = async (
   const params = new URLSearchParams();
   if (category) params.append('category', category);
   if (days) params.append('days', days.toString());
-  
+
   const query = params.toString();
   const url = query ? `/ai/interview-practice/trends?${query}` : '/ai/interview-practice/trends';
-  
+
   return apiClient.fetch<{ success: boolean; data: { trends: InterviewPracticeTrend[]; totalPractices: number } }>(
     url
+  ).then(res => res.data);
+};
+
+export const updateInterviewPractice = async (
+  id: string,
+  updates: {
+    response?: string;
+    skillsTags?: string[];
+    experiencesTags?: string[];
+    outcome?: 'offer' | 'next_round' | 'rejected' | 'pending' | null;
+    isFavorite?: boolean;
+    isArchived?: boolean;
+  }
+): Promise<InterviewPractice> => {
+  return apiClient.fetch<{ success: boolean; data: InterviewPractice }>(
+    `/ai/interview-practice/${id}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    }
+  ).then(res => res.data);
+};
+
+export const deleteInterviewPractice = async (id: string): Promise<void> => {
+  await apiClient.fetch(`/ai/interview-practice/${id}`, {
+    method: 'DELETE',
+  });
+};
+
+// UC-126: Interview Response Library Gaps Analysis
+export interface InterviewPracticeGap {
+  category: string;
+  practiceCount: number;
+  averageScore: number;
+  recommendation: string;
+}
+
+export interface InterviewPracticeGapsData {
+  gaps: InterviewPracticeGap[];
+  totalPractices: number;
+  strongestCategory: string | null;
+  weakestCategory: string | null;
+}
+
+export const getInterviewPracticeGaps = async (): Promise<InterviewPracticeGapsData> => {
+  return apiClient.fetch<{ success: boolean; data: InterviewPracticeGapsData }>(
+    '/ai/interview-practice/gaps'
+  ).then(res => res.data);
+};
+
+// UC-126: Best Response Suggestions
+export interface SuggestedResponse {
+  id: string;
+  question: string;
+  questionCategory: string;
+  response: string;
+  score: number;
+  relevanceScore: number;
+  jobTitle?: string;
+  companyName?: string;
+}
+
+export interface SuggestBestResponsesData {
+  suggestions: SuggestedResponse[];
+  jobDetails: {
+    title: string;
+    company: string;
+    description?: string;
+  };
+}
+
+export const suggestBestResponses = async (
+  jobId: string,
+  limit?: number
+): Promise<SuggestBestResponsesData> => {
+  return apiClient.fetch<{ success: boolean; data: SuggestBestResponsesData }>(
+    '/ai/interview-practice/suggest',
+    {
+      method: 'POST',
+      body: JSON.stringify({ jobId, limit }),
+    }
+  ).then(res => res.data);
+};
+
+// UC-126: Export Interview Responses
+export interface ExportInterviewResponsesInput {
+  ids?: string[];
+  format?: 'json' | 'markdown';
+  includeAnalysis?: boolean;
+}
+
+export interface ExportInterviewResponsesData {
+  format: 'json' | 'markdown';
+  content: string;
+  filename: string;
+  responseCount: number;
+}
+
+export const exportInterviewResponses = async (
+  input: ExportInterviewResponsesInput
+): Promise<ExportInterviewResponsesData> => {
+  return apiClient.fetch<{ success: boolean; data: ExportInterviewResponsesData }>(
+    '/ai/interview-practice/export',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
   ).then(res => res.data);
 };
 
