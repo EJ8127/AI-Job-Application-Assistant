@@ -436,6 +436,21 @@ export const getMyInvitations = async (): Promise<{
 };
 
 /**
+ * Verify invitation by token
+ * GET /api/team-invitations/verify/:token
+ */
+export const verifyInvitation = async (
+  token: string
+): Promise<{ success: boolean; data: TeamInvitation }> => {
+  return apiClient.fetch<{ success: boolean; data: TeamInvitation }>(
+    `/team-invitations/verify/${token}`,
+    {
+      method: "GET",
+    }
+  );
+};
+
+/**
  * Accept invitation
  * POST /api/team-invitations/:inviteId/accept
  */
@@ -683,4 +698,79 @@ export const getAllFeedback = async (
   return apiClient.fetch<{ success: boolean; data: any[] }>(url, {
     method: "GET",
   });
+};
+
+// ============================================
+// TEAM SHARED JOBS API
+// ============================================
+
+/**
+ * Get shared jobs
+ * GET /api/teams/:teamId/shared-jobs
+ */
+export const getSharedJobs = async (
+  teamId: string
+): Promise<{ success: boolean; data: any[] }> => {
+  const response = await apiClient.fetch<any[] | { success: boolean; data: any[] }>(
+    `/teams/${teamId}/shared-jobs`,
+    {
+      method: "GET",
+    }
+  );
+
+  // Handle both response formats
+  if (Array.isArray(response)) {
+    return { success: true, data: response };
+  }
+
+  return response as { success: boolean; data: any[] };
+};
+
+/**
+ * Share a job
+ * POST /api/teams/:teamId/shared-jobs
+ */
+export interface ShareJobInput {
+  jobTitle: string;
+  company: string;
+  jobId: string;
+  location?: string;
+  salary?: string;
+  jobUrl?: string;
+  description?: string;
+}
+
+export const shareJob = async (
+  teamId: string,
+  input: ShareJobInput
+): Promise<{ success: boolean; data: any }> => {
+  return apiClient.fetch<{ success: boolean; data: any }>(
+    `/teams/${teamId}/shared-jobs`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
+  );
+};
+
+/**
+ * Add comment to shared job
+ * POST /api/teams/:teamId/shared-jobs/:jobId/comments
+ */
+export interface AddCommentInput {
+  content: string;
+}
+
+export const addSharedJobComment = async (
+  teamId: string,
+  jobId: string,
+  input: AddCommentInput
+): Promise<{ success: boolean; data: any }> => {
+  return apiClient.fetch<{ success: boolean; data: any }>(
+    `/teams/${teamId}/shared-jobs/${jobId}/comments`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
+  );
 };

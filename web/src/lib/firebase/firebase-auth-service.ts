@@ -17,6 +17,8 @@ import {
   reauthenticateWithPopup,
 } from "firebase/auth";
 import { auth } from "./firebaseConfig";
+import { register, login, logout as logoutApi } from "../auth.api";
+import { deleteUser } from "../user.api";
 
 /**
  * Custom error class for authentication errors with user-friendly messages
@@ -113,21 +115,9 @@ export async function signUpWithEmail(
     const idToken = await userCredential.user.getIdToken();
 
     // Step 3: Register with backend to create profile and set session cookie
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-      }/auth/register`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({ idToken, firstName, lastName }),
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
+    try {
+      await register({ idToken, firstName, lastName });
+    } catch (error: any) {
       console.error("Backend registration failed:", error);
       // If backend registration fails, delete the Firebase user
       await userCredential.user.delete();
@@ -165,21 +155,9 @@ export async function signInWithEmail(
     const idToken = await userCredential.user.getIdToken();
 
     // Step 3: Sync with backend to set session cookie
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-      }/auth/login`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({ idToken }),
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
+    try {
+      await login({ idToken });
+    } catch (error: any) {
       console.error("Backend login failed:", error);
       // If backend login fails, sign out from Firebase
       await auth.signOut();
@@ -255,51 +233,32 @@ async function signInWithProvider(provider: AuthProvider): Promise<AuthResult> {
     const idToken = await result.user.getIdToken();
 
     // Step 3: Check if user exists in backend, if not register them
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/auth/login`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({ idToken }),
-      }
-    );
+    try {
+      await login({ idToken });
+    } catch (error: any) {
+      // If user not found (404), register them
+      if (error.message?.includes('not found') || error.message?.includes('404')) {
+        const providerData = result.user.providerData.find(p => p.providerId === 'oidc.linkedin.com');
+        const linkedinUrl = providerData ? `https://www.linkedin.com/in/${providerData.uid}/` : null;
 
-    if (response.status === 404) {
-      const providerData = result.user.providerData.find(p => p.providerId === 'oidc.linkedin.com');
-      const linkedinUrl = providerData ? `https://www.linkedin.com/in/${providerData.uid}/` : null;
-
-      const registerResponse = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/auth/register`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          credentials: "include",
-          body: JSON.stringify({
+        try {
+          await register({
             idToken,
             firstName: result.user.displayName?.split(' ')[0] || '',
             lastName: result.user.displayName?.split(' ').slice(1).join(' ') || '',
             profilePhotoUrl: result.user.photoURL || null,
             linkedinUrl: linkedinUrl,
-          }),
+          });
+        } catch (regError: any) {
+          console.error("Backend registration failed:", regError);
+          await auth.signOut();
+          throw new Error(regError.message || "Backend registration failed");
         }
-      );
-
-      if (!registerResponse.ok) {
-        const error = await registerResponse.json();
-        console.error("Backend registration failed:", error);
+      } else {
+        console.error("Backend login failed:", error);
         await auth.signOut();
-        throw new Error(error.message || "Backend registration failed");
+        throw new Error(error.message || "Backend authentication failed");
       }
-    } else if (!response.ok) {
-      const error = await response.json();
-      console.error("Backend login failed:", error);
-      await auth.signOut();
-      throw new Error(error.message || "Backend authentication failed");
     }
 
     return {
@@ -322,14 +281,7 @@ export async function signOutUser(): Promise<{
   error?: AuthenticationError;
 }> {
   try {
-    await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/auth/logout`,
-      {
-        method: "POST",
-        credentials: "include",
-      }
-    );
-
+    await logoutApi();
     await signOut(auth);
 
     return { success: true };
@@ -464,23 +416,7 @@ export const deleteUserAccount = async (password?: string) => {
     // For LinkedIn users, delete via backend (no re-authentication needed)
     if (isLinkedInUser) {
       const idToken = await user.getIdToken();
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/users/me`,
-        {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${idToken}`,
-          },
-          credentials: "include",
-        }
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to delete account");
-      }
-
+      await deleteUser(idToken);
       await auth.signOut();
       return { success: true };
     }
@@ -520,23 +456,7 @@ export const deleteUserAccount = async (password?: string) => {
 
     // Delete via backend to ensure database cleanup
     const idToken = await user.getIdToken();
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/users/me`,
-      {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${idToken}`,
-        },
-        credentials: "include",
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || "Failed to delete account");
-    }
-
+    await deleteUser(idToken);
     await auth.signOut();
     return { success: true }
   } catch (error: any) {

@@ -203,3 +203,211 @@ export const analyzeApplicationQuality = async (
   };
 };
 
+// ============================================
+// Cover Letter Generation Types & API
+// ============================================
+
+export interface GenerateCoverLetterRequest {
+  userId: string;
+  jobId: string;
+  tone?: string;
+  culture?: string;
+  length?: string;
+  writingStyle?: string;
+  personalityLevel?: string;
+  customInstructions?: string;
+  companyBackground?: string;
+  recentNews?: string;
+  companyMission?: string;
+  companyInitiatives?: string;
+  companySize?: string;
+  fundingInfo?: string;
+  competitiveLandscape?: string;
+}
+
+export interface GeneratedCoverLetter {
+  greeting: string;
+  opening: string;
+  body: string[];
+  closing: string;
+  signature: string;
+}
+
+export const generateCoverLetter = async (
+  request: GenerateCoverLetterRequest
+): Promise<{ data: GeneratedCoverLetter }> => {
+  return apiClient.fetch<{ data: GeneratedCoverLetter }>(
+    "/ai/cover-letter/generate",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    }
+  );
+};
+
+// ============================================
+// Company Research Types & API
+// ============================================
+
+export interface CompanyResearchRequest {
+  companyName: string;
+  industry?: string;
+}
+
+export interface CompanyResearchResponse {
+  companyBackground: string;
+  recentNews: string;
+  companyMission: string;
+  companyInitiatives: string;
+  companySize: string;
+  fundingInfo: string;
+  competitiveLandscape: string;
+  researchNote?: string;
+}
+
+export const researchCompany = async (
+  request: CompanyResearchRequest
+): Promise<{ data: CompanyResearchResponse }> => {
+  return apiClient.fetch<{ data: CompanyResearchResponse }>(
+    "/ai/company-research",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    }
+  );
+};
+
+// ============================================
+// Editing Suggestions Types & API
+// ============================================
+
+export interface EditingSuggestionsRequest {
+  content: string;
+  type: string;
+}
+
+export interface EditingSuggestionsResponse {
+  grammar?: Array<{
+    original: string;
+    suggestion: string;
+    reason: string;
+  }>;
+  wordChoice?: Array<{
+    word: string;
+    alternatives: string[];
+  }>;
+  structure?: Array<{
+    title: string;
+    suggestion: string;
+  }>;
+  overall?: string;
+}
+
+export const getEditingSuggestions = async (
+  request: EditingSuggestionsRequest
+): Promise<{ data: EditingSuggestionsResponse }> => {
+  return apiClient.fetch<{ data: EditingSuggestionsResponse }>(
+    "/ai/editing-suggestions",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    }
+  );
+};
+
+// ============================================
+// Experience Analysis Types & API
+// ============================================
+
+export interface ExperienceAnalysisRequest {
+  userId: string;
+  jobId: string;
+}
+
+export interface Experience {
+  index: number;
+  relevanceScore: number;
+  keyStrengths: string[];
+  quantifiableAchievements?: string[];
+  connectionToJob: string;
+  presentationSuggestion: string;
+}
+
+export interface ExperienceAnalysisResponse {
+  experiences: Experience[];
+  top3Experiences: number[];
+  missingExperiences?: string[];
+  alternativeAngles?: string[];
+  overallRecommendation: string;
+}
+
+export const analyzeExperiences = async (
+  request: ExperienceAnalysisRequest
+): Promise<{ data: ExperienceAnalysisResponse }> => {
+  return apiClient.fetch<{ data: ExperienceAnalysisResponse }>(
+    "/ai/experience-analysis",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    }
+  );
+};
+
+// ============================================
+// Resume Parsing Types & API
+// ============================================
+
+export interface ParsedResumeData {
+  personalInfo?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    location?: string;
+    linkedin?: string;
+    website?: string;
+  };
+  summary?: string;
+  workExperience?: Array<{
+    title?: string;
+    company?: string;
+    location?: string;
+    startDate?: string;
+    endDate?: string;
+    current?: boolean;
+    description?: string;
+  }>;
+  education?: Array<{
+    degree?: string;
+    institution?: string;
+    location?: string;
+    graduationDate?: string;
+    gpa?: string;
+  }>;
+  skills?: string[];
+  certifications?: Array<{
+    name?: string;
+    issuer?: string;
+    date?: string;
+  }>;
+  projects?: Array<{
+    name?: string;
+    description?: string;
+    technologies?: string[];
+  }>;
+}
+
+export const parseResume = async (
+  file: File
+): Promise<{ success: boolean; data: ParsedResumeData }> => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  return apiClient.fetch<{ success: boolean; data: ParsedResumeData }>(
+    "/ai/resume/parse",
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+};
+

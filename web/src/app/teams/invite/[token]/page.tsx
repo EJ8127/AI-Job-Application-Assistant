@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, XCircle, Loader2, AlertCircle, Users } from 'lucide-react';
+import { verifyInvitation, acceptInvitation, declineInvitation } from '@/lib/team.api';
 
 interface Invitation {
   id: string;
@@ -28,9 +29,6 @@ interface Invitation {
   };
 }
 
-// ✅ Get API base URL from environment
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-
 export default function AcceptInvitePage() {
   const router = useRouter();
   const params = useParams();
@@ -43,24 +41,34 @@ export default function AcceptInvitePage() {
 
   useEffect(() => {
     if (token) {
-      verifyInvitation();
+      verifyInvitationToken();
     }
   }, [token]);
 
-  async function verifyInvitation() {
+  async function verifyInvitationToken() {
     try {
-      // ✅ Use direct URL to Express backend
-      const response = await fetch(`${API_BASE_URL}/team-invitations/verify/${token}`, {
-        credentials: 'include', // Send auth cookies
-      });
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Invalid or expired invitation');
-      }
+      const response = await verifyInvitation(token);
+      const invitationData = response.data || response;
 
-      const data = await response.json();
-      setInvitation(data.data || data); // Handle different response formats
+      // Transform to local Invitation type
+      if (invitationData && invitationData.team) {
+        setInvitation({
+          id: invitationData.id,
+          email: invitationData.email,
+          role: invitationData.role,
+          status: invitationData.status,
+          expiresAt: invitationData.expiresAt,
+          team: {
+            id: invitationData.team.id,
+            name: invitationData.team.name,
+            description: invitationData.team.description || undefined,
+            type: invitationData.team.type,
+          },
+          inviter: invitationData.inviter,
+        } as Invitation);
+      } else {
+        throw new Error('Invalid invitation data');
+      }
     } catch (err: any) {
       console.error('Error verifying invitation:', err);
       setError(err.message || 'Failed to verify invitation');
@@ -70,22 +78,11 @@ export default function AcceptInvitePage() {
   }
 
   async function handleAccept() {
+    if (!invitation) return;
+
     setAccepting(true);
     try {
-      // ✅ Use direct URL to Express backend
-      const response = await fetch(`${API_BASE_URL}/team-invitations/${invitation?.id}/accept`, {
-        method: 'POST',
-        credentials: 'include', // Send auth cookies
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to accept invitation');
-      }
-
+      await acceptInvitation(invitation.id);
       // Successfully joined team
       router.push('/teams/dashboard');
     } catch (err: any) {
@@ -97,15 +94,10 @@ export default function AcceptInvitePage() {
   }
 
   async function handleDecline() {
+    if (!invitation) return;
+
     try {
-      // ✅ Use direct URL to Express backend
-      await fetch(`${API_BASE_URL}/team-invitations/${invitation?.id}/decline`, {
-        method: 'POST',
-        credentials: 'include', // Send auth cookies
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      await declineInvitation(invitation.id);
       router.push('/dashboard');
     } catch (err) {
       console.error('Error declining invitation:', err);
