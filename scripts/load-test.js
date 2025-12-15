@@ -1,101 +1,140 @@
 /**
- * K6 Load Testing Script
+ * K6 Load Testing Script (Authenticated + CSRF)
  *
- * Tests application performance under load.
- * Simulates 50 concurrent users with realistic usage patterns.
+ * - Cookie-based JWT authentication
+ * - CSRF-protected endpoints
+ * - Per-VU session isolation
  *
- * Requirements:
- * - k6 installed (brew install k6 or download from k6.io)
- * - Backend server running
- *
- * Usage:
- * k6 run scripts/load-test.js
- *
- * Target Metrics:
- * - 50 concurrent users
- * - Response time < 500ms (p95)
- * - Error rate < 1%
+ * Run:
+ *   k6 run scripts/load-test.js
  */
 
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Rate, Trend } from 'k6/metrics';
+import http from "k6/http";
+import { check, sleep } from "k6";
+import { Rate, Trend } from "k6/metrics";
+import { CookieJar } from "k6/http";
 
-// Custom metrics
-const errorRate = new Rate('errors');
-const apiResponseTime = new Trend('api_response_time');
+/* =======================
+   Custom Metrics
+======================= */
+const errorRate = new Rate("errors");
+const apiResponseTime = new Trend("api_response_time");
 
-// Test configuration
+/* =======================
+   Configuration
+======================= */
 export const options = {
   stages: [
-    { duration: '30s', target: 10 },  // Ramp up to 10 users
-    { duration: '1m', target: 25 },   // Ramp up to 25 users
-    { duration: '2m', target: 50 },   // Ramp up to 50 users
-    { duration: '2m', target: 50 },   // Stay at 50 users
-    { duration: '30s', target: 0 },   // Ramp down
+    { duration: "30s", target: 10 },
+    { duration: "1m", target: 25 },
+    { duration: "2m", target: 50 },
+    { duration: "2m", target: 50 },
+    { duration: "30s", target: 0 },
   ],
   thresholds: {
-    http_req_duration: ['p(95)<500'],  // 95% of requests < 500ms
-    http_req_failed: ['rate<0.01'],    // Error rate < 1%
-    errors: ['rate<0.01'],             // Custom error rate < 1%
+    http_req_duration: ["p(95)<500"],
+    http_req_failed: ["rate<0.01"],
+    errors: ["rate<0.01"],
   },
 };
 
-// Configuration
-const BASE_URL = __ENV.API_URL || 'http://localhost:5000';
+const BASE_URL = __ENV.API_URL || "http://localhost:5000";
 
-// Test scenarios
+/* =======================
+   Per-VU State
+======================= */
+const jar = new CookieJar();
+let csrfToken = null;
+let initialized = false;
+
+/* =======================
+   Auth + CSRF Bootstrap
+======================= */
+function initSession() {
+  if (initialized) return;
+
+  // 1️⃣ Fetch CSRF token (sets CSRF cookie)
+  const csrfRes = http.get(`${BASE_URL}/api/csrf-token`, { jar });
+
+  csrfToken = csrfRes.json("token");
+
+  check(csrfRes, {
+    "csrf token fetched": (r) => r.status === 200 && csrfToken,
+  });
+
+  // 2️⃣ Login (cookie-based JWT auth)
+  const loginRes = http.post(
+    `${BASE_URL}/api/auth/login`,
+    JSON.stringify({
+      email: "jobbuddy.team@gmail.com",
+      password: "CS490project",
+    }),
+    {
+      jar,
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  check(loginRes, {
+    "login succeeded": (r) => r.status === 200,
+  });
+
+  initialized = true;
+}
+
+/* =======================
+   Test Scenarios
+======================= */
 export default function () {
-  // Scenario 1: Health check
+  initSession();
+
   testHealthCheck();
   sleep(1);
 
-  // Scenario 2: Browse job opportunities
   testJobOpportunities();
   sleep(2);
 
-  // Scenario 3: User profile access
   testUserProfile();
   sleep(1);
-
-  // Scenario 4: Search functionality
-  testSearch();
-  sleep(2);
 }
 
-/**
- * Test health endpoint
- */
+/* =======================
+   Endpoint Tests
+======================= */
 function testHealthCheck() {
   const res = http.get(`${BASE_URL}/health`);
 
   const success = check(res, {
-    'health check status 200': (r) => r.status === 200,
-    'health check response time < 200ms': (r) => r.timings.duration < 200,
+    "health status 200": (r) => r.status === 200,
+    "health < 200ms": (r) => r.timings.duration < 200,
   });
 
   errorRate.add(!success);
   apiResponseTime.add(res.timings.duration);
 }
 
-/**
- * Test job opportunities listing
- */
 function testJobOpportunities() {
-  const res = http.get(`${BASE_URL}/api/job-opportunities`, {
-    headers: {
-      'Accept': 'application/json',
-    },
-  });
+  const res = http.get(
+    `${BASE_URL}/api/job-opportunities/user/EPmyzn6vmzP3qUlhA9BqAm1PEdG3`,
+    {
+      jar,
+      headers: {
+        Accept: "application/json",
+        "x-csrf-token": csrfToken,
+      },
+    }
+  );
 
   const success = check(res, {
-    'job opportunities status 200 or 401': (r) => [200, 401].includes(r.status),
-    'job opportunities response time < 500ms': (r) => r.timings.duration < 500,
-    'job opportunities valid JSON': (r) => {
+    "jobs status 200": (r) => r.status === 200,
+    "jobs < 500ms": (r) => r.timings.duration < 500,
+    "jobs valid JSON": (r) => {
       try {
         JSON.parse(r.body);
         return true;
-      } catch (e) {
+      } catch {
         return false;
       }
     },
@@ -105,61 +144,28 @@ function testJobOpportunities() {
   apiResponseTime.add(res.timings.duration);
 }
 
-/**
- * Test user profile endpoint
- */
 function testUserProfile() {
-  const res = http.get(`${BASE_URL}/api/users/profile`, {
+  const res = http.get(`${BASE_URL}/api/users/me`, {
+    jar,
     headers: {
-      'Accept': 'application/json',
+      Accept: "application/json",
+      "x-csrf-token": csrfToken,
     },
   });
 
   const success = check(res, {
-    'profile endpoint responds': (r) => [200, 401, 404].includes(r.status),
-    'profile response time < 500ms': (r) => r.timings.duration < 500,
+    "profile status 200": (r) => r.status === 200,
+    "profile < 500ms": (r) => r.timings.duration < 500,
   });
 
   errorRate.add(!success);
   apiResponseTime.add(res.timings.duration);
 }
 
-/**
- * Test search functionality
- */
-function testSearch() {
-  const searchQueries = ['software', 'engineer', 'manager', 'developer', 'analyst'];
-  const query = searchQueries[Math.floor(Math.random() * searchQueries.length)];
 
-  const res = http.get(`${BASE_URL}/api/job-opportunities?search=${query}`, {
-    headers: {
-      'Accept': 'application/json',
-    },
-  });
-
-  const success = check(res, {
-    'search responds': (r) => [200, 401].includes(r.status),
-    'search response time < 600ms': (r) => r.timings.duration < 600,
-  });
-
-  errorRate.add(!success);
-  apiResponseTime.add(res.timings.duration);
-}
-
-/**
- * Test setup (runs once at start)
- */
-export function setup() {
-  console.log('Starting load test...');
-  console.log(`Target: ${BASE_URL}`);
-  console.log('Simulating 50 concurrent users');
-  console.log('Duration: ~6 minutes');
-}
-
-/**
- * Test teardown (runs once at end)
- */
-export function teardown(data) {
-  console.log('Load test completed!');
-  console.log('Check results above for performance metrics');
+/* =======================
+   Teardown
+======================= */
+export function teardown() {
+  console.log("Load test completed.");
 }

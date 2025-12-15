@@ -10,11 +10,11 @@
  * - Connection pooling for performance
  */
 
-import Redis from 'ioredis';
-import { env, isProduction } from './environment';
+import Redis from "ioredis";
+import { env, isProduction } from "./environment";
 
 // Redis connection URL from environment
-const REDIS_URL = process.env.REDIS_URL || '';
+const REDIS_URL = process.env.REDIS_URL || "";
 
 // Check if Redis is enabled
 export const isRedisEnabled = !!REDIS_URL && REDIS_URL.length > 0;
@@ -53,14 +53,15 @@ const redisOptions: any = {
  * Initialize Redis connection
  */
 export const initializeRedis = async (): Promise<Redis | null> => {
+
   if (!isRedisEnabled) {
-    console.log('⚠ Redis is not configured. Caching is disabled.');
+    console.log("⚠ Redis is not configured. Caching is disabled.");
     return null;
   }
 
   try {
     // Parse Redis URL
-    if (REDIS_URL.startsWith('redis://') || REDIS_URL.startsWith('rediss://')) {
+    if (REDIS_URL.startsWith("redis://") || REDIS_URL.startsWith("rediss://")) {
       redisClient = new Redis(REDIS_URL, redisOptions);
     } else {
       // Upstash format
@@ -68,37 +69,37 @@ export const initializeRedis = async (): Promise<Redis | null> => {
     }
 
     // Event handlers
-    redisClient.on('connect', () => {
-      console.log('✓ Redis connecting...');
+    redisClient.on("connect", () => {
+      console.log("✓ Redis connecting...");
     });
 
-    redisClient.on('ready', () => {
+    redisClient.on("ready", () => {
       isConnected = true;
-      console.log('✓ Redis connected successfully');
+      console.log("✓ Redis connected successfully");
     });
 
-    redisClient.on('error', (err) => {
-      console.error('✗ Redis error:', err.message);
+    redisClient.on("error", (err) => {
+      console.error("✗ Redis error:", err.message);
       isConnected = false;
     });
 
-    redisClient.on('close', () => {
-      console.log('⚠ Redis connection closed');
+    redisClient.on("close", () => {
+      console.log("⚠ Redis connection closed");
       isConnected = false;
     });
 
-    redisClient.on('reconnecting', () => {
-      console.log('⟳ Redis reconnecting...');
+    redisClient.on("reconnecting", () => {
+      console.log("⟳ Redis reconnecting...");
     });
 
     // Test connection
     await redisClient.ping();
-    console.log('✓ Redis ping successful');
+    console.log("✓ Redis ping successful");
 
     return redisClient;
   } catch (error: any) {
-    console.error('✗ Failed to initialize Redis:', error.message);
-    console.log('⚠ Application will run without caching');
+    console.error("✗ Failed to initialize Redis:", error.message);
+    console.log("⚠ Application will run without caching");
     return null;
   }
 };
@@ -124,9 +125,9 @@ export const closeRedis = async (): Promise<void> => {
   if (redisClient) {
     try {
       await redisClient.quit();
-      console.log('✓ Redis connection closed gracefully');
+      console.log("✓ Redis connection closed gracefully");
     } catch (error: any) {
-      console.error('✗ Error closing Redis connection:', error.message);
+      console.error("✗ Error closing Redis connection:", error.message);
     }
   }
 };
@@ -141,22 +142,22 @@ export const flushRedisCache = async (): Promise<boolean> => {
 
   try {
     await redisClient.flushall();
-    console.log('✓ Redis cache flushed');
+    console.log("✓ Redis cache flushed");
     return true;
   } catch (error: any) {
-    console.error('✗ Error flushing Redis cache:', error.message);
+    console.error("✗ Error flushing Redis cache:", error.message);
     return false;
   }
 };
 
 // Graceful shutdown handlers
-process.on('SIGTERM', async () => {
-  console.log('SIGTERM received, closing Redis connection...');
+process.on("SIGTERM", async () => {
+  console.log("SIGTERM received, closing Redis connection...");
   await closeRedis();
 });
 
-process.on('SIGINT', async () => {
-  console.log('SIGINT received, closing Redis connection...');
+process.on("SIGINT", async () => {
+  console.log("SIGINT received, closing Redis connection...");
   await closeRedis();
 });
 

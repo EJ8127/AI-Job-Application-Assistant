@@ -13,8 +13,11 @@
  * - Permissions-Policy
  */
 
-import helmet from 'helmet';
-import { securityHeadersConfig } from '../../config/security.config';
+import helmet from "helmet";
+import {
+  securityHeadersConfig,
+  permissionsPolicyConfig,
+} from "../../config/security.config";
 
 /**
  * Enhanced security headers middleware
@@ -34,14 +37,17 @@ export const securityHeaders = helmet({
  * Separately configured as helmet doesn't fully support it yet
  */
 export const permissionsPolicy = (req: any, res: any, next: any) => {
-  const policies = Object.entries(securityHeadersConfig.permissionsPolicy)
+  const policies = Object.entries(permissionsPolicyConfig)
     .map(([feature, allowlist]) => {
-      const allowlistStr = (allowlist as string[]).length > 0 ? (allowlist as string[]).join(' ') : '()';
+      const allowlistStr =
+        (allowlist as string[]).length > 0
+          ? (allowlist as string[]).join(" ")
+          : "()";
       return `${feature}=${allowlistStr}`;
     })
-    .join(', ');
+    .join(", ");
 
-  res.setHeader('Permissions-Policy', policies);
+  res.setHeader("Permissions-Policy", policies);
   next();
 };
 
@@ -50,13 +56,13 @@ export const permissionsPolicy = (req: any, res: any, next: any) => {
  */
 export const additionalSecurityHeaders = (req: any, res: any, next: any) => {
   // X-XSS-Protection (legacy, but still good for older browsers)
-  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader("X-XSS-Protection", "1; mode=block");
 
   // X-Permitted-Cross-Domain-Policies
-  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
 
   // Expect-CT (Certificate Transparency)
-  res.setHeader('Expect-CT', 'max-age=86400, enforce');
+  res.setHeader("Expect-CT", "max-age=86400, enforce");
 
   next();
 };

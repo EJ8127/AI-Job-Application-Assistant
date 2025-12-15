@@ -5,34 +5,37 @@
  * Designed for production security hardening while maintaining development flexibility.
  */
 
-import { env, isProduction } from './environment';
+import { env, isProduction } from "./environment";
+import type { HelmetOptions } from "helmet";
 
 /**
  * CSRF Protection Configuration
  */
 export const csrfConfig = {
   // Secret for signing CSRF tokens (from environment)
-  secret: env.CSRF_SECRET || 'default-csrf-secret-change-in-production',
+  secret: env.CSRF_SECRET || "default-csrf-secret-change-in-production",
 
   // Cookie settings for CSRF token
-  cookieName: 'csrf-token',
+  cookieName: "csrf-token",
   cookieOptions: {
     httpOnly: true,
     secure: isProduction, // HTTPS only in production
-    sameSite: isProduction ? 'strict' as const : 'lax' as const,
+    sameSite: isProduction ? ("strict" as const) : ("lax" as const),
     maxAge: 3600000, // 1 hour
   },
 
   // Header name for CSRF token
-  headerName: 'x-csrf-token',
+  headerName: "x-csrf-token",
 
   // Exclude these paths from CSRF protection
   excludePaths: [
-    '/api/auth/login',
-    '/api/auth/register',
-    '/api/auth/linkedin',
-    '/api/auth/linkedin/callback',
-    '/health',
+    "/api/auth/login",
+    "/api/auth/register",
+    "/api/auth/linkedin",
+    "/api/auth/linkedin/callback",
+    "/api/auth/github",
+    "/api/auth/github/callback",
+    "/health",
   ],
 };
 
@@ -44,7 +47,7 @@ export const rateLimitConfig = {
   general: {
     windowMs: (env.RATE_LIMIT_WINDOW_MINUTES || 15) * 60 * 1000, // 15 minutes default
     max: env.RATE_LIMIT_MAX_REQUESTS || 100, // 100 requests per window
-    message: 'Too many requests from this IP, please try again later.',
+    message: "Too many requests from this IP, please try again later.",
     standardHeaders: true, // Return rate limit info in `RateLimit-*` headers
     legacyHeaders: false, // Disable `X-RateLimit-*` headers
   },
@@ -53,7 +56,7 @@ export const rateLimitConfig = {
   auth: {
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 5, // 5 login attempts per window
-    message: 'Too many login attempts, please try again later.',
+    message: "Too many login attempts, please try again later.",
     skipSuccessfulRequests: true, // Don't count successful logins
   },
 
@@ -61,14 +64,14 @@ export const rateLimitConfig = {
   ai: {
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 20, // 20 AI requests per hour
-    message: 'AI request limit reached, please try again later.',
+    message: "AI request limit reached, please try again later.",
   },
 };
 
 /**
  * Security Headers Configuration (Enhanced Helmet)
  */
-export const securityHeadersConfig = {
+export const securityHeadersConfig: HelmetOptions = {
   // Content Security Policy
   contentSecurityPolicy: {
     directives: {
@@ -77,33 +80,29 @@ export const securityHeadersConfig = {
         "'self'",
         "'unsafe-inline'", // Required for Next.js
         "'unsafe-eval'", // Required for Next.js dev mode
-        'https://www.googletagmanager.com',
+        "https://www.googletagmanager.com",
       ],
       styleSrc: [
         "'self'",
         "'unsafe-inline'", // Required for styled-components/emotion
-        'https://fonts.googleapis.com',
+        "https://fonts.googleapis.com",
       ],
       imgSrc: [
         "'self'",
-        'data:',
-        'blob:',
-        'https://*.supabase.co',
-        'https://lh3.googleusercontent.com', // Google avatars
-        'https://avatars.githubusercontent.com', // GitHub avatars
-        'https://media.licdn.com', // LinkedIn images
+        "data:",
+        "blob:",
+        "https://*.supabase.co",
+        "https://lh3.googleusercontent.com", // Google avatars
+        "https://avatars.githubusercontent.com", // GitHub avatars
+        "https://media.licdn.com", // LinkedIn images
       ],
-      fontSrc: [
-        "'self'",
-        'data:',
-        'https://fonts.gstatic.com',
-      ],
+      fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
       connectSrc: [
         "'self'",
-        'https://*.supabase.co',
-        'https://firebasestorage.googleapis.com',
-        'https://identitytoolkit.googleapis.com',
-        isProduction ? '' : 'ws://localhost:*', // WebSocket for Next.js dev mode
+        "https://*.supabase.co",
+        "https://firebasestorage.googleapis.com",
+        "https://identitytoolkit.googleapis.com",
+        isProduction ? "" : "ws://localhost:*", // WebSocket for Next.js dev mode
       ].filter(Boolean),
       frameSrc: ["'none'"],
       objectSrc: ["'none'"],
@@ -120,11 +119,11 @@ export const securityHeadersConfig = {
 
   // Cross-Origin policies
   crossOriginEmbedderPolicy: false, // Disabled to allow external images
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginResourcePolicy: { policy: "cross-origin" },
 
   // X-Frame-Options
   frameguard: {
-    action: 'deny',
+    action: "deny",
   },
 
   // X-Content-Type-Options
@@ -132,18 +131,17 @@ export const securityHeadersConfig = {
 
   // Referrer-Policy
   referrerPolicy: {
-    policy: 'strict-origin-when-cross-origin',
+    policy: "strict-origin-when-cross-origin",
   },
+};
 
-  // Permissions-Policy
-  permissionsPolicy: {
-    geolocation: [],
-    microphone: [],
-    camera: [],
-    payment: [],
-    usb: [],
-    magnetometer: [],
-  },
+export const permissionsPolicyConfig = {
+  geolocation: [],
+  microphone: [],
+  camera: [],
+  payment: [],
+  usb: [],
+  magnetometer: [],
 };
 
 /**
@@ -165,24 +163,32 @@ export const sanitizationConfig = {
       ul: [],
       ol: [],
       li: [],
-      a: ['href', 'title', 'target'],
+      a: ["href", "title", "target"],
     },
     stripIgnoreTag: true,
-    stripIgnoreTagBody: ['script', 'style'],
+    stripIgnoreTagBody: ["script", "style"],
   },
 
   // Fields to sanitize in request body
-  sanitizeFields: ['name', 'description', 'notes', 'message', 'content', 'bio', 'title'],
+  sanitizeFields: [
+    "name",
+    "description",
+    "notes",
+    "message",
+    "content",
+    "bio",
+    "title",
+  ],
 };
 
 /**
  * Allowed file upload MIME types
  */
 export const allowedMimeTypes = {
-  images: ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'],
+  images: ["image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp"],
   documents: [
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ],
 };

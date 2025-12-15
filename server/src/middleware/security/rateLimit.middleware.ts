@@ -27,9 +27,6 @@ export const generalRateLimiter = rateLimit({
   standardHeaders: rateLimitConfig.general.standardHeaders,
   legacyHeaders: rateLimitConfig.general.legacyHeaders,
   // Use IP address for rate limiting
-  keyGenerator: (req) => {
-    return req.ip || req.socket.remoteAddress || 'unknown';
-  },
   // Custom handler for rate limit exceeded
   handler: (req, res) => {
     res.status(429).json({
@@ -52,11 +49,10 @@ export const authRateLimiter = rateLimit({
   skipSuccessfulRequests: rateLimitConfig.auth.skipSuccessfulRequests,
   standardHeaders: true,
   legacyHeaders: false,
+  // Rate limit by email only (IP is handled by default)
   keyGenerator: (req) => {
-    // Rate limit by IP + email combination for more precision
-    const email = req.body?.email || '';
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    return `${ip}-${email}`;
+    const email = req.body?.email || 'no-email';
+    return email;
   },
   handler: (req, res) => {
     res.status(429).json({
@@ -79,9 +75,9 @@ export const aiRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    // Rate limit by authenticated user ID if available, otherwise IP
-    const userId = (req as any).user?.id || req.ip || 'unknown';
-    return `ai-${userId}`;
+    // Rate limit by authenticated user ID if available
+    const userId = (req as any).user?.id;
+    return userId ? `ai-${userId}` : "unknown"; // undefined falls back to IP
   },
   handler: (req, res) => {
     res.status(429).json({

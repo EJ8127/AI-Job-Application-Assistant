@@ -3,13 +3,17 @@ import cors from "cors";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import path from "path";
+import session from "express-session";
 import routes from "./routes";
 import { initializeFirebaseAdmin } from "./config/firebase";
 import { env } from "./config/environment";
 
 // Security middleware
 import { applySecurityHeaders } from "./middleware/security/securityHeaders.middleware";
-import { csrfProtection, csrfTokenGenerator } from "./middleware/security/csrf.middleware";
+import {
+  csrfProtection,
+  csrfTokenGenerator,
+} from "./middleware/security/csrf.middleware";
 import { generalRateLimiter } from "./middleware/security/rateLimit.middleware";
 import { sanitizeAll } from "./middleware/security/inputSanitization.middleware";
 
@@ -43,6 +47,14 @@ app.use(
   cors({
     origin: env.CORS_ORIGINS,
     credentials: true,
+  })
+);
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET!,
+    resave: false,
+    saveUninitialized: false,
   })
 );
 
@@ -114,9 +126,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err.stack);
 
   // Don't leak error details in production
-  const errorMessage = env.NODE_ENV === "production"
-    ? "Internal server error"
-    : err.message;
+  const errorMessage =
+    env.NODE_ENV === "production" ? "Internal server error" : err.message;
 
   res.status(500).json({ error: errorMessage });
 });

@@ -9,20 +9,29 @@
  * - Include token in request header: x-csrf-token
  */
 
-import { Request, Response, NextFunction } from 'express';
-import { doubleCsrf } from 'csrf-csrf';
-import { csrfConfig } from '../../config/security.config';
+import { Request, Response, NextFunction } from "express";
+import { doubleCsrf } from "csrf-csrf";
+import { csrfConfig } from "../../config/security.config";
 
 // Initialize CSRF protection
-const { generateToken, doubleCsrfProtection } = doubleCsrf({
+const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
   getSecret: () => csrfConfig.secret,
+
+  getSessionIdentifier: (req) => {
+    return req.session!.id;
+  },
+
   cookieName: csrfConfig.cookieName,
   cookieOptions: csrfConfig.cookieOptions,
-  size: 64, // Token length
-  ignoredMethods: ['GET', 'HEAD', 'OPTIONS'], // Don't require CSRF for safe methods
-  getTokenFromRequest: (req) => {
-    // Check header first, then body
-    return req.headers[csrfConfig.headerName] as string || req.body?._csrf;
+
+  size: 64,
+  ignoredMethods: ["GET", "HEAD", "OPTIONS"],
+
+  getCsrfTokenFromRequest: (req) => {
+    return (
+      (req.headers[csrfConfig.headerName.toLowerCase()] as string) ||
+      req.body?._csrf
+    );
   },
 });
 
@@ -31,7 +40,7 @@ const { generateToken, doubleCsrfProtection } = doubleCsrf({
  * Endpoint: GET /api/csrf-token
  */
 export const csrfTokenGenerator = (req: Request, res: Response) => {
-  const token = generateToken(req, res);
+  const token = generateCsrfToken(req, res);
   res.json({
     token,
     headerName: csrfConfig.headerName,
@@ -41,14 +50,18 @@ export const csrfTokenGenerator = (req: Request, res: Response) => {
 /**
  * CSRF protection middleware with path exclusions
  */
-export const csrfProtection = (req: Request, res: Response, next: NextFunction) => {
+export const csrfProtection = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   // Skip CSRF for excluded paths
-  if (csrfConfig.excludePaths.some(path => req.path.startsWith(path))) {
+  if (csrfConfig.excludePaths.some((path) => req.path.startsWith(path))) {
     return next();
   }
 
   // Skip CSRF for GET, HEAD, OPTIONS (safe methods)
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     return next();
   }
 
@@ -56,4 +69,4 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction) 
   doubleCsrfProtection(req, res, next);
 };
 
-export { generateToken };
+export { generateCsrfToken };
