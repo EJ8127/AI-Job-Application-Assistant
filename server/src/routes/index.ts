@@ -42,6 +42,8 @@ import githubRoutes from './github.routes';
 import repositoryRoutes from './repository.routes';
 import scheduledApplicationRoutes from './scheduledApplication.routes';
 import jobLocationRoutes from './jobLocation.routes';
+import responseTimeRoutes from './responseTime.routes';
+import successOptimizationRoutes from './successOptimization.routes';
 
 const router = Router();
 
@@ -97,6 +99,12 @@ router.use("/", scheduledApplicationRoutes);
 
 // Job Location and Geomapping routes
 router.use("/locations", jobLocationRoutes);
+
+// Response Time Tracking routes (UC-121)
+router.use("/response-time", responseTimeRoutes);
+
+// Success Optimization routes (UC-119)
+router.use("/success-optimization", successOptimizationRoutes);
 
 export default router;
 

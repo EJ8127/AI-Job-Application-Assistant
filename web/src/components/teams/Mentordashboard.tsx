@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
+import {
   User,
   TrendingUp,
   Briefcase,
@@ -39,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getMentees, getMenteeProgress, createFeedback, getFeedbackForMentee } from '@/lib/team.api';
 
 interface Mentee {
   userId: string;
@@ -96,52 +97,46 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
   }, [teamId]);
 
   const fetchMentees = async () => {
-  setLoading(true);
-  try {
-    const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-    
-    console.log('🔍 Fetching mentees...');
-    console.log('🔍 URL:', `${API_BASE_URL}/teams/${teamId}/mentees`);
-    
-    const response = await fetch(`${API_BASE_URL}/teams/${teamId}/mentees`, {
-      credentials: 'include',
-    });
+    setLoading(true);
+    try {
+      console.log('🔍 Fetching mentees...');
 
-    console.log('📦 Response status:', response.status);
+      const response = await getMentees(teamId);
+      console.log('📊 Mentees data:', response);
 
-    if (response.ok) {
-      const data = await response.json();
-      console.log('📊 Mentees data:', data);
-      
-      const menteesArray = Array.isArray(data) ? data : data.data || [];
-      console.log('✅ Found', menteesArray.length, 'mentees');
-      
+      const teamMembersArray = Array.isArray(response) ? response : response.data || [];
+      console.log('✅ Found', teamMembersArray.length, 'mentees');
+
+      // Transform TeamMember[] to Mentee[]
+      const menteesArray: Mentee[] = teamMembersArray.map((member: any) => ({
+        userId: member.user?.userId || member.userId,
+        firstName: member.user?.firstName || member.firstName || '',
+        lastName: member.user?.lastName || member.lastName || '',
+        email: member.user?.email || member.email || '',
+        profilePhotoUrl: member.user?.profilePhotoUrl || member.profilePhotoUrl,
+        progress: member.progress || {
+          totalApplications: 0,
+          interviews: 0,
+          offers: 0,
+          averageMatchScore: 0,
+          lastActive: '',
+          recentActivity: [],
+        },
+      }));
+
       setMentees(menteesArray);
-    } else {
-      const errorText = await response.text();
-      console.error('❌ Failed to fetch mentees:', response.status, errorText);
+    } catch (error) {
+      console.error('❌ Error fetching mentees:', error);
       setMentees([]);
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error('❌ Error fetching mentees:', error);
-    setMentees([]);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   const fetchMenteeProgress = async (userId: string) => {
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(
-        `${API_BASE_URL}/teams/${teamId}/mentees/${userId}/progress`,
-        { credentials: 'include' }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        return data.data || data;
-      }
+      const response = await getMenteeProgress(teamId, userId);
+      return response.data || response;
     } catch (error) {
       console.error('Failed to fetch mentee progress:', error);
     }
@@ -151,16 +146,8 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
   const fetchMenteeFeedback = async (userId: string) => {
     setLoadingFeedback(true);
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(
-        `${API_BASE_URL}/teams/${teamId}/feedback/mentee/${userId}`,
-        { credentials: 'include' }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setFeedbacks(Array.isArray(data) ? data : data.data || []);
-      }
+      const response = await getFeedbackForMentee(teamId, userId);
+      setFeedbacks(Array.isArray(response) ? response : response.data || []);
     } catch (error) {
       console.error('Failed to fetch feedback:', error);
     } finally {
@@ -180,19 +167,11 @@ export default function MentorDashboard({ teamId }: MentorDashboardProps) {
     }
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(`${API_BASE_URL}/teams/${teamId}/feedback`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          menteeId: selectedMentee.userId,
-          feedbackType: newFeedback.feedbackType,
-          content: newFeedback.content,
-        }),
+      await createFeedback(teamId, {
+        menteeId: selectedMentee.userId,
+        feedbackType: newFeedback.feedbackType as 'general' | 'resume' | 'interview' | 'application' | 'networking',
+        content: newFeedback.content,
       });
-
-      if (!response.ok) throw new Error('Failed to provide feedback');
 
       setNewFeedback({ feedbackType: 'general', content: '' });
       setFeedbackDialogOpen(false);

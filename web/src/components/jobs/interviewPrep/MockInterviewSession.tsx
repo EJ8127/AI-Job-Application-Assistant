@@ -14,10 +14,13 @@ import {
   TrendingUp,
   AlertCircle,
   Lightbulb,
-  BarChart3
+  BarChart3,
+  BookmarkPlus,
+  BookmarkCheck
 } from 'lucide-react';
 import { InterviewInsightsData } from '../InterviewPrepDashboard';
 import { evaluateMockInterviewResponse, generateMockInterviewQuestions, generateMockInterviewSummary } from '@/lib/mockInterviews.api';
+import { saveInterviewPractice } from '@/lib/jobs.api';
 
 interface MockInterviewSessionProps {
   companyName: string;
@@ -77,6 +80,8 @@ export default function MockInterviewSession({
   const [loading, setLoading] = useState(false);
   const [generatingQuestions, setGeneratingQuestions] = useState(false);
   const [summary, setSummary] = useState<PerformanceSummary | null>(null);
+  const [savedToLibrary, setSavedToLibrary] = useState(false);
+  const [savingToLibrary, setSavingToLibrary] = useState(false);
 
   const currentQuestion = questions[currentQuestionIndex];
   const progress = questions.length > 0 ? ((currentQuestionIndex + 1) / questions.length) * 100 : 0;
@@ -201,6 +206,38 @@ export default function MockInterviewSession({
     if (score >= 80) return 'text-green-600';
     if (score >= 60) return 'text-yellow-600';
     return 'text-red-600';
+  };
+
+  const handleSaveToLibrary = async () => {
+    if (responses.length === 0) return;
+
+    setSavingToLibrary(true);
+    try {
+      // Save each response as a separate interview practice entry
+      for (const resp of responses) {
+        const questionData = questions.find(q => q.id === resp.questionId);
+        if (resp.feedback) {
+          await saveInterviewPractice({
+            question: resp.question,
+            questionCategory: questionData?.category || 'behavioral',
+            response: resp.response,
+            jobTitle: jobTitle,
+            companyName: companyName,
+            score: resp.feedback.score,
+            strengths: resp.feedback.strengths,
+            improvements: resp.feedback.improvements,
+            starFrameworkUsed: false,
+            detailedFeedback: resp.feedback.detailedFeedback,
+          });
+        }
+      }
+      setSavedToLibrary(true);
+    } catch (error) {
+      console.error('Failed to save to library:', error);
+      alert('Failed to save to library. Please try again.');
+    } finally {
+      setSavingToLibrary(false);
+    }
   };
 
   // Intro Screen
@@ -625,6 +662,41 @@ export default function MockInterviewSession({
               </div>
             )}
 
+            {/* Save to Library */}
+            <div className="border-t pt-6">
+              {savedToLibrary ? (
+                <div className="flex items-center justify-center gap-2 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <BookmarkCheck size={20} className="text-green-600" />
+                  <span className="text-green-700 font-medium">
+                    All {responses.length} responses saved to your Interview Library!
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Button
+                    onClick={handleSaveToLibrary}
+                    disabled={savingToLibrary}
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                  >
+                    {savingToLibrary ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin mr-2" />
+                        Saving {responses.length} responses...
+                      </>
+                    ) : (
+                      <>
+                        <BookmarkPlus size={18} className="mr-2" />
+                        Save All Responses to Library
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-gray-500 text-center">
+                    Save these responses to review and refine later in Documents → Library
+                  </p>
+                </div>
+              )}
+            </div>
+
             {/* Action Buttons */}
             <div className="flex gap-3 pt-4">
               <Button
@@ -635,6 +707,7 @@ export default function MockInterviewSession({
                   setResponses([]);
                   setCurrentResponse('');
                   setSummary(null);
+                  setSavedToLibrary(false);
                 }}
                 variant="outline"
                 className="flex-1"

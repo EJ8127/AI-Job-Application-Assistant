@@ -159,6 +159,31 @@ router.get(
   authMiddleware,
   aiController.getInterviewPracticeTrends
 );
+router.put(
+  '/interview-practice/:id',
+  authMiddleware,
+  aiController.updateInterviewPractice
+);
+router.delete(
+  '/interview-practice/:id',
+  authMiddleware,
+  aiController.deleteInterviewPractice
+);
+router.get(
+  '/interview-practice/gaps',
+  authMiddleware,
+  aiController.getInterviewPracticeGaps
+);
+router.post(
+  '/interview-practice/suggest',
+  authMiddleware,
+  aiController.suggestBestResponses
+);
+router.post(
+  '/interview-practice/export',
+  authMiddleware,
+  aiController.exportInterviewResponses
+);
 router.post(
   '/interview-practice/link',
   authMiddleware,

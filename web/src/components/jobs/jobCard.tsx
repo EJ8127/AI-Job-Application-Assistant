@@ -14,6 +14,8 @@ import {
   Edit2
 } from 'lucide-react';
 import { Job } from '@/types/jobs.types';
+import { getDaysSinceSubmission } from '@/lib/responseTime.api';
+import { useState, useEffect } from 'react';
 
 
 interface JobCardProps {
@@ -24,7 +26,29 @@ interface JobCardProps {
 }
 
 export default function JobCard({ job, onDelete, onViewDetails, searchTerm = '' }: JobCardProps) {
-  
+  const [daysSinceSubmission, setDaysSinceSubmission] = useState<number | null>(null);
+  const [loadingDays, setLoadingDays] = useState(false);
+
+  // Calculate days since submission
+  useEffect(() => {
+    const calculateDays = async () => {
+      // If no response yet and has application date, calculate days
+      if (!job.first_response_date && (job.application_date || job.application_timestamp)) {
+        setLoadingDays(true);
+        try {
+          const result = await getDaysSinceSubmission(job.id);
+          setDaysSinceSubmission(result.daysSince);
+        } catch (error) {
+          console.error('Failed to get days since submission:', error);
+        } finally {
+          setLoadingDays(false);
+        }
+      }
+    };
+
+    calculateDays();
+  }, [job.id, job.application_date, job.application_timestamp, job.first_response_date]);
+
   // Helper function to format salary range
   const formatSalary = (min: string, max: string) => {
     if (!min && !max) return 'Not specified';
@@ -178,6 +202,38 @@ export default function JobCard({ job, onDelete, onViewDetails, searchTerm = '' 
             <span className="px-3 py-1 bg-red-100 text-red-800 text-xs font-medium rounded-full flex items-center gap-1">
               <AlertCircle size={12} />
               Expired
+            </span>
+          )}
+
+          {/* Days Since Submission (UC-121) */}
+          {daysSinceSubmission !== null && !job.first_response_date && (
+            <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full flex items-center gap-1">
+              <Clock size={12} />
+              {daysSinceSubmission} days since submission
+            </span>
+          )}
+
+          {/* Resume/Cover Letter Version Labels (UC-119) */}
+          {job.resume_version_label && (
+            <span className="px-3 py-1 bg-purple-100 text-purple-800 text-xs font-medium rounded-full">
+              Resume: {job.resume_version_label}
+            </span>
+          )}
+          {job.cover_letter_version_label && (
+            <span className="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full">
+              Cover Letter: {job.cover_letter_version_label}
+            </span>
+          )}
+
+          {/* Application Outcome (UC-119) */}
+          {job.application_outcome && (
+            <span className={`px-3 py-1 text-xs font-medium rounded-full ${
+              job.application_outcome === 'offer' ? 'bg-green-100 text-green-800' :
+              job.application_outcome === 'interview' ? 'bg-blue-100 text-blue-800' :
+              job.application_outcome === 'rejection' ? 'bg-red-100 text-red-800' :
+              'bg-gray-100 text-gray-800'
+            }`}>
+              {job.application_outcome.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
             </span>
           )}
         </div>

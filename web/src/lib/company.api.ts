@@ -311,6 +311,7 @@ export const refreshCompanyNews = async (
 /**
  * Export company news (CSV or PDF)
  * Can use either companyId or companyName
+ * Note: Uses direct fetch for blob response handling
  */
 export const exportCompanyNews = async (
   companyIdOrName: string,
@@ -502,10 +503,8 @@ export const getJobMatchComparison = async (
   );
 };
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-
 export const exportJobMatchAnalysis = async (jobIds: string[]): Promise<Blob> => {
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
   const params = new URLSearchParams();
   params.set("jobIds", jobIds.join(","));
 

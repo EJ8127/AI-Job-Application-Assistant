@@ -41,14 +41,14 @@ export const gmailAuth = async (req: Request, res: Response): Promise<void> => {
     res.cookie("gmail_oauth_state", state, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? "strict" : "lax",
+      sameSite: "lax",
       maxAge: 10 * 60 * 1000,
     });
 
     res.cookie("gmail_oauth_user", userId, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? "strict" : "lax",
+      sameSite: "lax",
       maxAge: 10 * 60 * 1000,
     });
 
