@@ -19,7 +19,7 @@ dotenv.config();
 // Define the shape of our environment configuration
 interface EnvironmentConfig {
   // Application
-  NODE_ENV: 'development' | 'staging' | 'production';
+  NODE_ENV: 'development' | 'staging' | 'production' | 'test';
   PORT: number;
   API_URL: string;
   CLIENT_URL: string;
@@ -116,7 +116,7 @@ function getOptional(key: string, defaultValue: string = ''): string {
 function validateAndLoadEnvironment(): EnvironmentConfig {
   // Validate NODE_ENV
   const nodeEnv = getOptional('NODE_ENV', 'development');
-  if (!['development', 'staging', 'production'].includes(nodeEnv)) {
+  if (!['development', 'staging', 'production', 'test'].includes(nodeEnv)) {
     throw new Error(`Invalid NODE_ENV: ${nodeEnv}. Must be development, staging, or production.`);
   }
 
