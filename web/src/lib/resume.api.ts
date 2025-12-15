@@ -100,20 +100,9 @@ export const resumeApi = {
 
     async deleteResume(id: string): Promise<void> {
         try {
-            const response = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/resumes/${id}`,
-                {
-                    method: 'DELETE',
-                    credentials: 'include',
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error('Failed to delete resume');
-            }
-
-            // no return .json() because 204 has no body
-            return;
+            await apiClient.fetch<void>(`/resumes/${id}`, {
+                method: 'DELETE',
+            });
         } catch (error) {
             console.error('API Error - Delete Resume:', error);
             throw error;
@@ -122,19 +111,9 @@ export const resumeApi = {
 
     async setDefaultResume(id: string): Promise<void> {
         try {
-            const response = await fetch(
-                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/resumes/${id}/set-default`,
-                {
-                    method: 'PATCH',
-                    credentials: 'include',
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error('Failed to set default resume');
-            }
-
-            return;
+            await apiClient.fetch<void>(`/resumes/${id}/set-default`, {
+                method: 'PATCH',
+            });
         } catch (error) {
             console.error('API Error - Set Default Resume:', error);
             throw error;

@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithCustomToken } from "firebase/auth";
 import { auth } from "@/lib/firebase/firebaseConfig";
+import { login } from "@/lib/auth.api";
 
 export function LinkedInCallbackContent() {
   const router = useRouter();
@@ -35,29 +36,8 @@ export function LinkedInCallbackContent() {
         const userCredential = await signInWithCustomToken(auth, token);
         const idToken = await userCredential.user.getIdToken();
 
-        const response = await fetch(
-          `${
-            process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
-          }/auth/login`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            credentials: "include",
-            body: JSON.stringify({ idToken }),
-          }
-        );
-
-        if (response.ok) {
-          router.push("/dashboard");
-        } else {
-          const errorData = await response.json();
-          setError(errorData.message || "Login failed");
-          setTimeout(() => {
-            router.push("/signin");
-          }, 3000);
-        }
+        await login({ idToken });
+        router.push("/dashboard");
       } catch (err: any) {
         console.error("LinkedIn callback error:", err);
         setError(err.message || "Authentication failed");

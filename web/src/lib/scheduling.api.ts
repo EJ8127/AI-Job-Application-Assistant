@@ -5,8 +5,7 @@ import {
   ScheduleApplicationInput,
   QualityCheckResult,
 } from '@/types/scheduling.types';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+import { apiClient } from './api';
 
 /**
  * Schedule an application submission
@@ -14,22 +13,11 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/a
 export async function scheduleApplication(
   input: ScheduleApplicationInput
 ): Promise<ScheduledApplication> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications`, {
+  const response = await apiClient.fetch<{ data: ScheduledApplication }>('/scheduled-applications', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
     body: JSON.stringify(input),
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to schedule application');
-  }
-
-  const data = await response.json();
-  return data.data;
+  return response.data;
 }
 
 /**
@@ -47,42 +35,16 @@ export async function getScheduledApplications(filters?: {
 
   const queryString = params.toString() ? `?${params.toString()}` : '';
 
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications${queryString}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to fetch scheduled applications');
-  }
-
-  const data = await response.json();
-  return data.data;
+  const response = await apiClient.fetch<{ data: ScheduledApplication[] }>(`/scheduled-applications${queryString}`);
+  return response.data;
 }
 
 /**
  * Get a single scheduled application
  */
 export async function getScheduledApplication(id: string): Promise<ScheduledApplication> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications/${id}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to fetch scheduled application');
-  }
-
-  const data = await response.json();
-  return data.data;
+  const response = await apiClient.fetch<{ data: ScheduledApplication }>(`/scheduled-applications/${id}`);
+  return response.data;
 }
 
 /**
@@ -92,64 +54,31 @@ export async function updateScheduledApplication(
   id: string,
   updates: Partial<ScheduleApplicationInput>
 ): Promise<ScheduledApplication> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications/${id}`, {
+  const response = await apiClient.fetch<{ data: ScheduledApplication }>(`/scheduled-applications/${id}`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
     body: JSON.stringify(updates),
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to update scheduled application');
-  }
-
-  const data = await response.json();
-  return data.data;
+  return response.data;
 }
 
 /**
  * Cancel a scheduled application
  */
 export async function cancelScheduledApplication(id: string): Promise<ScheduledApplication> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications/${id}`, {
+  const response = await apiClient.fetch<{ data: ScheduledApplication }>(`/scheduled-applications/${id}`, {
     method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to cancel scheduled application');
-  }
-
-  const data = await response.json();
-  return data.data;
+  return response.data;
 }
 
 /**
  * Submit a scheduled application immediately
  */
 export async function submitScheduledApplicationNow(id: string): Promise<{ success: boolean; submittedAt: Date }> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications/${id}/submit`, {
+  const response = await apiClient.fetch<{ data: { success: boolean; submittedAt: Date } }>(`/scheduled-applications/${id}/submit`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to submit application');
-  }
-
-  const data = await response.json();
-  return data.data;
+  return response.data;
 }
 
 /**
@@ -160,22 +89,11 @@ export async function checkCanSubmit(input: {
   resumeId?: string;
   coverLetterId?: string;
 }): Promise<QualityCheckResult> {
-  const response = await fetch(`${API_BASE_URL}/scheduled-applications/check-quality`, {
+  const response = await apiClient.fetch<{ data: QualityCheckResult }>('/scheduled-applications/check-quality', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
     body: JSON.stringify(input),
   });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to check quality');
-  }
-
-  const data = await response.json();
-  return data.data;
+  return response.data;
 }
 
 /**
@@ -190,40 +108,14 @@ export async function getCalendarEvents(
     endDate: endDate.toISOString(),
   });
 
-  const response = await fetch(`${API_BASE_URL}/calendar/events?${params.toString()}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to fetch calendar events');
-  }
-
-  const data = await response.json();
-  return data.data;
+  const response = await apiClient.fetch<{ data: CalendarEvent[] }>(`/calendar/events?${params.toString()}`);
+  return response.data;
 }
 
 /**
  * Get application timing best practices
  */
 export async function getApplicationTimingBestPractices(): Promise<ApplicationTimingBestPractices> {
-  const response = await fetch(`${API_BASE_URL}/application-timing/best-practices`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Failed to fetch best practices');
-  }
-
-  const data = await response.json();
-  return data.data;
+  const response = await apiClient.fetch<{ data: ApplicationTimingBestPractices }>('/application-timing/best-practices');
+  return response.data;
 }

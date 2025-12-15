@@ -1,3 +1,5 @@
+import { apiClient } from './api';
+
 export type CertificationCategory =
   | 'coding'
   | 'cloud'
@@ -32,23 +34,15 @@ export interface Certification {
   updatedAt?: string;
 }
 
-const BASE_URL = "http://localhost:5000/api/certifications";
-
 export async function createCertification(data: Partial<Certification>): Promise<Certification> {
-  const res = await fetch(BASE_URL, {
+  return apiClient.fetch<Certification>('/certifications', {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error(`Failed to create certification (${res.status})`);
-  return res.json();
 }
 
 export async function getCertification(id: string): Promise<Certification> {
-  const res = await fetch(`${BASE_URL}/${id}`, { credentials: "include" });
-  if (!res.ok) throw new Error(`Failed to fetch certification (${res.status})`);
-  return res.json();
+  return apiClient.fetch<Certification>(`/certifications/${id}`);
 }
 
 export async function getCertificationsByUserId(
@@ -60,53 +54,41 @@ export async function getCertificationsByUserId(
   if (filters?.platform) params.append('platform', filters.platform);
 
   const queryString = params.toString();
-  const url = `${BASE_URL}/user/${userId}${queryString ? `?${queryString}` : ''}`;
+  const url = `/certifications/user/${userId}${queryString ? `?${queryString}` : ''}`;
 
-  const res = await fetch(url, { credentials: "include" });
-  if (!res.ok) throw new Error(`Failed to fetch certifications (${res.status})`);
-  return res.json();
+  return apiClient.fetch<Certification[]>(url);
 }
 
 export async function getPublicCertifications(userId: string): Promise<Certification[]> {
-  const res = await fetch(`${BASE_URL}/public/${userId}`);
-  if (!res.ok) throw new Error(`Failed to fetch public certifications (${res.status})`);
-  return res.json();
+  return apiClient.fetch<Certification[]>(`/certifications/public/${userId}`);
 }
 
 export async function updateCertification(id: string, data: Partial<Certification>): Promise<Certification> {
-  const res = await fetch(`${BASE_URL}/${id}`, {
+  return apiClient.fetch<Certification>(`/certifications/${id}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error(`Failed to update certification (${res.status})`);
-  return res.json();
 }
 
 export async function deleteCertification(id: string): Promise<void> {
-  const res = await fetch(`${BASE_URL}/${id}`, {
+  return apiClient.fetch<void>(`/certifications/${id}`, {
     method: "DELETE",
-    credentials: "include",
   });
-  if (!res.ok) throw new Error(`Failed to delete certification (${res.status})`);
 }
 
 export async function reorderCertifications(certificationIds: string[]): Promise<void> {
-  const res = await fetch(`${BASE_URL}/reorder`, {
+  return apiClient.fetch<void>('/certifications/reorder', {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify({ certificationIds }),
   });
-  if (!res.ok) throw new Error(`Failed to reorder certifications (${res.status})`);
 }
 
 export async function uploadBadgeImage(file: File): Promise<{ badgeImageUrl: string }> {
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
   const formData = new FormData();
   formData.append("badgeImage", file);
 
-  const res = await fetch(`${BASE_URL}/upload-badge`, {
+  const res = await fetch(`${API_BASE_URL}/certifications/upload-badge`, {
     method: "POST",
     credentials: "include",
     body: formData,
@@ -117,11 +99,9 @@ export async function uploadBadgeImage(file: File): Promise<{ badgeImageUrl: str
 }
 
 export async function deleteBadgeImage(certificationId: string): Promise<void> {
-  const res = await fetch(`${BASE_URL}/${certificationId}/badge`, {
+  return apiClient.fetch<void>(`/certifications/${certificationId}/badge`, {
     method: "DELETE",
-    credentials: "include",
   });
-  if (!res.ok) throw new Error(`Failed to delete badge image (${res.status})`);
 }
 
 // Server base URL for constructing full image URLs

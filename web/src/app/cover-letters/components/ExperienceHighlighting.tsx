@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Target, TrendingUp, Lightbulb, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { analyzeExperiences } from "@/lib/ai.api";
 
 interface Experience {
   index: number;
@@ -49,18 +50,7 @@ export default function ExperienceHighlighting({
     setError(null);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(`${apiUrl}/ai/experience-analysis`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, jobId }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to analyze experiences");
-      }
-
-      const data = await response.json();
+      const data = await analyzeExperiences({ userId, jobId });
       setAnalysis(data.data);
 
       // Pre-select top 3 experiences

@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import { X, Upload, Loader2, FileText, Check } from 'lucide-react';
-import { apiClient } from '@/lib/api';
 import { resumeApi } from '@/lib/resume.api';
+import { parseResume } from '@/lib/ai.api';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 
@@ -82,20 +82,7 @@ export default function ImportResumeModal({
             setError(null);
 
             // Step 1: Parse the resume file using AI
-            const formData = new FormData();
-            formData.append('file', file);
-
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/ai/resume/parse`, {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.message || 'Failed to parse resume file');
-            }
-
-            const parseResponse = await response.json() as { success: boolean; data: any };
+            const parseResponse = await parseResume(file);
 
             if (!parseResponse.success || !parseResponse.data) {
                 throw new Error('Failed to parse resume file - no data returned');

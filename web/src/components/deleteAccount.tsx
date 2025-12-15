@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { sendDeletionEmail } from "@/lib/user.api";
 
 interface DeleteAccountModalProps {
     isOpen: boolean;
@@ -69,20 +70,10 @@ export default function DeleteAccountModal({
             }
 
             try {
-                const emailResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/users/send-deletion-email`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        email: user.email,
-                        userName: user.displayName || 'User'
-                    })
+                await sendDeletionEmail({
+                    email: user.email || '',
+                    userName: user.displayName || 'User'
                 });
-
-                if (!emailResponse.ok) {
-                    console.warn('Failed to send deletion email, but account was deleted');
-                }
             } catch (emailError) {
                 console.warn('Email send failed:', emailError);
             }
