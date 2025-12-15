@@ -1,5 +1,6 @@
 'use client'
 
+import Image from "next/image"
 import { useEffect, useState } from "react"
 import DeleteAccount from "./deleteAccount"
 import { Button } from "@/components/ui/button"
@@ -245,16 +246,18 @@ export default function ProfileForm() {
             <div className="flex justify-center">
               <div className="relative w-32 h-32 rounded-full overflow-hidden border-4 border-border">
                 {user?.profilePhotoUrl ? (
-                  <img
+                  <Image
                     src={user.profilePhotoUrl}
                     alt="Profile"
-                    className="w-full h-full object-cover"
+                    fill
+                    className="object-cover"
                   />
                 ) : (
-                  <img
+                  <Image
                     src="/default_profile.png"
                     alt="Default profile"
-                    className="w-full h-full object-cover opacity-50"
+                    fill
+                    className="object-cover opacity-50"
                   />
                 )}
               </div>
