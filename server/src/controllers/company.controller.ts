@@ -266,6 +266,11 @@ export const researchCompany = async (
 /**
  * Get recent company news and updates
  * POST /api/company/news
+ *
+ * Implements caching:
+ * - Checks database first for cached news
+ * - Returns cached news if fresh (< 24 hours old)
+ * - Otherwise calls AI and saves to database
  */
 export const getCompanyNews = async (
   req: Request<{}, {}, CompanyNewsRequest>,
@@ -299,24 +304,122 @@ export const getCompanyNews = async (
       }
     }
 
-    const newsInput = {
-      companyName: jobCompany || companyName,
-      jobId,
-      focusAreas: focusAreas || [],
-    };
+    const targetCompanyName = jobCompany || companyName;
 
-    const companyNews = await aiService.getCompanyNews(newsInput);
+    // Check if company exists in database
+    const company = await prisma.company.findFirst({
+      where: {
+        name: {
+          equals: targetCompanyName,
+          mode: "insensitive",
+        },
+      },
+      include: {
+        company_news: {
+          orderBy: { publish_date: "desc" },
+          take: 20, // Get most recent 20 articles
+        },
+      },
+    });
 
-    // Handle case where AI service returns invalid data
-    if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
-      console.error("[Company News] Invalid response from AI service:", companyNews);
-      sendErrorResponse(
-        res,
-        500,
-        "INTERNAL_ERROR",
-        "AI service returned invalid news data"
+    // Check if cached news is fresh (less than 24 hours old)
+    const CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+    const now = new Date();
+    let hasFreshCache = false;
+
+    if (company?.company_news && company.company_news.length > 0) {
+      // Check if the most recent news item is less than 24 hours old
+      const mostRecentNews = company.company_news[0];
+      if (mostRecentNews.updated_at) {
+        const timeDiff = now.getTime() - mostRecentNews.updated_at.getTime();
+        hasFreshCache = timeDiff < CACHE_DURATION_MS;
+      }
+    }
+
+    let companyNews;
+    let fromCache = false;
+
+    if (hasFreshCache && company) {
+      // Use cached news from database
+      console.log(
+        `[Company News] ✅ Using cached news for "${targetCompanyName}" (${company.company_news.length} articles)`
       );
-      return;
+
+      // Transform cached news to expected format
+      companyNews = {
+        articles: company.company_news.map((news) => ({
+          title: news.headline,
+          summary: news.summary || "",
+          publishDate: news.publish_date.toISOString().split("T")[0],
+          category: news.category,
+          source: news.source || "Unknown",
+          url: news.url || null,
+          relevanceScore: news.relevance_score || 50,
+          keyPoints: news.key_points as string[] | undefined,
+        })),
+        researchDate: company.company_news[0].updated_at?.toISOString() || now.toISOString(),
+      };
+      fromCache = true;
+    } else {
+      // Fetch fresh news from AI
+      console.log(
+        `[Company News] 🔄 Fetching fresh news for "${targetCompanyName}"${
+          company?.company_news.length ? " (cache expired)" : " (new company)"
+        }`
+      );
+
+      const newsInput = {
+        companyName: targetCompanyName,
+        jobId,
+        focusAreas: focusAreas || [],
+      };
+
+      companyNews = await aiService.getCompanyNews(newsInput);
+
+      // Handle case where AI service returns invalid data
+      if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
+        console.error("[Company News] Invalid response from AI service:", companyNews);
+        sendErrorResponse(
+          res,
+          500,
+          "INTERNAL_ERROR",
+          "AI service returned invalid news data"
+        );
+        return;
+      }
+
+      // Save news to database for caching
+      if (company) {
+        try {
+          // Delete old news for this company
+          await prisma.company_news.deleteMany({
+            where: { company_id: company.id },
+          });
+
+          // Insert new news articles
+          await prisma.company_news.createMany({
+            data: companyNews.articles.map((article: any) => ({
+              company_id: company.id,
+              headline: article.title.substring(0, 500),
+              summary: article.summary,
+              publish_date: new Date(article.publishDate),
+              category: article.category.substring(0, 50),
+              source: article.source?.substring(0, 255),
+              url: article.url?.substring(0, 1000),
+              relevance_score: article.relevanceScore,
+              key_points: article.keyPoints || [],
+              sentiment: "positive", // Default since we don't have sentiment in schema
+            })),
+          });
+
+          console.log(
+            `[Company News] 💾 Saved ${companyNews.articles.length} news articles to database for "${targetCompanyName}"`
+          );
+        } catch (dbError) {
+          console.error("[Company News] Failed to save to database:", dbError);
+          // Non-fatal - continue with response even if cache save fails
+        }
+      }
     }
 
     // Transform CompanyNewsOutput (with articles) to CompanyNewsResult (with newsItems)
@@ -392,7 +495,7 @@ export const refreshCompanyNews = async (
     // Get company name from database
     const company = await prisma.company.findUnique({
       where: { id: companyId },
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!company) {
@@ -404,6 +507,8 @@ export const refreshCompanyNews = async (
       companyName: company.name,
       focusAreas: focusAreas || [],
     };
+
+    console.log(`[Company News Refresh] 🔄 Force refreshing news for "${company.name}"`);
 
     const companyNews = await aiService.getCompanyNews(newsInput);
 
@@ -419,8 +524,36 @@ export const refreshCompanyNews = async (
       return;
     }
 
-    // TODO: Save to company_news table when caching is implemented
-    // For now, just return the fresh data
+    // Save to company_news table
+    try {
+      // Delete old news for this company
+      await prisma.company_news.deleteMany({
+        where: { company_id: company.id },
+      });
+
+      // Insert new news articles
+      await prisma.company_news.createMany({
+        data: companyNews.articles.map((article: any) => ({
+          company_id: company.id,
+          headline: article.title.substring(0, 500),
+          summary: article.summary,
+          publish_date: new Date(article.publishDate),
+          category: article.category.substring(0, 50),
+          source: article.source?.substring(0, 255),
+          url: article.url?.substring(0, 1000),
+          relevance_score: article.relevanceScore,
+          key_points: article.keyPoints || [],
+          sentiment: "positive", // Default
+        })),
+      });
+
+      console.log(
+        `[Company News Refresh] 💾 Saved ${companyNews.articles.length} news articles to database for "${company.name}"`
+      );
+    } catch (dbError) {
+      console.error("[Company News Refresh] Failed to save to database:", dbError);
+      // Non-fatal - continue with response
+    }
 
     const categoryMap: Record<string, "product_launch" | "funding" | "acquisition" | "partnership" | "leadership_change" | "expansion" | "financial_results" | "controversy" | "award" | "other"> = {
       product_launch: "product_launch",
@@ -479,6 +612,8 @@ export const refreshCompanyNews = async (
 /**
  * Export company news (CSV or PDF)
  * GET /api/companies/:companyId/news/export?format=csv|pdf&category=...&search=...
+ *
+ * Uses cached data from database if available (< 24 hours old)
  */
 export const exportCompanyNews = async (
   req: Request<{ companyId: string }, {}, {}, { format?: string; category?: string; search?: string }>,
@@ -488,10 +623,17 @@ export const exportCompanyNews = async (
     const { companyId } = req.params;
     const { format = "csv", category, search } = req.query;
 
-    // Get company name
+    // Get company with cached news
     const company = await prisma.company.findUnique({
       where: { id: companyId },
-      select: { name: true },
+      select: {
+        id: true,
+        name: true,
+        company_news: {
+          orderBy: { publish_date: "desc" },
+          take: 100, // Get more for export
+        },
+      },
     });
 
     if (!company) {
@@ -499,22 +641,88 @@ export const exportCompanyNews = async (
       return;
     }
 
-    // TODO: When company_news table is populated, fetch from there
-    // For now, fetch fresh news
-    const newsInput = {
-      companyName: company.name,
-    };
+    // Check if cached news is fresh (less than 24 hours old)
+    const CACHE_DURATION_MS = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    let useCache = false;
 
-    const companyNews = await aiService.getCompanyNews(newsInput);
+    if (company.company_news && company.company_news.length > 0) {
+      const mostRecentNews = company.company_news[0];
+      if (mostRecentNews.updated_at) {
+        const timeDiff = now.getTime() - mostRecentNews.updated_at.getTime();
+        useCache = timeDiff < CACHE_DURATION_MS;
+      }
+    }
 
-    if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
-      sendErrorResponse(
-        res,
-        500,
-        "INTERNAL_ERROR",
-        "Failed to fetch company news for export"
+    let companyNews;
+
+    if (useCache) {
+      // Use cached news from database
+      console.log(
+        `[Company News Export] ✅ Using cached news for "${company.name}" (${company.company_news.length} articles)`
       );
-      return;
+
+      companyNews = {
+        articles: company.company_news.map((news) => ({
+          title: news.headline,
+          summary: news.summary || "",
+          publishDate: news.publish_date.toISOString().split("T")[0],
+          category: news.category,
+          source: news.source || "Unknown",
+          url: news.url || null,
+          relevanceScore: news.relevance_score || 50,
+          keyPoints: news.key_points as string[] | undefined,
+        })),
+      };
+    } else {
+      // Fetch fresh news from AI
+      console.log(
+        `[Company News Export] 🔄 Fetching fresh news for export: "${company.name}"`
+      );
+
+      const newsInput = {
+        companyName: company.name,
+      };
+
+      companyNews = await aiService.getCompanyNews(newsInput);
+
+      if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
+        sendErrorResponse(
+          res,
+          500,
+          "INTERNAL_ERROR",
+          "Failed to fetch company news for export"
+        );
+        return;
+      }
+
+      // Save to database for future use
+      try {
+        await prisma.company_news.deleteMany({
+          where: { company_id: company.id },
+        });
+
+        await prisma.company_news.createMany({
+          data: companyNews.articles.map((article: any) => ({
+            company_id: company.id,
+            headline: article.title.substring(0, 500),
+            summary: article.summary,
+            publish_date: new Date(article.publishDate),
+            category: article.category.substring(0, 50),
+            source: article.source?.substring(0, 255),
+            url: article.url?.substring(0, 1000),
+            relevance_score: article.relevanceScore,
+            key_points: article.keyPoints || [],
+            sentiment: "positive",
+          })),
+        });
+
+        console.log(
+          `[Company News Export] 💾 Saved ${companyNews.articles.length} news articles to database`
+        );
+      } catch (dbError) {
+        console.error("[Company News Export] Failed to save to database:", dbError);
+      }
     }
 
     // Filter news based on query params
@@ -666,6 +874,8 @@ export const refreshCompanyNewsByName = async (
       return;
     }
 
+    console.log(`[Company News Refresh] 🔄 Force refreshing news for "${companyName}"`);
+
     const newsInput = {
       companyName,
       focusAreas: focusAreas || [],
@@ -682,6 +892,48 @@ export const refreshCompanyNewsByName = async (
         "AI service returned invalid news data"
       );
       return;
+    }
+
+    // Save to company_news table if company exists
+    const company = await prisma.company.findFirst({
+      where: {
+        name: {
+          equals: companyName,
+          mode: "insensitive",
+        },
+      },
+    });
+
+    if (company) {
+      try {
+        // Delete old news for this company
+        await prisma.company_news.deleteMany({
+          where: { company_id: company.id },
+        });
+
+        // Insert new news articles
+        await prisma.company_news.createMany({
+          data: companyNews.articles.map((article: any) => ({
+            company_id: company.id,
+            headline: article.title.substring(0, 500),
+            summary: article.summary,
+            publish_date: new Date(article.publishDate),
+            category: article.category.substring(0, 50),
+            source: article.source?.substring(0, 255),
+            url: article.url?.substring(0, 1000),
+            relevance_score: article.relevanceScore,
+            key_points: article.keyPoints || [],
+            sentiment: "positive", // Default
+          })),
+        });
+
+        console.log(
+          `[Company News Refresh] 💾 Saved ${companyNews.articles.length} news articles to database for "${companyName}"`
+        );
+      } catch (dbError) {
+        console.error("[Company News Refresh] Failed to save to database:", dbError);
+        // Non-fatal - continue with response
+      }
     }
 
     const categoryMap: Record<string, "product_launch" | "funding" | "acquisition" | "partnership" | "leadership_change" | "expansion" | "financial_results" | "controversy" | "award" | "other"> = {
@@ -741,6 +993,8 @@ export const refreshCompanyNewsByName = async (
 /**
  * Export company news by company name (alternative endpoint)
  * GET /api/companies/news/export?companyName=...&format=csv|pdf&category=...&search=...
+ *
+ * Uses cached data from database if available (< 24 hours old)
  */
 export const exportCompanyNewsByName = async (
   req: Request<{}, {}, {}, { companyName?: string; format?: string; category?: string; search?: string }>,
@@ -754,21 +1008,106 @@ export const exportCompanyNewsByName = async (
       return;
     }
 
-    // Fetch fresh news
-    const newsInput = {
-      companyName: companyName as string,
-    };
+    // Get company with cached news
+    const company = await prisma.company.findFirst({
+      where: {
+        name: {
+          equals: companyName as string,
+          mode: "insensitive",
+        },
+      },
+      include: {
+        company_news: {
+          orderBy: { publish_date: "desc" },
+          take: 100, // Get more for export
+        },
+      },
+    });
 
-    const companyNews = await aiService.getCompanyNews(newsInput);
+    // Check if cached news is fresh (less than 24 hours old)
+    const CACHE_DURATION_MS = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    let useCache = false;
 
-    if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
-      sendErrorResponse(
-        res,
-        500,
-        "INTERNAL_ERROR",
-        "Failed to fetch company news for export"
+    if (company?.company_news && company.company_news.length > 0) {
+      const mostRecentNews = company.company_news[0];
+      if (mostRecentNews.updated_at) {
+        const timeDiff = now.getTime() - mostRecentNews.updated_at.getTime();
+        useCache = timeDiff < CACHE_DURATION_MS;
+      }
+    }
+
+    let companyNews;
+
+    if (useCache && company) {
+      // Use cached news from database
+      console.log(
+        `[Company News Export] ✅ Using cached news for "${companyName}" (${company.company_news.length} articles)`
       );
-      return;
+
+      companyNews = {
+        articles: company.company_news.map((news) => ({
+          title: news.headline,
+          summary: news.summary || "",
+          publishDate: news.publish_date.toISOString().split("T")[0],
+          category: news.category,
+          source: news.source || "Unknown",
+          url: news.url || null,
+          relevanceScore: news.relevance_score || 50,
+          keyPoints: news.key_points as string[] | undefined,
+        })),
+      };
+    } else {
+      // Fetch fresh news from AI
+      console.log(
+        `[Company News Export] 🔄 Fetching fresh news for export: "${companyName}"`
+      );
+
+      const newsInput = {
+        companyName: companyName as string,
+      };
+
+      companyNews = await aiService.getCompanyNews(newsInput);
+
+      if (!companyNews || !companyNews.articles || !Array.isArray(companyNews.articles)) {
+        sendErrorResponse(
+          res,
+          500,
+          "INTERNAL_ERROR",
+          "Failed to fetch company news for export"
+        );
+        return;
+      }
+
+      // Save to database if company exists
+      if (company) {
+        try {
+          await prisma.company_news.deleteMany({
+            where: { company_id: company.id },
+          });
+
+          await prisma.company_news.createMany({
+            data: companyNews.articles.map((article: any) => ({
+              company_id: company.id,
+              headline: article.title.substring(0, 500),
+              summary: article.summary,
+              publish_date: new Date(article.publishDate),
+              category: article.category.substring(0, 50),
+              source: article.source?.substring(0, 255),
+              url: article.url?.substring(0, 1000),
+              relevance_score: article.relevanceScore,
+              key_points: article.keyPoints || [],
+              sentiment: "positive",
+            })),
+          });
+
+          console.log(
+            `[Company News Export] 💾 Saved ${companyNews.articles.length} news articles to database`
+          );
+        } catch (dbError) {
+          console.error("[Company News Export] Failed to save to database:", dbError);
+        }
+      }
     }
 
     // Filter news based on query params
