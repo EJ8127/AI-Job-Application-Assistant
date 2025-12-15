@@ -8,6 +8,7 @@ import {
 import { sendErrorResponse } from "../utils/errorResponse";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { getAuth } from "../config/firebase";
+import CacheService from "../services/cache.service";
 
 export const createUserProfile = async (
   req: AuthRequest,
@@ -31,6 +32,10 @@ export const createUserProfile = async (
     const userProfile = await prisma.userProfile.create({
       data: { ...req.body, userId },
     });
+
+    // Invalidate user profile cache
+    await CacheService.deletePattern(`http:*:/api/user-profiles/${userId}`);
+
     res.status(201).json(userProfile);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -163,6 +168,9 @@ export const updateUserProfile = async (
       }
     }
 
+    // Invalidate user profile cache
+    await CacheService.deletePattern(`http:*:/api/user-profiles/${userId}`);
+
     res.json(userProfile);
   } catch (error) {
     sendErrorResponse(
@@ -204,6 +212,10 @@ export const deleteUserProfile = async (
     await prisma.userProfile.delete({
       where: { userId },
     });
+
+    // Invalidate user profile cache
+    await CacheService.deletePattern(`http:*:/api/user-profiles/${userId}`);
+
     res.status(204).send();
   } catch (error) {
     sendErrorResponse(

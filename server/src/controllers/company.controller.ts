@@ -10,6 +10,7 @@ import { sendErrorResponse } from "../utils/errorResponse";
 import { aiService } from "../services/aiService";
 import { AuthRequest } from "../middleware/auth.middleware";
 import PDFDocument from "pdfkit";
+import CacheService from "../services/cache.service";
 
 // Helper function to truncate strings to database column limits
 const truncateString = (str: string | null | undefined, maxLength: number): string | undefined => {
@@ -38,6 +39,10 @@ export const createCompany = async (
     const company = await prisma.company.create({
       data: req.body,
     });
+
+    // Invalidate company list cache
+    await CacheService.deletePattern(`http:*:/api/companies`);
+
     res.status(201).json(company);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -147,6 +152,11 @@ export const updateCompany = async (
       where: { id },
       data: req.body,
     });
+
+    // Invalidate cache for this specific company and company list
+    await CacheService.deletePattern(`http:*:/api/companies/${id}`);
+    await CacheService.deletePattern(`http:*:/api/companies`);
+
     res.json(company);
   } catch (error) {
     sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to update company");
@@ -172,6 +182,11 @@ export const deleteCompany = async (
     await prisma.company.delete({
       where: { id },
     });
+
+    // Invalidate cache for this specific company and company list
+    await CacheService.deletePattern(`http:*:/api/companies/${id}`);
+    await CacheService.deletePattern(`http:*:/api/companies`);
+
     res.status(204).send();
   } catch (error) {
     sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to delete company");

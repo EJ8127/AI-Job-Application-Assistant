@@ -2,14 +2,16 @@
 import { Router } from "express";
 import * as jobOpportunityController from "../controllers/jobOpportunity.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
+import { CachePresets } from "../middleware/cache/cache.middleware";
 
 const router = Router();
 
 router.post("/", authMiddleware, jobOpportunityController.createJobOpportunity);
-router.get("/:id", authMiddleware, jobOpportunityController.getJobOpportunity);
+router.get("/:id", authMiddleware, CachePresets.short, jobOpportunityController.getJobOpportunity);
 router.get(
   "/user/:userId",
   authMiddleware,
+  CachePresets.short,
   jobOpportunityController.getJobOpportunitiesByUserId
 );
 router.patch(
