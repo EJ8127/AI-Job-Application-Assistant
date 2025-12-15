@@ -94,12 +94,76 @@ export const createApplicationHistory = async (
       return;
     }
 
+    // Calculate days_since_submission if not provided
+    const historyData: any = { ...req.body };
+    if (!historyData.days_since_submission) {
+      const applicationDate =
+        job.application_date ||
+        (job.application_timestamp
+          ? new Date(job.application_timestamp)
+          : null);
+
+      if (applicationDate) {
+        const today = new Date();
+        const diffTime =
+          today.getTime() - new Date(applicationDate).getTime();
+        const daysSince = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        if (daysSince >= 0) {
+          historyData.days_since_submission = daysSince;
+        }
+      }
+    }
+
+    // Set response_date if this is a response status
+    const responseStatuses = [
+      "phone_screen",
+      "interview",
+      "offer",
+      "rejected",
+    ];
+    if (responseStatuses.includes(status) && !historyData.response_date) {
+      historyData.response_date = new Date();
+    }
+
     const applicationHistory = await prisma.applicationHistory.create({
-      data: req.body,
+      data: historyData,
     });
+
+    // Update job status and set application_date/application_timestamp if status is "applied"
+    const updateData: any = { currentStatus: status };
+
+    // Set application_date and application_timestamp when status changes to "applied" for the first time
+    if (status === "applied" && !job.application_date && !job.application_timestamp) {
+      const now = new Date();
+      updateData.application_date = now; // Will be stored as Date
+      updateData.application_timestamp = now; // Will be stored as Timestamp
+    }
+
+    // Set first_response_date if this is the first response
+    if (
+      responseStatuses.includes(status) &&
+      !job.first_response_date
+    ) {
+      updateData.first_response_date = new Date();
+      const applicationDate =
+        job.application_date ||
+        (job.application_timestamp
+          ? new Date(job.application_timestamp)
+          : null);
+
+      if (applicationDate) {
+        const diffTime =
+          new Date().getTime() - new Date(applicationDate).getTime();
+        const daysToResponse = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        if (daysToResponse >= 0) {
+          updateData.days_to_first_response = daysToResponse;
+        }
+      }
+    }
+
     await prisma.jobOpportunity.update({
       where: { id: jobId },
-      data: { currentStatus: status },
+      data: updateData,
     });
 
     await updateABTestResults(jobId, status);

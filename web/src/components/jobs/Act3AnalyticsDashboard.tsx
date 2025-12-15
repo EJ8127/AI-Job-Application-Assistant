@@ -21,6 +21,8 @@ import JobSearchGoals from "./JobSearchGoals";
 import InterviewConfidenceTracking from "./InterviewConfidenceTracking";
 import SkillsDemandAnalysis from "./SkillsDemandAnalysis";
 import TimeManagementAnalytics from "./TimeManagementAnalytics";
+import SuccessOptimizationDashboard from "./SuccessOptimizationDashboard";
+import ResponseTimeTracking from "./ResponseTimeTracking";
 
 /**
  * Act 3: Analytics Dashboard and Performance Insights
@@ -37,11 +39,16 @@ export default function Act3AnalyticsDashboard() {
   return (
     <div className="w-full">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 mb-6">
+        <TabsList className="grid w-full grid-cols-5 mb-6">
           <TabsTrigger value="job-search" className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" />
             <span className="hidden sm:inline">Job Search</span>
             <span className="sm:hidden">Search</span>
+          </TabsTrigger>
+          <TabsTrigger value="application-success" className="flex items-center gap-2">
+            <Target className="h-4 w-4" />
+            <span className="hidden sm:inline">Application Success</span>
+            <span className="sm:hidden">Success</span>
           </TabsTrigger>
           <TabsTrigger value="interview" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
@@ -73,6 +80,22 @@ export default function Act3AnalyticsDashboard() {
             </div>
             <JobStatisticsDashboard />
             <ApplicationSuccessRateAnalysis />
+          </div>
+        </TabsContent>
+
+        {/* Application Success Optimization */}
+        <TabsContent value="application-success" className="space-y-6 mt-0">
+          <div className="space-y-6">
+            <div className="text-center">
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Application Success Optimization
+              </h2>
+              <p className="text-gray-600">
+                Optimize your application strategy with data-driven insights
+              </p>
+            </div>
+            <SuccessOptimizationDashboard />
+            <ResponseTimeTracking />
           </div>
         </TabsContent>
 
