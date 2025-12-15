@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import JobApplicationPipeline from "@/components/jobs/jobPipeline";
+import MultiPlatformApplicationsDashboard from "@/components/jobs/MultiPlatformApplicationsDashboard";
 
 export default function profile() {
   const router = useRouter();
@@ -50,6 +51,8 @@ export default function profile() {
         <SidebarTrigger />
         <div className="container mx-auto  px-4 space-y-6">
           <JobApplicationPipeline />
+          {/* Multi-platform email import + dedupe dashboard */}
+        <MultiPlatformApplicationsDashboard />
         </div>
       </main>
     </SidebarProvider>

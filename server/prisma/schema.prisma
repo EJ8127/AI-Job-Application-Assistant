@@ -294,6 +294,8 @@ model JobOpportunity {
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
   trackedEmails               TrackedEmail[]
+  masterJobLogs               application_deduplication_log[] @relation("MasterJobLogs")
+  duplicateJobLogs            application_deduplication_log[] @relation("DuplicateJobLogs")
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -1695,6 +1697,9 @@ model TrackedEmail {
   updatedAt          DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   gmailIntegration   GmailIntegration @relation(fields: [gmailIntegrationId], references: [id], onDelete: Cascade)
   jobOpportunity     JobOpportunity?  @relation(fields: [jobOpportunityId], references: [id])
+  platform_detected    String?  @map("platform_detected") @db.VarChar(50)
+  application_detected Boolean  @default(false) @map("application_detected")
+  extracted_job_data   Json?    @map("extracted_job_data")
 
   @@unique([gmailIntegrationId, gmailMessageId])
   @@index([gmailIntegrationId], map: "idx_tracked_email_integration_id")
@@ -1703,6 +1708,8 @@ model TrackedEmail {
   @@index([receivedAt], map: "idx_tracked_email_received_at")
   @@index([isProcessed], map: "idx_tracked_email_is_processed")
   @@map("tracked_emails")
+  @@index([platform_detected], map: "idx_tracked_email_platform")
+  @@index([application_detected], map: "idx_tracked_email_application_detected")
 }
 
 model ScheduledApplication {
@@ -1756,6 +1763,38 @@ model GeocodingCache {
   @@index([expiresAt], map: "idx_geocoding_cache_expires")
   @@index([normalizedQuery], map: "idx_geocoding_cache_normalized_query")
   @@map("geocoding_cache")
+}
+
+model platform_email_patterns {
+  id           String   @id @default(uuid()) @db.Uuid
+  platform     String   @db.VarChar(50)
+  pattern_type String   @db.VarChar(50)  // 'sender', 'subject', 'body'
+  pattern      String   // The actual pattern to match
+  priority     Int      @default(1)
+  is_active    Boolean  @default(true) @map("is_active")
+  created_at   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updated_at   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  
+  @@index([platform], map: "idx_platform_patterns_platform")
+  @@index([is_active], map: "idx_platform_patterns_active")
+}
+
+model application_deduplication_log {
+  id                    String         @id @default(uuid()) @db.Uuid
+  master_job_id         String         @map("master_job_id") @db.Uuid
+  duplicate_job_id      String         @map("duplicate_job_id") @db.Uuid
+  confidence_score      Decimal        @db.Decimal(3, 2)
+  matched_fields        Json           @map("matched_fields")
+  deduplication_method  String         @db.VarChar(50)  // 'automatic', 'manual', 'user_confirmed'
+  created_at            DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  
+  // Relations back to jobs
+  masterJob     JobOpportunity @relation("MasterJobLogs", fields: [master_job_id], references: [id], onDelete: Cascade)
+  duplicateJob  JobOpportunity @relation("DuplicateJobLogs", fields: [duplicate_job_id], references: [id], onDelete: Cascade)
+  
+  @@unique([master_job_id, duplicate_job_id])
+  @@index([master_job_id], map: "idx_dedup_log_master")
+  @@index([duplicate_job_id], map: "idx_dedup_log_duplicate")
 }
 
 enum application_status {
