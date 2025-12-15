@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -305,12 +306,13 @@ export default function TeamDashboard() {
                   {members.slice(0, 5).map((member) => (
                     <div key={member.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-cyan-100 rounded-full flex items-center justify-center">
+                        <div className="relative w-10 h-10 bg-cyan-100 rounded-full flex items-center justify-center overflow-hidden">
                           {member.user.profilePhotoUrl ? (
-                            <img 
-                              src={member.user.profilePhotoUrl} 
+                            <Image
+                              src={member.user.profilePhotoUrl}
                               alt={`${member.user.firstName} ${member.user.lastName}`}
-                              className="w-10 h-10 rounded-full object-cover"
+                              fill
+                              className="rounded-full object-cover"
                             />
                           ) : (
                             <span className="text-cyan-600 font-semibold">
@@ -378,12 +380,13 @@ export default function TeamDashboard() {
                 {members.map((member) => (
                   <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-cyan-100 rounded-full flex items-center justify-center">
+                      <div className="relative w-12 h-12 bg-cyan-100 rounded-full flex items-center justify-center overflow-hidden">
                         {member.user.profilePhotoUrl ? (
-                          <img 
-                            src={member.user.profilePhotoUrl} 
+                          <Image
+                            src={member.user.profilePhotoUrl}
                             alt={`${member.user.firstName} ${member.user.lastName}`}
-                            className="w-12 h-12 rounded-full object-cover"
+                            fill
+                            className="rounded-full object-cover"
                           />
                         ) : (
                           <span className="text-cyan-600 font-semibold text-lg">

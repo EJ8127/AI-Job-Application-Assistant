@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -256,12 +257,13 @@ export default function ContactManagement() {
             onClick={() => handleViewContact(contact)}
         >
             <div className="flex items-center gap-3 flex-1">
-                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <div className="relative h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                     {contact.profilePhotoUrl ? (
-                        <img
+                        <Image
                             src={contact.profilePhotoUrl}
                             alt={contact.fullName}
-                            className="h-10 w-10 rounded-full object-cover"
+                            fill
+                            className="rounded-full object-cover"
                         />
                     ) : (
                         <User className="h-5 w-5 text-primary" />
@@ -691,12 +693,13 @@ export default function ContactManagement() {
                                         onClick={() => handleViewContact(contact)}
                                     >
                                         <div className="flex items-center gap-4 flex-1">
-                                            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+                                            <div className="relative h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
                                                 {contact.profilePhotoUrl ? (
-                                                    <img
+                                                    <Image
                                                         src={contact.profilePhotoUrl}
                                                         alt={contact.fullName}
-                                                        className="h-12 w-12 rounded-full object-cover"
+                                                        fill
+                                                        className="rounded-full object-cover"
                                                     />
                                                 ) : (
                                                     <User className="h-6 w-6 text-primary" />
