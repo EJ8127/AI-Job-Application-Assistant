@@ -41,6 +41,8 @@ export const testLogin = async (req: Request, res: Response): Promise<void> => {
       const sessionToken = createSessionToken(uid);
       setSessionCookie(res, sessionToken);
 
+      console.log(sessionToken);
+
       res.status(200).json({
         message: "Login successful",
         user: { userId: uid, email },

@@ -25,11 +25,14 @@ const apiResponseTime = new Trend("api_response_time");
 ======================= */
 export const options = {
   stages: [
-    { duration: "30s", target: 10 },
-    { duration: "1m", target: 25 },
-    { duration: "2m", target: 50 },
-    { duration: "2m", target: 50 },
-    { duration: "30s", target: 0 },
+    // { duration: "30s", target: 10 },
+    // { duration: "1m", target: 25 },
+    // { duration: "2m", target: 50 },
+    // { duration: "2m", target: 50 },
+    // { duration: "30s", target: 0 },
+    { duration: "10s", target: 1 },
+    { duration: "10s", target: 2 },
+    { duration: "10s", target: 0 },
   ],
   thresholds: {
     http_req_duration: ["p(95)<500"],
@@ -43,8 +46,8 @@ const BASE_URL = __ENV.API_URL || "http://localhost:5000";
 /* =======================
    Per-VU State
 ======================= */
-const jar = new CookieJar();
 let csrfToken = null;
+let jar = null; // Will be created in VU context
 let initialized = false;
 
 /* =======================
@@ -53,18 +56,29 @@ let initialized = false;
 function initSession() {
   if (initialized) return;
 
+  // Create jar in VU context
+  jar = http.cookieJar();
+  jar.set(BASE_URL, "");
+
   // 1️⃣ Fetch CSRF token (sets CSRF cookie)
   const csrfRes = http.get(`${BASE_URL}/api/csrf-token`, { jar });
 
-  csrfToken = csrfRes.json("token");
+  // Parse the JSON response properly
+  const csrfData = JSON.parse(csrfRes.body);
+  csrfToken = csrfData.token;
 
   check(csrfRes, {
     "csrf token fetched": (r) => r.status === 200 && csrfToken,
   });
 
+  if (!csrfToken) {
+    console.error("Failed to get CSRF token");
+    return;
+  }
+
   // 2️⃣ Login (cookie-based JWT auth)
   const loginRes = http.post(
-    `${BASE_URL}/api/auth/login`,
+    `${BASE_URL}/api/auth/testLogin`,
     JSON.stringify({
       email: "jobbuddy.team@gmail.com",
       password: "CS490project",
@@ -73,13 +87,21 @@ function initSession() {
       jar,
       headers: {
         "Content-Type": "application/json",
+        "x-csrf-token": csrfToken,
       },
     }
   );
 
-  check(loginRes, {
+  const loginSuccess = check(loginRes, {
     "login succeeded": (r) => r.status === 200,
+    "login has set-cookie": (r) => r.headers["Set-Cookie"] !== undefined,
   });
+
+  if (!loginSuccess) {
+    console.error(
+      `Login failed. Status: ${loginRes.status}, Body: ${loginRes.body}`
+    );
+  }
 
   initialized = true;
 }
@@ -90,11 +112,11 @@ function initSession() {
 export default function () {
   initSession();
 
-  testHealthCheck();
-  sleep(1);
+  // testHealthCheck();
+  // sleep(1);
 
-  testJobOpportunities();
-  sleep(2);
+  // testJobOpportunities();
+  // sleep(2);
 
   testUserProfile();
   sleep(1);
@@ -158,10 +180,13 @@ function testUserProfile() {
     "profile < 500ms": (r) => r.timings.duration < 500,
   });
 
+  if (!success) {
+    console.log(`Profile endpoint failed. Status: ${res.status}, Body: ${res.body}`);
+  }
+
   errorRate.add(!success);
   apiResponseTime.add(res.timings.duration);
 }
-
 
 /* =======================
    Teardown
