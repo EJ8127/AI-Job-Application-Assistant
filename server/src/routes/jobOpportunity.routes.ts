@@ -11,10 +11,10 @@ router.post("/", authMiddleware, jobOpportunityController.createJobOpportunity);
 router.get(
   "/user/:userId",
   authMiddleware,
-  CachePresets.short,
+  // Removed caching - job data changes frequently
   jobOpportunityController.getJobOpportunitiesByUserId
 );
-router.get("/:id", authMiddleware, CachePresets.short, jobOpportunityController.getJobOpportunity);
+router.get("/:id", authMiddleware, jobOpportunityController.getJobOpportunity);
 router.patch(
   "/:id",
   authMiddleware,
