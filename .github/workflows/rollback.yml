@@ -1,0 +1,80 @@
+name: Rollback Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_url:
+        description: 'Previous deployment URL from Vercel (e.g., jobbuddy-abc123.vercel.app)'
+        required: true
+        type: string
+      reason:
+        description: 'Reason for rollback'
+        required: false
+        type: string
+        default: 'Manual rollback requested'
+
+jobs:
+  rollback:
+    name: Rollback to Previous Version
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel Environment Information
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Promote Previous Deployment
+        run: |
+          echo "Rolling back to: ${{ inputs.deployment_url }}"
+          vercel promote ${{ inputs.deployment_url }} --token=${{ secrets.VERCEL_TOKEN }} --scope=${{ secrets.VERCEL_TEAM_ID }}
+
+      - name: Send Rollback Notification
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{ secrets.EMAIL_USERNAME }}
+          password: ${{ secrets.EMAIL_PASSWORD }}
+          subject: "⏮️ Rollback Completed - JobBuddy"
+          body: |
+            Rollback successfully completed!
+
+            Previous Deployment: ${{ inputs.deployment_url }}
+            Reason: ${{ inputs.reason }}
+
+            Rolled back by: ${{ github.actor }}
+            Time: ${{ github.event.repository.updated_at }}
+
+            The application has been restored to the previous stable version.
+          to: ${{ secrets.TEAM_EMAIL }}
+          from: JobBuddy Deployments
+        if: success()
+
+      - name: Send Rollback Failure Notification
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{ secrets.EMAIL_USERNAME }}
+          password: ${{ secrets.EMAIL_PASSWORD }}
+          subject: "❌ Rollback Failed - JobBuddy"
+          body: |
+            Rollback attempt failed!
+
+            Target Deployment: ${{ inputs.deployment_url }}
+            Reason: ${{ inputs.reason }}
+
+            Please check the logs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          to: ${{ secrets.TEAM_EMAIL }}
+          from: JobBuddy Deployments
+        if: failure()
