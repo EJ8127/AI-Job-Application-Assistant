@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -232,14 +233,12 @@ export default function CompanyProfile({
         <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           {company?.logoUrl && (
-            <img 
-              src={company.logoUrl} 
+            <Image
+              src={company.logoUrl}
               alt={`${displayName} logo`}
+              width={48}
+              height={48}
               className="h-12 w-12 object-contain rounded"
-              onError={(e) => {
-                // Hide image if it fails to load
-                e.currentTarget.style.display = 'none';
-              }}
             />
           )}
           <CardTitle className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   Certification,
   getCertificationsByUserId,
@@ -186,18 +187,17 @@ export default function CertificationList() {
                 {/* Badge Image */}
                 {getBadgeImageUrl(cert.badgeImageUrl) && (
                   <div className="flex-shrink-0">
-                    <img
+                    <Image
                       src={getBadgeImageUrl(cert.badgeImageUrl)!}
                       alt={`${cert.name} badge`}
+                      width={64}
+                      height={64}
                       className="w-16 h-16 object-contain rounded cursor-pointer hover:opacity-80 transition-opacity"
                       title="Click to enlarge"
                       onClick={() => setEnlargedImage({
                         url: getBadgeImageUrl(cert.badgeImageUrl)!,
                         name: cert.name
                       })}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = "none";
-                      }}
                     />
                   </div>
                 )}
@@ -331,9 +331,11 @@ export default function CertificationList() {
             >
               <X className="w-8 h-8" />
             </button>
-            <img
+            <Image
               src={enlargedImage.url}
               alt={`${enlargedImage.name} certificate`}
+              width={1200}
+              height={900}
               className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             />

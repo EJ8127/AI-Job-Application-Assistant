@@ -1,4 +1,4 @@
-import { apiClient } from './api';
+import { apiClient, getCSRFHeaders } from './api';
 
 export type CertificationCategory =
   | 'coding'
@@ -88,9 +88,13 @@ export async function uploadBadgeImage(file: File): Promise<{ badgeImageUrl: str
   const formData = new FormData();
   formData.append("badgeImage", file);
 
+  // Get CSRF headers for POST request
+  const csrfHeaders = await getCSRFHeaders();
+
   const res = await fetch(`${API_BASE_URL}/certifications/upload-badge`, {
     method: "POST",
     credentials: "include",
+    headers: csrfHeaders,
     body: formData,
   });
 

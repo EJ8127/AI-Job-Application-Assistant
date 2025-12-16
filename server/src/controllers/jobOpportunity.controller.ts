@@ -8,6 +8,7 @@ import {
 } from "../validators/jobOpportunity.validator";
 import { sendErrorResponse } from "../utils/errorResponse";
 import { AuthRequest } from "../middleware/auth.middleware";
+import CacheService from "../services/cache.service";
 
 // Helper function to link job to A/B test if the resume/cover letter is part of an active test
 async function linkJobToABTest(jobId: string, userId: string, resumeId?: string | null, coverLetterId?: string | null) {
@@ -199,6 +200,9 @@ export const createJobOpportunity = async (
 
     // Link job to A/B test if resume/cover letter is part of an active test
     await linkJobToABTest(jobOpportunity.id, userId, req.body.resumeId, req.body.coverLetterId);
+
+    // Invalidate user's job list cache
+    await CacheService.deletePattern(`http:*:/api/job-opportunities/user/${userId}`);
 
     res.status(201).json(jobOpportunity);
   } catch (error) {
@@ -418,6 +422,10 @@ export const updateJobOpportunity = async (
       await updateABTestResults(id, req.body.currentStatus, req.body.offer_received);
     }
 
+    // Invalidate cache for this specific job and user's job list
+    await CacheService.deletePattern(`http:*:/api/job-opportunities/${id}`);
+    await CacheService.deletePattern(`http:*:/api/job-opportunities/user/${userId}`);
+
     res.json(jobOpportunity);
   } catch (error) {
     sendErrorResponse(
@@ -459,6 +467,11 @@ export const deleteJobOpportunity = async (
     await prisma.jobOpportunity.delete({
       where: { id },
     });
+
+    // Invalidate cache for this specific job and user's job list
+    await CacheService.deletePattern(`http:*:/api/job-opportunities/${id}`);
+    await CacheService.deletePattern(`http:*:/api/job-opportunities/user/${userId}`);
+
     res.status(204).send();
   } catch (error) {
     sendErrorResponse(

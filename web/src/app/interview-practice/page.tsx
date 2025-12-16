@@ -1,9 +1,10 @@
 'use client'
 
+import { Suspense } from 'react';
 import { SideBar } from "@/components/app-sidebar"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
-import InterviewResponsePractice from "@/components/jobs/InterviewResponsePractice";
+import { LazyInterviewResponsePractice } from '@/components/lazy';
 
 export default function InterviewPracticePage() {
   const { user, loading } = useAuth();
@@ -34,7 +35,9 @@ export default function InterviewPracticePage() {
         </div>
         <div className="flex-1 p-6 overflow-y-auto">
           <div className="container mx-auto max-w-7xl">
-            <InterviewResponsePractice />
+            <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div></div>}>
+              <LazyInterviewResponsePractice />
+            </Suspense>
           </div>
         </div>
       </main>

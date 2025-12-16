@@ -1,11 +1,12 @@
 'use client'
 
+import { Suspense } from "react";
 import { SideBar } from "@/components/app-sidebar"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import JobOpportunitiesManager from "@/components/jobs/jobManagement";
+import { LazyJobOpportunitiesManager } from "@/components/lazy";
 
 export default function profile() {
   const router = useRouter();
@@ -49,7 +50,9 @@ export default function profile() {
       <main className="w-full">
         <SidebarTrigger />
         <div className="container mx-auto  px-4 space-y-6">
-          <JobOpportunitiesManager />
+          <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div></div>}>
+            <LazyJobOpportunitiesManager />
+          </Suspense>
         </div>
       </main>
     </SidebarProvider>

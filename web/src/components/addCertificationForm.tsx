@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import NextImage from "next/image";
 import {
   createCertification,
   updateCertification,
@@ -313,9 +314,11 @@ export default function AddCertificationForm({
             {/* Preview */}
             {previewUrl && (
               <div className="relative">
-                <img
+                <NextImage
                   src={previewUrl}
                   alt="Badge preview"
+                  width={96}
+                  height={96}
                   className="w-24 h-24 object-contain border rounded bg-gray-50"
                 />
                 <button

@@ -68,6 +68,7 @@ interface EnvironmentConfig {
   FEATURE_APPLICATION_QUALITY_SCORING: boolean;
 
   // Security
+  CSRF_SECRET?: string;
   RATE_LIMIT_MAX_REQUESTS: number;
   RATE_LIMIT_WINDOW_MINUTES: number;
   SESSION_SECRET?: string;
@@ -188,6 +189,7 @@ function validateAndLoadEnvironment(): EnvironmentConfig {
     FEATURE_APPLICATION_QUALITY_SCORING: parseBoolean(process.env.FEATURE_APPLICATION_QUALITY_SCORING, true),
 
     // Security
+    CSRF_SECRET: getOptional('CSRF_SECRET', 'default-csrf-secret-change-in-production'),
     RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.RATE_LIMIT_MAX_REQUESTS, 100),
     RATE_LIMIT_WINDOW_MINUTES: parseNumber(process.env.RATE_LIMIT_WINDOW_MINUTES, 15),
     SESSION_SECRET: getOptional('SESSION_SECRET'),

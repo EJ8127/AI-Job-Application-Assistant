@@ -3,9 +3,9 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import TeamTasks from '@/components/teams/TeamTasks';
+import { LazyTeamTasks } from '@/components/lazy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import { getMyTeams } from '@/lib/team.api';
@@ -83,7 +83,9 @@ export default function TeamTasksPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <TeamTasks teamId={teamId} />
+      <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div></div>}>
+        <LazyTeamTasks teamId={teamId} />
+      </Suspense>
     </div>
   );
 }
