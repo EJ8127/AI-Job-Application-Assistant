@@ -263,12 +263,12 @@ model JobOpportunity {
   locationLongitude           Decimal?                      @map("location_longitude") @db.Decimal(11, 8)
   locationTimezone            String?                       @map("location_timezone") @db.VarChar(50)
   locationType                String?                       @map("location_type") @db.VarChar(20)
-  first_response_date         DateTime?                     @map("first_response_date") @db.Date
-  days_to_first_response      Int?                          @map("days_to_first_response")
-  resume_version_label        String?                       @map("resume_version_label") @db.VarChar(50)
-  cover_letter_version_label  String?                       @map("cover_letter_version_label") @db.VarChar(50)
   application_outcome         String?                       @map("application_outcome") @db.VarChar(50)
+  cover_letter_version_label  String?                       @map("cover_letter_version_label") @db.VarChar(50)
+  days_to_first_response      Int?                          @map("days_to_first_response")
+  first_response_date         DateTime?                     @map("first_response_date") @db.Date
   outcome_marked_at           DateTime?                     @map("outcome_marked_at") @db.Timestamp(6)
+  resume_version_label        String?                       @map("resume_version_label") @db.VarChar(50)
   applicationHistory          ApplicationHistory[]
   applicationMaterials        ApplicationMaterial[]
   careerPathSimulations       CareerPathSimulation[]
@@ -372,8 +372,8 @@ model ApplicationHistory {
   submission_day_of_week Int?               @map("submission_day_of_week")
   submission_hour        Int?               @map("submission_hour")
   days_after_posting     Int?               @map("days_after_posting")
-  response_date          DateTime?           @map("response_date") @db.Timestamp(6)
   days_since_submission  Int?               @map("days_since_submission")
+  response_date          DateTime?          @map("response_date") @db.Timestamp(6)
   jobOpportunity         JobOpportunity     @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([jobId], map: "idx_application_history_job_id")

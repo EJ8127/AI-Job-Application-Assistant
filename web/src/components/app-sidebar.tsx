@@ -1,5 +1,5 @@
 'use client';
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight, BookOpen, HelpCircle, BarChart3 } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Sidebar,
@@ -32,6 +32,16 @@ export function SideBar() {
       title: 'Dashboard',
       url: '/dashboard',
       icon: Home,
+    },
+    {
+      title: 'Getting Started',
+      url: '/getting-started',
+      icon: BookOpen,
+    },
+    {
+      title: 'Interview Prep',
+      url: '/interview-prep',
+      icon: HelpCircle,
     },
     {
       title: 'Salary Negotiation',
@@ -178,7 +188,7 @@ export function SideBar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {/* Regular items before Documents */}
-              {personalItems.slice(0, 4).map((item) => (
+              {personalItems.slice(0, 6).map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <Link href={item.url}>
@@ -217,7 +227,7 @@ export function SideBar() {
               </Collapsible>
 
               {/* Remaining items after Documents */}
-              {personalItems.slice(4).map((item) => (
+              {personalItems.slice(6).map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <Link href={item.url}>
@@ -248,6 +258,40 @@ export function SideBar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarSeparator />
+
+        {/* Help & Legal */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Help & Legal</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/analytics" className="text-xs">
+                    <BarChart3 className="h-3 w-3" />
+                    <span>Analytics & Privacy</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/terms-of-service" className="text-xs">
+                    <FileText className="h-3 w-3" />
+                    <span>Terms of Service</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/privacy-policy" className="text-xs">
+                    <FileText className="h-3 w-3" />
+                    <span>Privacy Policy</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
