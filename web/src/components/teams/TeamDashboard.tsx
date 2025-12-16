@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { apiClient } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -79,16 +80,15 @@ export default function TeamDashboard() {
   const fetchTeamData = async () => {
     setLoading(true);
     try {
-      // Replace with actual API calls
-      const [teamRes, membersRes, statsRes] = await Promise.all([
-        fetch('/api/teams/current'),
-        fetch('/api/teams/current/members'),
-        fetch('/api/teams/current/stats')
+      const [teamData, membersData, statsData] = await Promise.all([
+        apiClient.fetch<Team>('/teams/current'),
+        apiClient.fetch<TeamMember[]>('/teams/current/members'),
+        apiClient.fetch<TeamStats>('/teams/current/stats')
       ]);
 
-      setTeam(await teamRes.json());
-      setMembers(await membersRes.json());
-      setStats(await statsRes.json());
+      setTeam(teamData);
+      setMembers(membersData);
+      setStats(statsData);
     } catch (error) {
       console.error('Failed to fetch team data:', error);
     } finally {

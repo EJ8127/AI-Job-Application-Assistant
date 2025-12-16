@@ -18,6 +18,18 @@ async function initializeCSRF() {
   csrfHeaderName = data.headerName ?? "x-csrf-token";
 }
 
+/**
+ * Get CSRF token and header name for direct fetch calls.
+ * Use this for special cases like FormData uploads that can't use apiClient.fetch.
+ * Only needed for mutating methods (POST/PUT/PATCH/DELETE), not GET requests.
+ */
+export async function getCSRFHeaders(): Promise<Record<string, string>> {
+  if (!csrfToken) {
+    await initializeCSRF();
+  }
+  return csrfToken ? { [csrfHeaderName]: csrfToken } : {};
+}
+
 export const apiClient = {
   async fetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const method = (options.method ?? "GET").toUpperCase();

@@ -66,7 +66,13 @@ app.use(
   session({
     secret: process.env.SESSION_SECRET!,
     resave: false,
-    saveUninitialized: false,
+    saveUninitialized: true, // Create session for CSRF token generation
+    cookie: {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production", // HTTPS only in production
+      sameSite: env.NODE_ENV === "production" ? "strict" : "lax", // Allow cross-origin in dev
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    },
   })
 );
 

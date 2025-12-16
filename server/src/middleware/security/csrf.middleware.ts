@@ -65,8 +65,18 @@ export const csrfProtection = (
     return next();
   }
 
-  // Apply CSRF protection
-  doubleCsrfProtection(req, res, next);
+  // Apply CSRF protection with proper error handling
+  doubleCsrfProtection(req, res, (err) => {
+    if (err) {
+      // Return 403 Forbidden for CSRF validation failures
+      return res.status(403).json({
+        error: "CSRF validation failed",
+        code: "CSRF_ERROR",
+        message: "Invalid or missing CSRF token",
+      });
+    }
+    next();
+  });
 };
 
 export { generateCsrfToken };
