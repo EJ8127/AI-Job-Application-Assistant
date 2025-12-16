@@ -280,8 +280,9 @@ export async function getApplicationImportSuggestions(
   for (const email of candidateEmails) {
     const extractedData = email.extracted_job_data as any;
 
-    // Only suggest if we have at least company name
-    if (extractedData && extractedData.company) {
+    // Show suggestion if we have company OR title (don't require both)
+    // Also show if we at least detected it as an application even without extraction
+    if (extractedData && (extractedData.company || extractedData.title)) {
       suggestions.push({
         emailId: email.id,
         subject: email.subject,
@@ -289,6 +290,17 @@ export async function getApplicationImportSuggestions(
         receivedAt: email.receivedAt,
         platform: email.platform_detected,
         extractedData,
+        confidence: email.confidence ? parseFloat(email.confidence.toString()) : 0,
+      });
+    } else {
+      // Still show the email as a suggestion, just with empty extracted data
+      suggestions.push({
+        emailId: email.id,
+        subject: email.subject,
+        sender: email.sender,
+        receivedAt: email.receivedAt,
+        platform: email.platform_detected,
+        extractedData: extractedData || { title: null, company: null },
         confidence: email.confidence ? parseFloat(email.confidence.toString()) : 0,
       });
     }

@@ -128,16 +128,17 @@ export function EmailsPageContent() {
     }
   }, [user, authLoading]);
 
-  const loadData = async () => {
+  const loadData = async (filterOverride?: string) => {
     try {
       setLoading(true);
       const status = await gmailApi.getStatus();
       setConnected(status.connected);
       setIntegration(status.integration);
 
+      const currentFilter = filterOverride !== undefined ? filterOverride : filter;
       if (status.connected) {
         const emailsData = await gmailApi.getEmails({
-          type: filter !== "all" ? filter : undefined,
+          type: currentFilter !== "all" ? currentFilter : undefined,
         });
         setEmails(emailsData.emails);
 
@@ -504,7 +505,7 @@ export function EmailsPageContent() {
                 value={filter}
                 onValueChange={(value) => {
                   setFilter(value);
-                  loadData();
+                  loadData(value);
                 }}
               >
                 <SelectTrigger className="w-48">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { gmailApi } from "@/lib/gmail.api";
 import {
   Collapsible,
   CollapsibleContent,
@@ -25,7 +26,6 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -46,11 +46,11 @@ import {
   MapPin,
   Briefcase,
   Download,
-  Calendar,
   TrendingUp,
   Clock,
   ChevronDown,
   ChevronUp,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
@@ -197,13 +197,19 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
   const [importing, setImporting] = useState<string | null>(null);
-  const [detectingPlatforms, setDetectingPlatforms] = useState(false);
+  const [rescanningAll, setRescanningAll] = useState(false);
   const [gapsData, setGapsData] = useState<GapsData | null>(null);
   const [platformBreakdowns, setPlatformBreakdowns] = useState<PlatformBreakdown[]>([]);
   const [exporting, setExporting] = useState(false);
 
   // Add Application dialog state (from email)
   const [addDialog, setAddDialog] = useState<{
+    open: boolean;
+    suggestion: ImportSuggestion | null;
+  }>({ open: false, suggestion: null });
+
+  // View Email dialog state
+  const [viewEmailDialog, setViewEmailDialog] = useState<{
     open: boolean;
     suggestion: ImportSuggestion | null;
   }>({ open: false, suggestion: null });
@@ -249,7 +255,7 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
       const data = await apiClient.fetch<{
         success: boolean;
         suggestions: ImportSuggestion[];
-      }>("/platform-applications/suggestions?limit=20");
+      }>("/platform-applications/suggestions?limit=50");
       if (data.success) {
         setSuggestions(data.suggestions);
       }
@@ -324,9 +330,15 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
     }
   };
 
-  const handleDetectPlatforms = async () => {
-    setDetectingPlatforms(true);
+  // Scan all emails (reset detection and scan again)
+  const handleRescanAll = async () => {
+    setRescanningAll(true);
     try {
+      // First reset all platform detection
+      const resetResult = await gmailApi.resetPlatformDetection();
+      toast.info(`Reset ${resetResult.emailsReset} emails for re-scanning...`);
+
+      // Then detect platforms again
       const data = await apiClient.fetch<{
         success: boolean;
         processed: number;
@@ -335,16 +347,17 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
       }>("/platform-applications/detect", {
         method: "POST",
       });
+
       if (data.success) {
         toast.success(
-          `Processed ${data.processed} emails, found ${data.applicationEmails} applications`
+          `Re-scanned ${data.processed} emails, found ${data.applicationEmails} applications`
         );
         await loadData();
       }
     } catch (error) {
-      toast.error("Failed to detect platforms");
+      toast.error("Failed to re-scan emails");
     } finally {
-      setDetectingPlatforms(false);
+      setRescanningAll(false);
     }
   };
 
@@ -522,10 +535,10 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
         <div className="flex gap-2">
           <Button
             variant="outline"
-            onClick={handleDetectPlatforms}
-            disabled={detectingPlatforms}
+            onClick={handleRescanAll}
+            disabled={rescanningAll}
           >
-            {detectingPlatforms ? (
+            {rescanningAll ? (
               <>
                 <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
                 Scanning...
@@ -832,6 +845,14 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
                         <Plus className="h-4 w-4 mr-2" />
                         Add Application
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setViewEmailDialog({ open: true, suggestion })}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        View Email
+                      </Button>
                       {suggestion.confidence > 0 && (
                         <div className="text-xs text-center text-muted-foreground">
                           {Math.round(suggestion.confidence * 100)}% confidence
@@ -1086,6 +1107,108 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
                   Add to Applied
                 </>
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Email Dialog */}
+      <Dialog
+        open={viewEmailDialog.open}
+        onOpenChange={(open) => {
+          if (!open) {
+            setViewEmailDialog({ open: false, suggestion: null });
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5" />
+              Email Details
+            </DialogTitle>
+            <DialogDescription>
+              View the full email to help identify job details
+            </DialogDescription>
+          </DialogHeader>
+
+          {viewEmailDialog.suggestion && (
+            <div className="space-y-4 py-4">
+              {/* Email Header */}
+              <div className="space-y-2 p-4 bg-muted rounded-lg">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">From:</span>
+                  <span className="text-sm">{viewEmailDialog.suggestion.sender}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">Date:</span>
+                  <span className="text-sm">{formatDate(viewEmailDialog.suggestion.receivedAt)}</span>
+                </div>
+                {viewEmailDialog.suggestion.platform && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-muted-foreground">Platform:</span>
+                    <Badge className={PLATFORM_COLORS[viewEmailDialog.suggestion.platform] || "bg-gray-100 text-gray-800"}>
+                      {PLATFORM_NAMES[viewEmailDialog.suggestion.platform] || viewEmailDialog.suggestion.platform}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+
+              {/* Subject */}
+              <div className="space-y-1">
+                <span className="text-sm font-medium text-muted-foreground">Subject:</span>
+                <p className="text-base font-semibold">{viewEmailDialog.suggestion.subject}</p>
+              </div>
+
+              {/* Extracted Data */}
+              <div className="space-y-2 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg">
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Extracted Data:</span>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Position:</span>
+                    <p className="font-medium">
+                      {viewEmailDialog.suggestion.extractedData?.title || "Not detected"}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Company:</span>
+                    <p className="font-medium">
+                      {viewEmailDialog.suggestion.extractedData?.company || "Not detected"}
+                    </p>
+                  </div>
+                  {viewEmailDialog.suggestion.extractedData?.location && (
+                    <div>
+                      <span className="text-muted-foreground">Location:</span>
+                      <p className="font-medium">{viewEmailDialog.suggestion.extractedData.location}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Hint */}
+              <p className="text-xs text-muted-foreground">
+                If the position or company wasn&apos;t detected correctly, you can manually enter them when adding the application.
+              </p>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setViewEmailDialog({ open: false, suggestion: null })}
+            >
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                if (viewEmailDialog.suggestion) {
+                  handleOpenAddDialog(viewEmailDialog.suggestion);
+                  setViewEmailDialog({ open: false, suggestion: null });
+                }
+              }}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Application
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -35,17 +35,35 @@ const PLATFORM_SENDERS: Record<string, string[]> = {
   indeed: [
     "indeed@indeed.com",
     "no-reply@indeed.com",
+    "noreply@indeed.com",
     "indeedapply@indeed.com",
     "@indeed.com",
   ],
-  glassdoor: ["noreply@glassdoor.com", "@glassdoor.com"],
-  ziprecruiter: ["noreply@ziprecruiter.com", "@ziprecruiter.com"],
+  glassdoor: [
+    "noreply@glassdoor.com",
+    "jobs@glassdoor.com",
+    "@glassdoor.com",
+  ],
+  ziprecruiter: [
+    "noreply@ziprecruiter.com",
+    "alert@ziprecruiter.com",
+    "@ziprecruiter.com",
+  ],
   // ATS systems
   greenhouse: ["@greenhouse.io", "no-reply@greenhouse.io"],
   lever: ["@hire.lever.co", "notifications@hire.lever.co"],
-  workday: ["@myworkday.com", "@wd3.myworkdaysite.com"],
+  workday: ["@myworkday.com", "@wd3.myworkdaysite.com", "@apple.com"],
   icims: ["@icims.com"],
   taleo: ["@taleo.net"],
+  // Company direct
+  company_direct: [
+    "@google.com",
+    "@meta.com",
+    "@stripe.com",
+    "@spotify.com",
+    "@coinbase.com",
+    "@discord.com",
+  ],
 };
 
 /**
@@ -60,25 +78,56 @@ const APPLICATION_KEYWORDS: Record<string, string[]> = {
   ],
   indeed: [
     "your application has been submitted",
+    "your application was submitted",
+    "application was submitted",
     "you applied to",
     "application submitted",
     "thank you for applying",
   ],
-  glassdoor: ["application submitted", "thank you for applying"],
-  ziprecruiter: ["you applied to", "application sent"],
+  glassdoor: [
+    "application submitted",
+    "you applied to",
+    "thank you for applying",
+  ],
+  ziprecruiter: [
+    "you applied to",
+    "application sent",
+    "your application to",
+    "application was sent",
+  ],
   greenhouse: [
     "application received",
     "we received your application",
     "thank you for applying",
+    "thanks for applying",
   ],
   lever: ["application received", "we received your application"],
-  workday: ["application submitted", "application received"],
+  workday: [
+    "application submitted",
+    "application received",
+    "application has been received",
+    "thank you for applying",
+  ],
+  company_direct: [
+    "thank you for applying",
+    "we received your application",
+    "application received",
+    "interview invitation",
+    "next steps",
+    "offer letter",
+    "congratulations",
+  ],
   generic: [
     "thank you for applying",
+    "thanks for applying",
     "we received your application",
     "application received",
     "application submitted",
     "application confirmation",
+    "interview invitation",
+    "next steps",
+    "offer letter",
+    "we'd like to move forward",
   ],
 };
 
@@ -136,23 +185,67 @@ export async function detectPlatform(
     }
   }
 
-  // If no platform detected from sender, try to detect from content
-  if (!detectedPlatform && isApplicationEmail) {
-    if (lowerBody.includes("linkedin") || lowerSubject.includes("linkedin")) {
-      detectedPlatform = "linkedin";
-      matchedPatterns.push("content:linkedin");
-      confidence = 0.7;
-    } else if (
-      lowerBody.includes("indeed") ||
-      lowerSubject.includes("indeed")
-    ) {
-      detectedPlatform = "indeed";
-      matchedPatterns.push("content:indeed");
-      confidence = 0.7;
-    } else if (lowerBody.includes("glassdoor")) {
-      detectedPlatform = "glassdoor";
-      matchedPatterns.push("content:glassdoor");
-      confidence = 0.7;
+  // If no platform detected from sender, try to detect from content (body/subject)
+  // This helps detect test emails and forwarded emails from job platforms
+  if (!detectedPlatform) {
+    // Check for platform names in body content - prioritize by specificity
+    const platformContentPatterns: Record<string, string[]> = {
+      linkedin: [
+        "linkedin",
+        "jobs-noreply@linkedin",
+        "linkedin.com",
+        "linkedin corporation",
+      ],
+      indeed: ["indeed", "noreply@indeed", "indeed.com"],
+      glassdoor: ["glassdoor", "jobs@glassdoor", "glassdoor.com"],
+      ziprecruiter: ["ziprecruiter", "alert@ziprecruiter", "ziprecruiter.com"],
+      greenhouse: ["greenhouse.io", "no-reply@greenhouse"],
+      lever: ["lever.co", "hire.lever.co"],
+      workday: ["workday", "myworkday.com"],
+      // Company direct patterns - detect by company name mentions
+      company_direct: [
+        "careers@coinbase.com",
+        "recruiting@discord.com",
+        "@coinbase.com",
+        "@discord.com",
+      ],
+    };
+
+    for (const [platform, patterns] of Object.entries(platformContentPatterns)) {
+      for (const pattern of patterns) {
+        if (lowerBody.includes(pattern) || lowerSubject.includes(pattern)) {
+          detectedPlatform = platform;
+          matchedPatterns.push(`content:${pattern}`);
+          confidence = 0.8; // Good confidence from content match
+          break;
+        }
+      }
+      if (detectedPlatform) break;
+    }
+  }
+
+  // If platform detected from content, check for application keywords
+  if (detectedPlatform && !isApplicationEmail) {
+    // Check platform-specific keywords
+    if (APPLICATION_KEYWORDS[detectedPlatform]) {
+      for (const keyword of APPLICATION_KEYWORDS[detectedPlatform]) {
+        if (lowerSubject.includes(keyword) || lowerBody.includes(keyword)) {
+          isApplicationEmail = true;
+          matchedPatterns.push(`keyword:${keyword}`);
+          confidence = Math.min(confidence + 0.1, 1.0);
+          break;
+        }
+      }
+    }
+    // Also check generic keywords
+    if (!isApplicationEmail) {
+      for (const keyword of APPLICATION_KEYWORDS.generic) {
+        if (lowerSubject.includes(keyword) || lowerBody.includes(keyword)) {
+          isApplicationEmail = true;
+          matchedPatterns.push(`keyword:${keyword}`);
+          break;
+        }
+      }
     }
   }
 
@@ -165,14 +258,86 @@ export async function detectPlatform(
 }
 
 /**
+ * Strip HTML tags and decode entities for text extraction
+ */
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ") // Remove HTML tags
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ") // Normalize whitespace
+    .trim();
+}
+
+/**
+ * Extract job details using standardized format (DEMO)
+ * Handles: "Application Received: [Job Title] at [Company]"
+ * And body: "[Platform] - Your application for [Job Title] at [Company] has been received."
+ */
+function extractStandardizedJobData(
+  subject: string,
+  body: string
+): ExtractedJobData | null {
+  // Primary pattern: "Application Received: [Job Title] at [Company]"
+  const subjectMatch = subject.match(/application received:\s*(.+?)\s+at\s+(.+)/i);
+  if (subjectMatch) {
+    const title = subjectMatch[1].trim();
+    const company = subjectMatch[2].trim();
+    return {
+      title,
+      company,
+      location: null,
+      platformJobId: null,
+      applicationUrl: null,
+      platformSpecificData: {
+        extractedFrom: "standardized",
+        format: "demo",
+      },
+    };
+  }
+
+  // Fallback: Check body for "[Platform] - Your application for [Job Title] at [Company]"
+  const cleanBody = stripHtml(body);
+  const bodyMatch = cleanBody.match(/your application for\s+(.+?)\s+at\s+(.+?)\s+has been received/i);
+  if (bodyMatch) {
+    const title = bodyMatch[1].trim();
+    const company = bodyMatch[2].trim();
+    return {
+      title,
+      company,
+      location: null,
+      platformJobId: null,
+      applicationUrl: null,
+      platformSpecificData: {
+        extractedFrom: "standardized",
+        format: "demo",
+      },
+    };
+  }
+
+  return null;
+}
+
+/**
  * Extract job details from LinkedIn email
  * Format: "Your application was sent to [Company]"
- * Body: "[Company]\n[Job Title]\n[Company] · [Location] ([Type])"
+ * Body: "applying to [Job Title] at [Company]" or "applied to [Job Title] at [Company]"
  */
 function extractLinkedInJobData(
   subject: string,
   body: string
 ): ExtractedJobData {
+  // First try standardized format (for demo purposes)
+  const standardized = extractStandardizedJobData(subject, body);
+  if (standardized) {
+    standardized.platformSpecificData.extractedFrom = "linkedin";
+    return standardized;
+  }
+
   let company: string | null = null;
   let title: string | null = null;
   let location: string | null = null;
@@ -183,37 +348,48 @@ function extractLinkedInJobData(
     company = subjectMatch[1].trim();
   }
 
-  // Parse body - LinkedIn format:
-  // Line 1: Company name (repeated)
-  // Line 2: Job title
-  // Line 3: Company · Location (Type)
-  const lines = body
-    .split(/\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+  // Also try: "Application submitted: [Job Title] at [Company]"
+  const submittedMatch = subject.match(/application submitted:\s*(.+?)\s+at\s+(.+)/i);
+  if (submittedMatch) {
+    title = submittedMatch[1].trim();
+    company = submittedMatch[2].trim();
+  }
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  // Also try: "Your application to [Company] was submitted"
+  const toCompanyMatch = subject.match(/your application to\s+(.+?)\s+was submitted/i);
+  if (toCompanyMatch && !company) {
+    company = toCompanyMatch[1].trim();
+  }
 
-    // Look for line with format "Company · Location (Type)" or "Company · Location"
-    const locationMatch = line.match(/^(.+?)\s*·\s*(.+?)(?:\s*\(.*\))?$/);
-    if (locationMatch) {
-      if (!company) company = locationMatch[1].trim();
-      location = locationMatch[2].trim();
+  // Strip HTML from body for parsing
+  const cleanBody = stripHtml(body);
 
-      // Job title is usually the line before
-      if (i > 0 && !title) {
-        const prevLine = lines[i - 1];
-        // Skip if previous line is same as company
-        if (prevLine.toLowerCase() !== company?.toLowerCase()) {
-          title = prevLine;
-        } else if (i > 1) {
-          // Try line before that
-          title = lines[i - 2];
+  // Extract job title from body: "applying to [Job Title] at [Company]"
+  // or "applied to [Job Title] at [Company]"
+  if (!title) {
+    const bodyPatterns = [
+      /appl(?:ying|ied) to\s+(.+?)\s+at\s+(.+?)[\.\,\!]/i,
+      /interest in the\s+(.+?)\s+position at\s+(.+?)[\.\,\!]/i,
+      /position at\s+(.+?)[\.\,\!]/i,
+    ];
+
+    for (const pattern of bodyPatterns) {
+      const match = cleanBody.match(pattern);
+      if (match) {
+        if (match[2]) {
+          title = match[1].trim();
+          if (!company) company = match[2].trim();
         }
+        break;
       }
-      break;
     }
+  }
+
+  // Try to find location: "Seattle, WA" or similar
+  const locPattern = /(?:Location|in)[:\s]+([A-Za-z\s]+,\s*[A-Z]{2})/i;
+  const locMatch = cleanBody.match(locPattern);
+  if (locMatch) {
+    location = locMatch[1].trim();
   }
 
   // Extract LinkedIn job ID from body if present
@@ -236,23 +412,82 @@ function extractLinkedInJobData(
 }
 
 /**
- * Extract job details from Indeed email
+ * Extract job details from Indeed/Glassdoor email
+ * Handles formats like:
+ * - "You applied to [Job Title] at [Company] on Indeed"
+ * - "Indeed Application: [Job Title] at [Company]"
+ * - "Your application to [Company] has been submitted"
  */
 function extractIndeedJobData(subject: string, body: string): ExtractedJobData {
+  // First try standardized format (for demo purposes)
+  const standardized = extractStandardizedJobData(subject, body);
+  if (standardized) {
+    standardized.platformSpecificData.extractedFrom = "indeed";
+    return standardized;
+  }
+
   let company: string | null = null;
   let title: string | null = null;
   let location: string | null = null;
 
-  // Indeed format varies, but typically:
-  // Subject: "Your application to [Job Title] at [Company]" or "You applied to [Company]"
-  const subjectMatch1 = subject.match(/application to\s+(.+?)\s+at\s+(.+)/i);
-  const subjectMatch2 = subject.match(/you applied to\s+(.+)/i);
+  // Clean subject - remove " on Indeed" suffix for parsing
+  const cleanSubject = subject.replace(/\s+on\s+indeed$/i, "").trim();
 
-  if (subjectMatch1) {
-    title = subjectMatch1[1].trim();
-    company = subjectMatch1[2].trim();
-  } else if (subjectMatch2) {
-    company = subjectMatch2[1].trim();
+  // Multiple subject patterns for Indeed/Glassdoor/ZipRecruiter
+  const patterns = [
+    // "Indeed Application: Full Stack Developer at Stripe"
+    /indeed application:\s*(.+?)\s+at\s+(.+)/i,
+    // "You applied to Backend Engineer at Airbnb"
+    /you applied to\s+(.+?)\s+at\s+(.+)/i,
+    // "Your application to Full Stack Developer at Stripe"
+    /application to\s+(.+?)\s+at\s+(.+)/i,
+    // "Your application has been submitted to Netflix"
+    /application.*submitted.*to\s+(.+)/i,
+    // "Application Received: Data Engineer at Spotify"
+    /application received:\s*(.+?)\s+at\s+(.+)/i,
+    // "Your application to Microsoft was sent!"
+    /your application to\s+(.+?)\s+was sent/i,
+    // "ZipRecruiter: Application sent to Microsoft"
+    /application sent to\s+(.+)/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = cleanSubject.match(pattern);
+    if (match) {
+      if (match[2]) {
+        title = match[1].trim();
+        company = match[2].trim();
+      } else if (match[1]) {
+        company = match[1].trim();
+      }
+      break;
+    }
+  }
+
+  // Clean company name - remove platform suffixes
+  if (company) {
+    company = company
+      .replace(/\s+on\s+(?:indeed|glassdoor|ziprecruiter)$/i, "")
+      .replace(/\s+through\s+(?:indeed|glassdoor|ziprecruiter)$/i, "")
+      .trim();
+  }
+
+  // Try to extract title from body if not found in subject
+  if (!title) {
+    const cleanBody = stripHtml(body);
+    const bodyPatterns = [
+      /application for\s+(.+?)\s+at\s+/i,
+      /applied.*for\s+(.+?)\s+at\s+/i,
+      /position[:\s]+(.+?)\s+at\s+/i,
+      /for the\s+(.+?)\s+position/i,
+    ];
+    for (const pattern of bodyPatterns) {
+      const match = cleanBody.match(pattern);
+      if (match) {
+        title = match[1].trim();
+        break;
+      }
+    }
   }
 
   // Try to extract from body
@@ -281,19 +516,127 @@ function extractIndeedJobData(subject: string, body: string): ExtractedJobData {
 }
 
 /**
+ * Extract job details from company direct emails
+ * Handles formats like:
+ * - "Thank you for applying to [Company]"
+ * - "Application Received: [Job Title] at [Company]"
+ * - "We've received your application for [Job Title]"
+ */
+function extractCompanyDirectJobData(subject: string, body: string): ExtractedJobData {
+  // First try standardized format (for demo purposes)
+  const standardized = extractStandardizedJobData(subject, body);
+  if (standardized) {
+    standardized.platformSpecificData.extractedFrom = "company_direct";
+    return standardized;
+  }
+
+  let company: string | null = null;
+  let title: string | null = null;
+
+  // Subject patterns for company direct emails
+  const subjectPatterns = [
+    // "Application Received: Site Reliability Engineer at Discord"
+    /application received:\s*(.+?)\s+at\s+(.+)/i,
+    // "Thank you for applying to Coinbase"
+    /thank you for applying to\s+(.+)/i,
+    // "We've received your application for Blockchain Engineer"
+    /received your application for\s+(.+)/i,
+    // "Your application to [Company]"
+    /your application to\s+(.+)/i,
+  ];
+
+  for (const pattern of subjectPatterns) {
+    const match = subject.match(pattern);
+    if (match) {
+      if (match[2]) {
+        title = match[1].trim();
+        company = match[2].trim();
+      } else if (match[1]) {
+        // Could be company or title - check if it looks like a job title
+        const text = match[1].trim();
+        if (/engineer|developer|manager|designer|analyst|architect|director|specialist/i.test(text)) {
+          title = text;
+        } else {
+          company = text;
+        }
+      }
+      break;
+    }
+  }
+
+  // Extract from body if needed
+  const cleanBody = stripHtml(body);
+
+  // Try to find title in body
+  if (!title) {
+    const bodyTitlePatterns = [
+      /application for the\s+(.+?)\s+(?:role|position)/i,
+      /application for\s+(.+?)\s+at\s+/i,
+      /for the\s+(.+?)\s+position/i,
+      /interest in the\s+(.+?)\s+(?:role|position)/i,
+    ];
+    for (const pattern of bodyTitlePatterns) {
+      const match = cleanBody.match(pattern);
+      if (match) {
+        title = match[1].trim();
+        break;
+      }
+    }
+  }
+
+  // Try to find company in body
+  if (!company) {
+    const bodyCompanyPatterns = [
+      /interest in\s+(.+?)[\!\.\,]/i,
+      /joining\s+(.+?)[\!\.\,]/i,
+      /at\s+(.+?)[\!\.\,]/i,
+    ];
+    for (const pattern of bodyCompanyPatterns) {
+      const match = cleanBody.match(pattern);
+      if (match) {
+        const text = match[1].trim();
+        // Only use if it looks like a company name (not too long, no job title words)
+        if (text.length < 50 && !/engineer|developer|manager|position|role/i.test(text)) {
+          company = text;
+          break;
+        }
+      }
+    }
+  }
+
+  return {
+    title,
+    company,
+    location: null,
+    platformJobId: null,
+    applicationUrl: null,
+    platformSpecificData: {
+      extractedFrom: "company_direct",
+    },
+  };
+}
+
+/**
  * Extract job details from ATS emails (Greenhouse, Lever, Workday, etc.)
  */
 function extractATSJobData(
   platform: string,
   subject: string,
-  _body: string
+  body: string
 ): ExtractedJobData {
+  // First try standardized format (for demo purposes)
+  const standardized = extractStandardizedJobData(subject, body);
+  if (standardized) {
+    standardized.platformSpecificData.atsType = platform;
+    return standardized;
+  }
+
   let company: string | null = null;
   let title: string | null = null;
 
   // Common patterns for ATS confirmation emails
   const patterns = [
-    /application received\s*[-–]\s*(.+?)\s+at\s+(.+)/i,
+    /application received\s*[-–:]\s*(.+?)\s+at\s+(.+)/i,
     /thank you for applying to\s+(.+?)\s+at\s+(.+)/i,
     /thank you for applying to\s+(.+)/i,
     /(.+?)\s*[-–]\s*application received/i,
@@ -361,6 +704,8 @@ export async function extractJobDataFromEmail(
     case "icims":
     case "taleo":
       return extractATSJobData(platform, subject, body);
+    case "company_direct":
+      return extractCompanyDirectJobData(subject, body);
     default:
       return extractATSJobData("generic", subject, body);
   }
@@ -424,7 +769,7 @@ export async function processEmailForPlatformApplication(
  */
 export async function batchProcessEmailsForPlatformDetection(
   userId: string,
-  limit: number = 50
+  limit: number = 100
 ): Promise<{
   processed: number;
   applicationEmails: number;

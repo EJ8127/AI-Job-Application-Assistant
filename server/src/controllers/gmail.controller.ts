@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { prisma } from "../db";
+import { Prisma } from "@prisma/client";
 import { sendErrorResponse } from "../utils/errorResponse";
 import { AuthRequest } from "../middleware/auth.middleware";
 
@@ -707,5 +708,48 @@ export const archiveEmail = async (req: Request, res: Response): Promise<void> =
   } catch (error) {
     console.error("[Archive Email Error]", error);
     sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to archive email");
+  }
+};
+
+/**
+ * Reset platform detection for all emails to force re-scan
+ * This is useful when detection patterns have been updated
+ */
+export const resetPlatformDetection = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = (req as AuthRequest).userId;
+    if (!userId) {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "User not authenticated");
+      return;
+    }
+
+    const integration = await prisma.gmailIntegration.findUnique({
+      where: { userId },
+    });
+
+    if (!integration) {
+      sendErrorResponse(res, 400, "NOT_CONNECTED", "Gmail not connected");
+      return;
+    }
+
+    // Reset platform_detected to null for all emails so they get re-scanned
+    const result = await prisma.trackedEmail.updateMany({
+      where: {
+        gmailIntegrationId: integration.id,
+      },
+      data: {
+        platform_detected: null,
+        application_detected: false,
+        extracted_job_data: Prisma.JsonNull,
+      },
+    });
+
+    res.json({
+      message: "Platform detection reset",
+      emailsReset: result.count,
+    });
+  } catch (error) {
+    console.error("[Reset Platform Detection Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to reset platform detection");
   }
 };

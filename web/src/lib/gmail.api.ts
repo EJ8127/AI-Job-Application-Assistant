@@ -161,6 +161,10 @@ export const gmailApi = {
     );
   },
 
+  resetPlatformDetection: async (): Promise<{ message: string; emailsReset: number }> => {
+    return gmailFetch("/gmail/reset-detection", { method: "POST" });
+  },
+
   getEmails: async (params?: {
     jobId?: string;
     type?: string;
