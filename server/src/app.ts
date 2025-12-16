@@ -80,7 +80,7 @@ app.use(
 app.use(compressionMiddleware);
 
 // 4. Rate limiting (prevent abuse)
-app.use(generalRateLimiter);
+// app.use(generalRateLimiter);
 
 /**
  * BODY PARSING & LOGGING
