@@ -1,26 +1,20 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { SideBar } from '@/components/app-sidebar';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="container mx-auto py-8 max-w-4xl">
-      <div className="mb-6">
-        <Button variant="ghost" asChild>
-          <Link href="/dashboard/emails">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Link>
-        </Button>
-      </div>
-
-      <Card>
+    <SidebarProvider>
+      <SideBar />
+      <main className="w-full">
+        <SidebarTrigger />
+        <div className="container mx-auto py-8 max-w-4xl">
+          <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Privacy Policy</CardTitle>
-          <p className="text-sm text-muted-foreground">Last updated: December 2024</p>
+          <p className="text-sm text-muted-foreground">Last updated: December 2025</p>
         </CardHeader>
         <CardContent className="prose prose-sm max-w-none space-y-6">
           <section>
@@ -151,7 +145,9 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
         </CardContent>
-      </Card>
-    </div>
+          </Card>
+        </div>
+      </main>
+    </SidebarProvider>
   );
 }

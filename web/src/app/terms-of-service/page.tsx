@@ -1,20 +1,19 @@
+'use client';
+
 import TermsOfService from '@/components/legal/TermsOfService';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { SideBar } from '@/components/app-sidebar';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 
 export default function TermsOfServicePage() {
   return (
-    <div className="container mx-auto py-6 px-4">
-      <div className="mb-6">
-        <Button variant="ghost" asChild>
-          <Link href="/dashboard">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Link>
-        </Button>
-      </div>
-      <TermsOfService />
-    </div>
+    <SidebarProvider>
+      <SideBar />
+      <main className="w-full">
+        <SidebarTrigger />
+        <div className="container mx-auto py-6 px-4">
+          <TermsOfService />
+        </div>
+      </main>
+    </SidebarProvider>
   );
 }
