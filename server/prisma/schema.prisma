@@ -221,54 +221,63 @@ model SpecialProject {
 }
 
 model JobOpportunity {
-  id                          String                        @id @default(dbgenerated("uuid_generate_v4()"))
-  userId                      String                        @map("user_id")
-  title                       String                        @db.VarChar(255)
-  company                     String                        @db.VarChar(255)
-  location                    String?                       @db.VarChar(255)
-  salaryMin                   String?                       @map("salary_min") @db.VarChar(50)
-  salaryMax                   String?                       @map("salary_max") @db.VarChar(50)
-  postingUrl                  String?                       @map("posting_url")
-  deadline                    DateTime?                     @db.Date
+  id                          String                          @id @default(dbgenerated("uuid_generate_v4()"))
+  userId                      String                          @map("user_id")
+  title                       String                          @db.VarChar(255)
+  company                     String                          @db.VarChar(255)
+  location                    String?                         @db.VarChar(255)
+  salaryMin                   String?                         @map("salary_min") @db.VarChar(50)
+  salaryMax                   String?                         @map("salary_max") @db.VarChar(50)
+  postingUrl                  String?                         @map("posting_url")
+  deadline                    DateTime?                       @db.Date
   description                 String?
-  industry                    String                        @db.VarChar(100)
-  jobType                     String                        @map("job_type") @db.VarChar(50)
-  personalNotes               String?                       @map("personal_notes")
-  salaryNegotiationNotes      String?                       @map("salary_negotiation_notes")
-  interviewNotes              String?                       @map("interview_notes")
-  createdAt                   DateTime?                     @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt                   DateTime?                     @default(now()) @map("updated_at") @db.Timestamp(6)
-  currentStatus               application_status?           @default(interested) @map("current_status")
-  companyId                   String?                       @map("company_id") @db.Uuid
-  application_method          String?                       @map("application_method") @db.VarChar(50)
-  application_source          String?                       @map("application_source") @db.VarChar(50)
-  resume_customized           Boolean?                      @default(false)
-  cover_letter_customized     Boolean?                      @default(false)
-  application_timestamp       DateTime?                     @db.Timestamp(6)
-  role_category               String?                       @map("role_category") @db.VarChar(50)
-  offer_received              Boolean                       @default(false) @map("offer_received")
-  offer_amount                Decimal?                      @map("offer_amount") @db.Decimal(12, 2)
-  offer_currency              String?                       @default("USD") @db.VarChar(10)
-  offer_date                  DateTime?                     @map("offer_date") @db.Date
-  negotiation_attempted       Boolean                       @default(false) @map("negotiation_attempted")
-  negotiation_successful      Boolean                       @default(false) @map("negotiation_successful")
-  company_size                String?                       @map("company_size") @db.VarChar(50)
-  posting_date                DateTime?                     @map("posting_date") @db.Date
-  application_date            DateTime?                     @map("application_date") @db.Date
-  coverLetterId               String?                       @map("cover_letter_id")
-  resumeId                    String?                       @map("resume_id")
-  commuteDistanceKm           Decimal?                      @map("commute_distance_km") @db.Decimal(8, 2)
-  commuteTimeMinutes          Int?                          @map("commute_time_minutes")
-  locationLatitude            Decimal?                      @map("location_latitude") @db.Decimal(10, 8)
-  locationLongitude           Decimal?                      @map("location_longitude") @db.Decimal(11, 8)
-  locationTimezone            String?                       @map("location_timezone") @db.VarChar(50)
-  locationType                String?                       @map("location_type") @db.VarChar(20)
-  first_response_date         DateTime?                     @map("first_response_date") @db.Date
-  days_to_first_response      Int?                          @map("days_to_first_response")
-  resume_version_label        String?                       @map("resume_version_label") @db.VarChar(50)
-  cover_letter_version_label  String?                       @map("cover_letter_version_label") @db.VarChar(50)
-  application_outcome         String?                       @map("application_outcome") @db.VarChar(50)
-  outcome_marked_at           DateTime?                     @map("outcome_marked_at") @db.Timestamp(6)
+  industry                    String                          @db.VarChar(100)
+  jobType                     String                          @map("job_type") @db.VarChar(50)
+  personalNotes               String?                         @map("personal_notes")
+  salaryNegotiationNotes      String?                         @map("salary_negotiation_notes")
+  interviewNotes              String?                         @map("interview_notes")
+  createdAt                   DateTime?                       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                   DateTime?                       @default(now()) @map("updated_at") @db.Timestamp(6)
+  currentStatus               application_status?             @default(interested) @map("current_status")
+  companyId                   String?                         @map("company_id") @db.Uuid
+  application_method          String?                         @map("application_method") @db.VarChar(50)
+  application_source          String?                         @map("application_source") @db.VarChar(50)
+  resume_customized           Boolean?                        @default(false)
+  cover_letter_customized     Boolean?                        @default(false)
+  application_timestamp       DateTime?                       @db.Timestamp(6)
+  role_category               String?                         @map("role_category") @db.VarChar(50)
+  offer_received              Boolean                         @default(false) @map("offer_received")
+  offer_amount                Decimal?                        @map("offer_amount") @db.Decimal(12, 2)
+  offer_currency              String?                         @default("USD") @db.VarChar(10)
+  offer_date                  DateTime?                       @map("offer_date") @db.Date
+  negotiation_attempted       Boolean                         @default(false) @map("negotiation_attempted")
+  negotiation_successful      Boolean                         @default(false) @map("negotiation_successful")
+  company_size                String?                         @map("company_size") @db.VarChar(50)
+  posting_date                DateTime?                       @map("posting_date") @db.Date
+  application_date            DateTime?                       @map("application_date") @db.Date
+  coverLetterId               String?                         @map("cover_letter_id")
+  resumeId                    String?                         @map("resume_id")
+  commuteDistanceKm           Decimal?                        @map("commute_distance_km") @db.Decimal(8, 2)
+  commuteTimeMinutes          Int?                            @map("commute_time_minutes")
+  locationLatitude            Decimal?                        @map("location_latitude") @db.Decimal(10, 8)
+  locationLongitude           Decimal?                        @map("location_longitude") @db.Decimal(11, 8)
+  locationTimezone            String?                         @map("location_timezone") @db.VarChar(50)
+  locationType                String?                         @map("location_type") @db.VarChar(20)
+  application_outcome         String?                         @map("application_outcome") @db.VarChar(50)
+  cover_letter_version_label  String?                         @map("cover_letter_version_label") @db.VarChar(50)
+  days_to_first_response      Int?                            @map("days_to_first_response")
+  first_response_date         DateTime?                       @map("first_response_date") @db.Date
+  outcome_marked_at           DateTime?                       @map("outcome_marked_at") @db.Timestamp(6)
+  resume_version_label        String?                         @map("resume_version_label") @db.VarChar(50)
+  application_platform        String?                         @db.VarChar(50)
+  external_tracking_id        String?                         @db.VarChar(255)
+  is_duplicate                Boolean                         @default(false)
+  master_job_id               String?
+  platform_application_url    String?
+  platform_data               Json?
+  platform_job_id             String?                         @db.VarChar(255)
+  duplicateJobLogs            application_deduplication_log[] @relation("DuplicateJobLogs")
+  masterJobLogs               application_deduplication_log[] @relation("MasterJobLogs")
   applicationHistory          ApplicationHistory[]
   applicationMaterials        ApplicationMaterial[]
   careerPathSimulations       CareerPathSimulation[]
@@ -279,10 +288,12 @@ model JobOpportunity {
   interviews                  interviews[]
   jobContacts                 JobContact[]
   job_match_analysis          job_match_analysis[]
-  companyRef                  Company?                      @relation(fields: [companyId], references: [id], onUpdate: NoAction)
-  coverLetterUsed             cover_letters?                @relation("JobCoverLetter", fields: [coverLetterId], references: [id], onUpdate: NoAction)
-  resumeUsed                  Resume?                       @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
-  user_profiles               UserProfile                   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+  companyRef                  Company?                        @relation(fields: [companyId], references: [id], onUpdate: NoAction)
+  coverLetterUsed             cover_letters?                  @relation("JobCoverLetter", fields: [coverLetterId], references: [id], onUpdate: NoAction)
+  job_opportunity             JobOpportunity?                 @relation("job_opportunityTojob_opportunity", fields: [master_job_id], references: [id])
+  other_job_opportunity       JobOpportunity[]                @relation("job_opportunityTojob_opportunity")
+  resumeUsed                  Resume?                         @relation(fields: [resumeId], references: [id], onUpdate: NoAction)
+  user_profiles               UserProfile                     @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
   jobSearchActivityLogs       JobSearchActivityLog[]
   networkingActivityLogs      NetworkingActivityLog[]
   reference_requests          reference_requests[]
@@ -294,8 +305,6 @@ model JobOpportunity {
   skills_gap_analysis_history skills_gap_analysis_history[]
   relatedTasks                TeamTask[]
   trackedEmails               TrackedEmail[]
-  masterJobLogs               application_deduplication_log[] @relation("MasterJobLogs")
-  duplicateJobLogs            application_deduplication_log[] @relation("DuplicateJobLogs")
 
   @@index([createdAt], map: "idx_job_opportunity_created_at")
   @@index([deadline], map: "idx_job_opportunity_deadline")
@@ -374,8 +383,8 @@ model ApplicationHistory {
   submission_day_of_week Int?               @map("submission_day_of_week")
   submission_hour        Int?               @map("submission_hour")
   days_after_posting     Int?               @map("days_after_posting")
-  response_date          DateTime?           @map("response_date") @db.Timestamp(6)
   days_since_submission  Int?               @map("days_since_submission")
+  response_date          DateTime?          @map("response_date") @db.Timestamp(6)
   jobOpportunity         JobOpportunity     @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([jobId], map: "idx_application_history_job_id")
@@ -1673,33 +1682,33 @@ model GmailIntegration {
 }
 
 model TrackedEmail {
-  id                 String           @id @default(dbgenerated("uuid_generate_v4()"))
-  gmailIntegrationId String           @map("gmail_integration_id")
-  gmailMessageId     String           @map("gmail_message_id") @db.VarChar(255)
-  threadId           String?          @map("thread_id") @db.VarChar(255)
-  subject            String           @db.VarChar(500)
-  sender             String           @db.VarChar(255)
-  senderName         String?          @map("sender_name") @db.VarChar(255)
-  snippet            String?          @db.VarChar(1000)
-  bodyPreview        String?          @map("body_preview")
-  receivedAt         DateTime         @map("received_at") @db.Timestamp(6)
-  emailType          String           @default("unknown") @map("email_type") @db.VarChar(50)
-  confidence         Decimal?         @db.Decimal(3, 2)
-  suggestedStatus    String?          @map("suggested_status") @db.VarChar(50)
-  suggestedAction    String?          @map("suggested_action") @db.VarChar(255)
-  companyDetected    String?          @map("company_detected") @db.VarChar(255)
-  isProcessed        Boolean          @default(false) @map("is_processed")
-  isRead             Boolean          @default(false) @map("is_read")
-  isArchived         Boolean          @default(false) @map("is_archived")
-  jobOpportunityId   String?          @map("job_opportunity_id")
-  linkedManually     Boolean          @default(false) @map("linked_manually")
-  createdAt          DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt          DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  gmailIntegration   GmailIntegration @relation(fields: [gmailIntegrationId], references: [id], onDelete: Cascade)
-  jobOpportunity     JobOpportunity?  @relation(fields: [jobOpportunityId], references: [id])
-  platform_detected    String?  @map("platform_detected") @db.VarChar(50)
-  application_detected Boolean  @default(false) @map("application_detected")
-  extracted_job_data   Json?    @map("extracted_job_data")
+  id                   String           @id @default(dbgenerated("uuid_generate_v4()"))
+  gmailIntegrationId   String           @map("gmail_integration_id")
+  gmailMessageId       String           @map("gmail_message_id") @db.VarChar(255)
+  threadId             String?          @map("thread_id") @db.VarChar(255)
+  subject              String           @db.VarChar(500)
+  sender               String           @db.VarChar(255)
+  senderName           String?          @map("sender_name") @db.VarChar(255)
+  snippet              String?          @db.VarChar(1000)
+  bodyPreview          String?          @map("body_preview")
+  receivedAt           DateTime         @map("received_at") @db.Timestamp(6)
+  emailType            String           @default("unknown") @map("email_type") @db.VarChar(50)
+  confidence           Decimal?         @db.Decimal(3, 2)
+  suggestedStatus      String?          @map("suggested_status") @db.VarChar(50)
+  suggestedAction      String?          @map("suggested_action") @db.VarChar(255)
+  companyDetected      String?          @map("company_detected") @db.VarChar(255)
+  isProcessed          Boolean          @default(false) @map("is_processed")
+  isRead               Boolean          @default(false) @map("is_read")
+  isArchived           Boolean          @default(false) @map("is_archived")
+  jobOpportunityId     String?          @map("job_opportunity_id")
+  linkedManually       Boolean          @default(false) @map("linked_manually")
+  createdAt            DateTime?        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime?        @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  application_detected Boolean          @default(false) @map("application_detected")
+  extracted_job_data   Json?            @map("extracted_job_data")
+  platform_detected    String?          @map("platform_detected") @db.VarChar(50)
+  gmailIntegration     GmailIntegration @relation(fields: [gmailIntegrationId], references: [id], onDelete: Cascade)
+  jobOpportunity       JobOpportunity?  @relation(fields: [jobOpportunityId], references: [id])
 
   @@unique([gmailIntegrationId, gmailMessageId])
   @@index([gmailIntegrationId], map: "idx_tracked_email_integration_id")
@@ -1707,9 +1716,9 @@ model TrackedEmail {
   @@index([emailType], map: "idx_tracked_email_type")
   @@index([receivedAt], map: "idx_tracked_email_received_at")
   @@index([isProcessed], map: "idx_tracked_email_is_processed")
-  @@map("tracked_emails")
   @@index([platform_detected], map: "idx_tracked_email_platform")
   @@index([application_detected], map: "idx_tracked_email_application_detected")
+  @@map("tracked_emails")
 }
 
 model ScheduledApplication {
@@ -1768,30 +1777,28 @@ model GeocodingCache {
 model platform_email_patterns {
   id           String   @id @default(uuid()) @db.Uuid
   platform     String   @db.VarChar(50)
-  pattern_type String   @db.VarChar(50)  // 'sender', 'subject', 'body'
-  pattern      String   // The actual pattern to match
+  pattern_type String   @db.VarChar(50)
+  pattern      String
   priority     Int      @default(1)
   is_active    Boolean  @default(true) @map("is_active")
   created_at   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
   updated_at   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  
+
   @@index([platform], map: "idx_platform_patterns_platform")
   @@index([is_active], map: "idx_platform_patterns_active")
 }
 
 model application_deduplication_log {
-  id                    String         @id @default(uuid()) @db.Uuid
-  master_job_id         String         @map("master_job_id") @db.Uuid
-  duplicate_job_id      String         @map("duplicate_job_id") @db.Uuid
-  confidence_score      Decimal        @db.Decimal(3, 2)
-  matched_fields        Json           @map("matched_fields")
-  deduplication_method  String         @db.VarChar(50)  // 'automatic', 'manual', 'user_confirmed'
-  created_at            DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
-  
-  // Relations back to jobs
-  masterJob     JobOpportunity @relation("MasterJobLogs", fields: [master_job_id], references: [id], onDelete: Cascade)
-  duplicateJob  JobOpportunity @relation("DuplicateJobLogs", fields: [duplicate_job_id], references: [id], onDelete: Cascade)
-  
+  id                   String         @id @default(uuid())
+  master_job_id        String         @map("master_job_id")
+  duplicate_job_id     String         @map("duplicate_job_id")
+  confidence_score     Decimal        @db.Decimal(3, 2)
+  matched_fields       Json           @map("matched_fields")
+  deduplication_method String         @db.VarChar(50)
+  created_at           DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  duplicateJob         JobOpportunity @relation("DuplicateJobLogs", fields: [duplicate_job_id], references: [id], onDelete: Cascade)
+  masterJob            JobOpportunity @relation("MasterJobLogs", fields: [master_job_id], references: [id], onDelete: Cascade)
+
   @@unique([master_job_id, duplicate_job_id])
   @@index([master_job_id], map: "idx_dedup_log_master")
   @@index([duplicate_job_id], map: "idx_dedup_log_duplicate")
