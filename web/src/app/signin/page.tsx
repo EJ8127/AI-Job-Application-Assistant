@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { SignInForm } from "../../components/signInPage";
 
 export default function SignInPage() {
@@ -9,7 +10,7 @@ export default function SignInPage() {
       <div className="flex flex-col gap-4 p-4 sm:p-6 md:p-10">
         <div className="flex justify-center gap-2 md:justify-start">
           <Link href="/" className="flex items-center gap-2 font-semibold text-slate-800 hover:opacity-80 transition-opacity">
-            <img src="/Logo/favicon-32x32.png" alt="JobBuddy" className="h-7 w-auto" />
+            <Image src="/Logo/favicon-32x32.png" alt="JobBuddy" width={28} height={28} className="h-7 w-auto" />
             JobBuddy
           </Link>
         </div>
@@ -20,10 +21,11 @@ export default function SignInPage() {
         </div>
       </div>
       <div className="relative hidden lg:block bg-gradient-to-br from-[#E0F7F7] to-[#CDE4FF]">
-        <img
+        <Image
           src="/Logo/Logo.svg"
           alt="JobBuddy"
-          className="absolute inset-0 m-auto h-auto w-3/4 object-contain"
+          fill
+          className="m-auto h-auto w-3/4 object-contain"
         />
       </div>
     </div>

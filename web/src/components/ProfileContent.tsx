@@ -3,14 +3,14 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SkillsManagement } from "@/components/skills/skills-management";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { getUserSkills, createSkill, updateSkill, deleteSkill, Skill } from "@/lib/skills.api";
 
 // Import your components for each section
 import WorkHistory from "@/components/workHistory";
 import CertificationList from "@/components/CertificationList";
 import EducationList from "@/components/educationHistory";
-import ProjectPortfolio from "@/components/ProjectsList";
+import { LazyProjectPortfolio } from "@/components/lazy";
 import FeaturedRepositories from "@/components/FeaturedRepositories";
 import GitHubConnect from "@/components/GitHubConnect";
 import RepositorySelector from "@/components/RepositorySelector";
@@ -175,7 +175,9 @@ export default function ProfileContent({ userId }: ProfileContentProps) {
               <CardTitle>Other Projects</CardTitle>
             </CardHeader>
             <CardContent>
-              <ProjectPortfolio />
+              <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div></div>}>
+                <LazyProjectPortfolio />
+              </Suspense>
             </CardContent>
           </Card>
         </TabsContent>

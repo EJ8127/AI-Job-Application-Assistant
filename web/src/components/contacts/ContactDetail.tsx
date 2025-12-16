@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -343,12 +344,13 @@ export default function ContactDetail({
                     <Card>
                         <CardHeader>
                             <div className="flex items-start gap-4">
-                                <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                <div className="relative h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                                     {contact.profilePhotoUrl ? (
-                                        <img
+                                        <Image
                                             src={contact.profilePhotoUrl}
                                             alt={contact.fullName}
-                                            className="h-20 w-20 rounded-full object-cover"
+                                            fill
+                                            className="rounded-full object-cover"
                                         />
                                     ) : (
                                         <Users className="h-10 w-10 text-primary" />

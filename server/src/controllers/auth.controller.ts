@@ -23,6 +23,39 @@ const setSessionCookie = (res: Response, token: string): void => {
   });
 };
 
+// In your auth controller
+export const testLogin = async (req: Request, res: Response): Promise<void> => {
+  // Only allow in development
+  if (process.env.NODE_ENV === "production") {
+    sendErrorResponse(res, 404, "NOT_FOUND", "Endpoint not found");
+    return;
+  }
+
+  try {
+    const { email, password } = req.body;
+
+    // Hardcode your test credentials
+    if (email === "jobbuddy.team@gmail.com" && password === "CS490project") {
+      const uid = "EPmyzn6vmzP3qUlhA9BqAm1PEdG3"; // Your test user ID
+
+      const sessionToken = createSessionToken(uid);
+      setSessionCookie(res, sessionToken);
+
+      console.log(sessionToken);
+
+      res.status(200).json({
+        message: "Login successful",
+        user: { userId: uid, email },
+      });
+    } else {
+      sendErrorResponse(res, 401, "UNAUTHORIZED", "Invalid credentials");
+    }
+  } catch (error) {
+    console.error("[Test Login Error]", error);
+    sendErrorResponse(res, 500, "INTERNAL_ERROR", "Failed to login");
+  }
+};
+
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const { idToken, firstName, lastName } = req.body;
@@ -179,12 +212,23 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const logout = async (_req: Request, res: Response): Promise<void> => {
+export const logout = async (req: Request, res: Response): Promise<void> => {
   try {
+    console.log("[Auth Logout] Request received");
+    console.log("[Auth Logout] Cookies present:", Object.keys(req.cookies || {}));
+    console.log("[Auth Logout] Environment:", process.env.NODE_ENV);
+
+    const isProduction = process.env.NODE_ENV === "production";
+
     res.clearCookie("session", {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
+    });
+
+    console.log("[Auth Logout] Session cookie cleared with settings:", {
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax"
     });
 
     res.status(200).json({
@@ -457,7 +501,10 @@ export const linkedinCallback = async (
     const sessionToken = createSessionToken(uid);
     console.log("[LinkedIn Callback] Setting session cookie for user:", uid);
     setSessionCookie(res, sessionToken);
-    console.log("[LinkedIn Callback] Session cookie set, redirecting to:", `${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`);
+    console.log(
+      "[LinkedIn Callback] Session cookie set, redirecting to:",
+      `${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`
+    );
 
     res.redirect(`${CLIENT_URL}/auth/linkedin/callback?token=${customToken}`);
   } catch (error) {

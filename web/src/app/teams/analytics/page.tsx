@@ -3,9 +3,9 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import TeamAnalytics from '@/components/teams/TeamAnalytics';
+import { LazyTeamAnalytics } from '@/components/lazy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import { getMyTeams } from '@/lib/team.api'; // ✅ Added
@@ -84,7 +84,9 @@ export default function TeamAnalyticsPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <TeamAnalytics teamId={teamId} />
+      <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div></div>}>
+        <LazyTeamAnalytics teamId={teamId} />
+      </Suspense>
     </div>
   );
 }

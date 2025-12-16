@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight, BookOpen, HelpCircle, BarChart3, Layers } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -158,9 +159,11 @@ export function SideBar() {
           href="/"
           className="flex items-center gap-2 font-semibold text-slate-800 hover:opacity-80 transition-opacity"
         >
-          <img
+          <Image
             src="/Logo/favicon-32x32.png"
             alt="JobBuddy"
+            width={28}
+            height={28}
             className="h-7 w-auto"
           />
           JobBuddy

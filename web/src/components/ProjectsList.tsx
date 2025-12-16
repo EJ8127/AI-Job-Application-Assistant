@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getProjectsByUserId,
@@ -108,9 +109,11 @@ export default function ProjectList() {
               )}
 
               {(proj as any).mediaUrl && (
-                <img
+                <Image
                   src={(proj as any).mediaUrl}
                   alt="Project screenshot"
+                  width={192}
+                  height={144}
                   className="mt-2 w-48 rounded border"
                 />
               )}

@@ -3,12 +3,13 @@ import { Router } from "express";
 import * as companyController from "../controllers/company.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { auth } from "firebase-admin";
+import { CachePresets } from "../middleware/cache/cache.middleware";
 
 const router = Router();
 
 router.post("/", authMiddleware, companyController.createCompany);
-router.get("/", authMiddleware, companyController.listCompanies);
-router.get("/:id", authMiddleware, companyController.getCompany);
+router.get("/", authMiddleware, CachePresets.long, companyController.listCompanies);
+router.get("/:id", authMiddleware, CachePresets.long, companyController.getCompany);
 router.patch("/:id", authMiddleware, companyController.updateCompany);
 router.delete("/:id", authMiddleware, companyController.deleteCompany);
 

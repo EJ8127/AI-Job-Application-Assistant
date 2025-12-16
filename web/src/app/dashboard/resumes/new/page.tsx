@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowLeft, Loader2, FileText, Check, ZoomIn } from 'lucide-react';
 import { resumeApi, ResumeTemplate } from '@/lib/resume.api';
 
@@ -163,10 +164,11 @@ export default function NewResumePage() {
 
                                         <div className="relative mb-4 bg-gray-100 rounded-lg overflow-hidden aspect-[8.5/11] group">
                                             {template.preview ? (
-                                                <img
+                                                <Image
                                                     src={template.preview}
                                                     alt={getSimpleDisplayName(template.name)}
-                                                    className="w-full h-full object-cover"
+                                                    fill
+                                                    className="object-cover"
                                                 />
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center">
@@ -271,9 +273,11 @@ export default function NewResumePage() {
 
                             <div className="bg-gray-100 rounded-lg overflow-auto max-h-[calc(90vh-200px)]">
                                 {previewTemplate.preview ? (
-                                    <img
+                                    <Image
                                         src={previewTemplate.preview}
                                         alt={getSimpleDisplayName(previewTemplate.name)}
+                                        width={850}
+                                        height={1100}
                                         className="w-full h-auto"
                                     />
                                 ) : (
