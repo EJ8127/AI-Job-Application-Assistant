@@ -44,6 +44,7 @@ import scheduledApplicationRoutes from './scheduledApplication.routes';
 import jobLocationRoutes from './jobLocation.routes';
 import responseTimeRoutes from './responseTime.routes';
 import successOptimizationRoutes from './successOptimization.routes';
+import platformApplicationsRoutes from './platformApplications.routes';
 
 const router = Router();
 
@@ -59,6 +60,7 @@ router.use('/certifications', certificationRoutes);
 router.use('/special-projects', specialProjectRoutes);
 router.use('/resumes', resumeRoutes);
 router.use('/resume-templates', resumeTemplateRoutes);
+router.use("/platform-applications", platformApplicationsRoutes);
 
 
 router.use("/job-opportunities", jobOpportunityRoutes);
