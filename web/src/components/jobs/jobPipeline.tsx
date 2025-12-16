@@ -48,7 +48,11 @@ const PIPELINE_STAGES: { status: ApplicationStatus; label: string; color: string
   { status: 'rejected', label: 'Rejected', color: 'text-red-700', bgColor: 'bg-red-100' },
 ];
 
-export default function JobApplicationPipeline() {
+interface JobApplicationPipelineProps {
+  refreshTrigger?: number;
+}
+
+export default function JobApplicationPipeline({ refreshTrigger }: JobApplicationPipelineProps) {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState('');
@@ -60,7 +64,7 @@ export default function JobApplicationPipeline() {
         if (user?.uid) {
             loadJobs();
         }
-        }, [user]);
+        }, [user, refreshTrigger]);
 
         const loadJobs = async () => {
         if (!user?.uid) return;

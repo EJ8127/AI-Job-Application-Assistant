@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { apiClient } from './api';
 
 export interface LinkedInMessageInput {
   contactName: string;
@@ -117,74 +117,60 @@ export interface NetworkingCampaignOutput {
   successCriteria: string[];
 }
 
-async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const response = await fetch(url, {
-    ...options,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: "Request failed" }));
-    throw new Error(error.message || `HTTP error! status: ${response.status}`);
-  }
-
-  const data = await response.json();
-  return data.data || data;
-}
-
 export const linkedinApi = {
   /**
    * Generate LinkedIn message template
    */
   async generateMessage(input: LinkedInMessageInput): Promise<LinkedInMessageOutput> {
-    return fetchWithAuth(`${API_URL}/ai/linkedin/message`, {
+    const response = await apiClient.fetch<{ data: LinkedInMessageOutput }>('/ai/linkedin/message', {
       method: "POST",
       body: JSON.stringify(input),
     });
+    return response.data;
   },
 
   /**
    * Get LinkedIn profile optimization suggestions
    */
   async getOptimization(input: LinkedInProfileOptimizationInput = {}): Promise<LinkedInProfileOptimizationOutput> {
-    return fetchWithAuth(`${API_URL}/ai/linkedin/optimization`, {
+    const response = await apiClient.fetch<{ data: LinkedInProfileOptimizationOutput }>('/ai/linkedin/optimization', {
       method: "POST",
       body: JSON.stringify(input),
     });
+    return response.data;
   },
 
   /**
    * Generate networking strategy
    */
   async generateNetworkingStrategy(input: NetworkingStrategyInput): Promise<NetworkingStrategyOutput> {
-    return fetchWithAuth(`${API_URL}/ai/linkedin/networking-strategy`, {
+    const response = await apiClient.fetch<{ data: NetworkingStrategyOutput }>('/ai/linkedin/networking-strategy', {
       method: "POST",
       body: JSON.stringify(input),
     });
+    return response.data;
   },
 
   /**
    * Get content sharing strategy
    */
   async getContentStrategy(input: ContentSharingStrategyInput): Promise<ContentSharingStrategyOutput> {
-    return fetchWithAuth(`${API_URL}/ai/linkedin/content-strategy`, {
+    const response = await apiClient.fetch<{ data: ContentSharingStrategyOutput }>('/ai/linkedin/content-strategy', {
       method: "POST",
       body: JSON.stringify(input),
     });
+    return response.data;
   },
 
   /**
    * Generate networking campaign
    */
   async generateCampaign(input: NetworkingCampaignInput): Promise<NetworkingCampaignOutput> {
-    return fetchWithAuth(`${API_URL}/ai/linkedin/networking-campaign`, {
+    const response = await apiClient.fetch<{ data: NetworkingCampaignOutput }>('/ai/linkedin/networking-campaign', {
       method: "POST",
       body: JSON.stringify(input),
     });
+    return response.data;
   },
 };
 

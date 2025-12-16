@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getJobOpportunitiesByUserId } from '@/lib/jobs.api'; // ✅ Use same API as jobPipeline
+import { getSharedJobs, shareJob, addSharedJobComment } from '@/lib/team.api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -106,34 +107,24 @@ export default function SharedJobs({ teamId }: SharedJobsProps) {
   }, [teamId]);
 
   const fetchSharedJobs = async () => {
-  setLoading(true);
-  try {
-    const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-    
-    console.log('🔍 Fetching shared jobs...');
-    console.log('🔍 URL:', `${API_BASE_URL}/teams/${teamId}/shared-jobs`);
-    
-    const response = await fetch(`${API_BASE_URL}/teams/${teamId}/shared-jobs`, {
-      credentials: 'include',
-    });
+    setLoading(true);
+    try {
+      console.log('🔍 Fetching shared jobs...');
 
-    console.log('📦 Response status:', response.status);
+      const response = await getSharedJobs(teamId);
+      console.log('📊 Raw backend data:', response);
 
-    if (response.ok) {
-      const data = await response.json();
-      console.log('📊 Raw backend data:', data);
-      
       // Backend returns array of SharedJobOpportunity with nested job, sharer, comments
-      const jobsArray = Array.isArray(data) ? data : data.data || [];
+      const jobsArray = Array.isArray(response) ? response : response.data || [];
       console.log('✅ Found', jobsArray.length, 'shared jobs');
-      
+
       // Transform backend format to UI format
       const transformedJobs = jobsArray.map((item: any) => {
         // Format salary
-        const salary = item.job?.salaryMin && item.job?.salaryMax 
+        const salary = item.job?.salaryMin && item.job?.salaryMax
           ? `$${parseInt(item.job.salaryMin).toLocaleString()} - $${parseInt(item.job.salaryMax).toLocaleString()}`
           : item.job?.salary || null;
-        
+
         return {
           id: item.id,
           jobTitle: item.job?.title || 'Unknown Position',
@@ -157,21 +148,16 @@ export default function SharedJobs({ teamId }: SharedJobsProps) {
           })) || []
         };
       });
-      
+
       console.log('✅ Transformed jobs:', transformedJobs);
       setJobs(transformedJobs);
-    } else {
-      const errorText = await response.text();
-      console.error('❌ Failed to fetch shared jobs:', response.status, errorText);
+    } catch (error) {
+      console.error('❌ Error fetching shared jobs:', error);
       setJobs([]);
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error('❌ Error fetching shared jobs:', error);
-    setJobs([]);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
 
   const fetchMyJobs = async () => {
@@ -247,42 +233,23 @@ export default function SharedJobs({ teamId }: SharedJobsProps) {
 
     setSharing(true);
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      
       // Build payload - only include defined values
       const payload: any = {
         jobTitle: jobToShare.title,
         company: jobToShare.company,
         jobId: jobToShare.id, // ✅ Backend expects 'jobId' not 'jobOpportunityId'
       };
-      
+
       // Only add optional fields if they have values
       if (jobToShare.location) payload.location = jobToShare.location;
       if (formattedSalary) payload.salary = formattedSalary;
       if (jobToShare.jobUrl) payload.jobUrl = jobToShare.jobUrl;
       if (shareNote) payload.description = shareNote;
       else if (jobToShare.description) payload.description = jobToShare.description;
-      
+
       console.log('📤 Sending payload:', payload);
-      console.log('📤 URL:', `${API_BASE_URL}/teams/${teamId}/shared-jobs`);
-      
-      const response = await fetch(`${API_BASE_URL}/teams/${teamId}/shared-jobs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
 
-      console.log('📦 Response status:', response.status);
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('❌ Backend error:', errorData);
-        console.error('❌ Validation details:', errorData.details);
-        throw new Error(errorData.message || 'Failed to share job');
-      }
-
-      const result = await response.json();
+      const result = await shareJob(teamId, payload);
       console.log('✅ Share successful:', result);
 
       setSelectedJobToShare('');
@@ -301,22 +268,11 @@ export default function SharedJobs({ teamId }: SharedJobsProps) {
     if (!newComment.trim() || !selectedJob) return;
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(
-        `${API_BASE_URL}/teams/${teamId}/shared-jobs/${selectedJob.id}/comments`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ content: newComment }),
-        }
-      );
-
-      if (!response.ok) throw new Error('Failed to add comment');
+      await addSharedJobComment(teamId, selectedJob.id, { content: newComment });
 
       setNewComment('');
       await fetchSharedJobs();
-      
+
       // Update selected job
       const updatedJob = jobs.find(j => j.id === selectedJob.id);
       if (updatedJob) setSelectedJob(updatedJob);

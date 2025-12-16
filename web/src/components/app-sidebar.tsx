@@ -1,5 +1,5 @@
 'use client';
-import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight, BookOpen, HelpCircle, BarChart3 } from "lucide-react"
+import { Home, FileText, Briefcase, Calendar, Bookmark, Mail, Users, Network, Linkedin, MessageSquare, ChartArea, DollarSign, UsersRound, Settings, ListChecks, Share2, GraduationCap, UserCheck, Inbox, FolderOpen, Library, TrendingUp, ChevronRight, BookOpen, HelpCircle, BarChart3, Layers } from "lucide-react"
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Sidebar,
@@ -25,33 +25,20 @@ import { useState } from 'react';
 export function SideBar() {
   const { user } = useAuth();
   const [documentsOpen, setDocumentsOpen] = useState(true);
+  const [jobSearchOpen, setJobSearchOpen] = useState(true);
+  const [networkingOpen, setNetworkingOpen] = useState(true);
 
-  // Personal workspace items (excluding Documents which is now a submenu)
-  const personalItems = [
-    {
-      title: 'Dashboard',
-      url: '/dashboard',
-      icon: Home,
-    },
-    {
-      title: 'Getting Started',
-      url: '/getting-started',
-      icon: BookOpen,
-    },
-    {
-      title: 'Interview Prep',
-      url: '/interview-prep',
-      icon: HelpCircle,
-    },
-    {
-      title: 'Salary Negotiation',
-      url: `/salary-negotiation`,
-      icon: DollarSign,
-    },
+  // Job Search items
+  const jobSearchItems = [
     {
       title: "Jobs",
       url: `/jobs/${user?.uid}`,
       icon: Briefcase,
+    },
+    {
+      title: 'Job Status Tracker',
+      url: `/job-status-tracker/${user?.uid}`,
+      icon: Layers,
     },
     {
       title: "Calendar",
@@ -59,10 +46,38 @@ export function SideBar() {
       icon: Calendar,
     },
     {
-      title: 'Job Status Tracker',
-      url: `/job-status-tracker/${user?.uid}`,
-      icon: Bookmark,
+      title: 'Email Tracking',
+      url: '/dashboard/emails',
+      icon: Inbox,
     },
+  ];
+
+  // Documents submenu items
+  const documentItems = [
+    {
+      title: 'Resumes',
+      url: '/dashboard/resumes',
+      icon: FileText,
+    },
+    {
+      title: 'Cover Letters',
+      url: '/cover-letters',
+      icon: Mail,
+    },
+    {
+      title: 'Library',
+      url: '/dashboard/documents/library',
+      icon: Library,
+    },
+    {
+      title: 'Performance',
+      url: '/dashboard/documents/performance',
+      icon: TrendingUp,
+    },
+  ];
+
+  // Networking items
+  const networkingItems = [
     {
       title: 'Contacts',
       url: '/dashboard/contacts',
@@ -87,35 +102,6 @@ export function SideBar() {
       title: 'LinkedIn Tools',
       url: '/dashboard/linkedin',
       icon: Linkedin,
-    },
-    {
-      title: 'Email Tracking',
-      url: '/dashboard/emails',
-      icon: Inbox,
-    }
-  ];
-
-  // Documents submenu items
-  const documentItems = [
-    {
-      title: 'Resumes',
-      url: '/dashboard/resumes',
-      icon: FileText,
-    },
-    {
-      title: 'Cover Letters',
-      url: '/cover-letters',
-      icon: Mail,
-    },
-    {
-      title: 'Library',
-      url: '/dashboard/documents/library',
-      icon: Library,
-    },
-    {
-      title: 'Performance',
-      url: '/dashboard/documents/performance',
-      icon: TrendingUp,
     },
   ];
 
@@ -182,30 +168,98 @@ export function SideBar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {/* Personal Workspace */}
+        {/* Overview */}
         <SidebarGroup>
-          <SidebarGroupLabel>Personal Workspace</SidebarGroupLabel>
+          <SidebarGroupLabel>Overview</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Regular items before Documents */}
-              {personalItems.slice(0, 6).map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <Link href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/dashboard">
+                    <Home />
+                    <span>Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/getting-started">
+                    <BookOpen />
+                    <span>Getting Started</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/interview-prep">
+                    <HelpCircle />
+                    <span>Interview Prep</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
 
-              {/* Documents Submenu */}
+        <SidebarSeparator />
+
+        {/* Job Search */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Job Search</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={jobSearchOpen} onOpenChange={setJobSearchOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton>
+                      <Briefcase />
+                      <span>Applications</span>
+                      <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {jobSearchItems.map((item) => (
+                        <SidebarMenuSubItem key={item.title}>
+                          <SidebarMenuSubButton asChild>
+                            <Link href={item.url}>
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.title}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
+              {/* Salary Negotiation */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/salary-negotiation">
+                    <DollarSign />
+                    <span>Salary Negotiation</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarSeparator />
+
+        {/* Documents */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Documents</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
               <Collapsible open={documentsOpen} onOpenChange={setDocumentsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton>
                       <FolderOpen />
-                      <span>Documents</span>
+                      <span>My Documents</span>
                       <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
@@ -225,18 +279,42 @@ export function SideBar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
 
-              {/* Remaining items after Documents */}
-              {personalItems.slice(6).map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <Link href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
+        <SidebarSeparator />
+
+        {/* Networking */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Networking</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={networkingOpen} onOpenChange={setNetworkingOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton>
+                      <Network />
+                      <span>Connections</span>
+                      <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {networkingItems.map((item) => (
+                        <SidebarMenuSubItem key={item.title}>
+                          <SidebarMenuSubButton asChild>
+                            <Link href={item.url}>
+                              <item.icon className="h-4 w-4" />
+                              <span>{item.title}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
                 </SidebarMenuItem>
-              ))}
+              </Collapsible>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

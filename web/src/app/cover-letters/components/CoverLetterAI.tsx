@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { generateAICoverLetter } from "@/lib/api/ai";
 import { getJobOpportunitiesByUserId } from "@/lib/jobs.api";
 import { saveCoverLetter, updateCoverLetter } from "@/lib/coverLetter.api";
+import { generateCoverLetter, researchCompany, getEditingSuggestions } from "@/lib/ai.api";
 import { Download, Edit3, Link2, Save, RefreshCw, Copy, FileText, Mail, Printer, Clock, Lightbulb, BookOpen, CheckCircle2, X, History } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import jsPDF from "jspdf";
@@ -374,18 +374,7 @@ export default function CoverLetterAI({ userId, selectedLetter, selectedTemplate
           : experienceInstructions;
       }
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/ai/cover-letter/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!response.ok) {
-        const err = await response.text();
-        throw new Error(`Request failed (${response.status}): ${err}`);
-      }
-
-      const result = await response.json();
+      const result = await generateCoverLetter(requestBody);
       console.log("✅ AI Cover Letter API result:", result);
 
       // Extract the cover letter data
@@ -457,18 +446,7 @@ export default function CoverLetterAI({ userId, selectedLetter, selectedTemplate
           : experienceInstructions;
       }
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/ai/cover-letter/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!response.ok) {
-        const err = await response.text();
-        throw new Error(`Request failed (${response.status}): ${err}`);
-      }
-
-      const result = await response.json();
+      const result = await generateCoverLetter(requestBody);
       console.log("✅ AI Cover Letter Regenerated:", result);
 
       // Extract the cover letter data
@@ -492,21 +470,10 @@ export default function CoverLetterAI({ userId, selectedLetter, selectedTemplate
 
     setResearchingCompany(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/ai/company-research`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyName: selectedJob.company,
-          industry: selectedJob.industry || undefined,
-        }),
+      const result = await researchCompany({
+        companyName: selectedJob.company,
+        industry: selectedJob.industry || undefined,
       });
-
-      if (!response.ok) {
-        const err = await response.text();
-        throw new Error(`Request failed (${response.status}): ${err}`);
-      }
-
-      const result = await response.json();
       console.log("✅ Company Research:", result);
 
       const research = result.data;
@@ -609,23 +576,15 @@ export default function CoverLetterAI({ userId, selectedLetter, selectedTemplate
   }, [editableContent, wordCount]);
 
   // Get AI editing suggestions
-  async function getEditingSuggestions() {
+  async function getAIEditingSuggestions() {
     if (!editableContent) return;
 
     setLoadingSuggestions(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/ai/editing-suggestions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: editableContent,
-          type: "cover-letter"
-        }),
+      const result = await getEditingSuggestions({
+        content: editableContent,
+        type: "cover-letter"
       });
-
-      if (!response.ok) throw new Error("Failed to get suggestions");
-
-      const result = await response.json();
       setEditingSuggestions(result.data);
       setShowSuggestions(true);
     } catch (error) {
@@ -1738,7 +1697,7 @@ ${letterheadName || "Your Name"}`;
               {/* Editing Tools */}
               <div className="flex items-center gap-3 flex-wrap">
                 <button
-                  onClick={getEditingSuggestions}
+                  onClick={getAIEditingSuggestions}
                   disabled={loadingSuggestions || !editableContent}
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
                 >
