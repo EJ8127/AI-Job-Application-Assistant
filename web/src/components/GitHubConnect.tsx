@@ -73,8 +73,14 @@ export default function GitHubConnect({ userId, onConnectionChange }: GitHubConn
     }
   };
 
-  const handleConnect = () => {
-    githubApi.connect();
+  const handleConnect = async () => {
+    try {
+      console.log("[GitHub Connect] Starting connection...");
+      await githubApi.connect();
+    } catch (error) {
+      console.error("[GitHub Connect] Failed to initiate connection:", error);
+      setMessage({ type: 'error', text: 'Failed to connect to GitHub. Please try again.' });
+    }
   };
 
   const handleDisconnect = async () => {

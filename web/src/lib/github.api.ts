@@ -1,4 +1,5 @@
 import { apiClient } from "./api";
+import { auth } from "./firebase/firebaseConfig";
 
 export interface GitHubRepository {
   id: string;
@@ -48,10 +49,22 @@ export const githubApi = {
   /**
    * Initiates GitHub OAuth flow
    */
-  connect: (): void => {
+  connect: async (): Promise<void> => {
+    // Get the current user's ID token to pass to the backend
+    const user = auth.currentUser;
+    console.log("[GitHub API] Current user:", user?.uid);
+    if (!user) {
+      console.error("[GitHub API] No authenticated user found");
+      throw new Error("User not authenticated");
+    }
+    const idToken = await user.getIdToken();
+    console.log("[GitHub API] Got ID token, length:", idToken.length);
+
     // NEXT_PUBLIC_API_URL already includes /api, so we need the base URL
     const baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || "http://localhost:5000";
-    window.location.href = `${baseUrl}/api/auth/github`;
+    const redirectUrl = `${baseUrl}/api/auth/github?token=${encodeURIComponent(idToken)}`;
+    console.log("[GitHub API] Redirecting to:", baseUrl + "/api/auth/github");
+    window.location.href = redirectUrl;
   },
 
   /**
