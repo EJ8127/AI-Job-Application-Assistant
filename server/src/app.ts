@@ -62,6 +62,14 @@ app.use(
   })
 );
 
+// Debug session configuration
+console.log("[Session Config] Environment:", env.NODE_ENV);
+console.log("[Session Config] SESSION_SECRET exists:", !!process.env.SESSION_SECRET);
+console.log("[Session Config] Cookie settings:", {
+  secure: env.NODE_ENV === "production",
+  sameSite: env.NODE_ENV === "production" ? "none" : "lax"
+});
+
 app.use(
   session({
     secret: process.env.SESSION_SECRET!,
@@ -75,6 +83,16 @@ app.use(
     },
   })
 );
+
+// Debug middleware to log session state
+app.use((req, res, next) => {
+  console.log(`[Session Debug] ${req.method} ${req.path}`);
+  console.log(`[Session Debug] Has session:`, !!req.session);
+  console.log(`[Session Debug] Session ID:`, req.session?.id);
+  console.log(`[Session Debug] Cookies:`, Object.keys(req.cookies || {}));
+  console.log(`[Session Debug] Origin:`, req.headers.origin);
+  next();
+});
 
 // 3. Compression for performance (before body parsing)
 app.use(compressionMiddleware);

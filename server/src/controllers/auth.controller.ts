@@ -212,12 +212,23 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const logout = async (_req: Request, res: Response): Promise<void> => {
+export const logout = async (req: Request, res: Response): Promise<void> => {
   try {
+    console.log("[Auth Logout] Request received");
+    console.log("[Auth Logout] Cookies present:", Object.keys(req.cookies || {}));
+    console.log("[Auth Logout] Environment:", process.env.NODE_ENV);
+
+    const isProduction = process.env.NODE_ENV === "production";
+
     res.clearCookie("session", {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
+    });
+
+    console.log("[Auth Logout] Session cookie cleared with settings:", {
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax"
     });
 
     res.status(200).json({

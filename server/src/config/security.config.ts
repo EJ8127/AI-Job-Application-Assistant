@@ -32,6 +32,7 @@ export const csrfConfig = {
   excludePaths: [
     "/auth/login",
     "/auth/register",
+    "/auth/logout",
     "/auth/linkedin",
     "/auth/linkedin/callback",
     "/auth/github",
