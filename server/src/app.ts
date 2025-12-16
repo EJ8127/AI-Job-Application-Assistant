@@ -46,7 +46,13 @@ app.use(
 // }));
 
 app.use(morgan("dev"));
-app.use(express.json());
+// Skip JSON parsing for file upload routes
+app.use((req, res, next) => {
+  if (req.path.includes('/resume/parse')) {
+    return next();
+  }
+  express.json()(req, res, next);
+});
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 

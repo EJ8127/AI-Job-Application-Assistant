@@ -1982,4 +1982,5 @@ enum location_type {
   hybrid
   onsite
   flexible
+  on_site
 }

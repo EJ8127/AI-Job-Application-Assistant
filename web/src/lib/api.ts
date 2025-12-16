@@ -3,13 +3,19 @@ const API_BASE_URL =
 
 export const apiClient = {
   async fetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    // Don't set Content-Type for FormData - browser will set it with boundary
+    const headers: HeadersInit =
+      options.body instanceof FormData
+        ? { ...options.headers }
+        : {
+            "Content-Type": "application/json",
+            ...options.headers,
+          };
+
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       credentials: "include", // CRITICAL: Sends HTTP-only cookies
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
+      headers,
     });
 
     // Handle 401 - Redirect to login
