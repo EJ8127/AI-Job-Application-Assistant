@@ -32,9 +32,9 @@ if (process.env.SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     tracesSampleRate: 1.0,
-    environment: process.env.NODE_ENV || 'development',
+    environment: process.env.NODE_ENV || "development",
   });
-  console.log('✓ Sentry initialized for error tracking');
+  console.log("✓ Sentry initialized for error tracking");
 }
 
 // Initialize Firebase Admin
@@ -70,7 +70,7 @@ app.use(
     cookie: {
       httpOnly: true,
       secure: env.NODE_ENV === "production", // HTTPS only in production
-      sameSite: env.NODE_ENV === "production" ? "strict" : "lax", // Allow cross-origin in dev
+      sameSite: env.NODE_ENV === "production" ? "none" : "lax", // Allow cross-origin in dev
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
     },
   })
@@ -147,7 +147,6 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   // Don't leak error details in production
   const errorMessage =
     env.NODE_ENV === "production" ? "Internal server error" : err.message;
-
 
   // Capture exception in Sentry if configured
   if (process.env.SENTRY_DSN) {

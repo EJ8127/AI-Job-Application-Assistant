@@ -20,7 +20,7 @@ export const csrfConfig = {
   cookieOptions: {
     httpOnly: true,
     secure: isProduction, // HTTPS only in production
-    sameSite: isProduction ? ("strict" as const) : ("lax" as const),
+    sameSite: isProduction ? ("none" as const) : ("lax" as const),
     maxAge: 3600000, // 1 hour
   },
 
