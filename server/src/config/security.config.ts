@@ -28,13 +28,15 @@ export const csrfConfig = {
   headerName: "x-csrf-token",
 
   // Exclude these paths from CSRF protection
+  // Note: These paths are relative to /api since CSRF middleware is mounted there
   excludePaths: [
-    "/api/auth/login",
-    "/api/auth/register",
-    "/api/auth/linkedin",
-    "/api/auth/linkedin/callback",
-    "/api/auth/github",
-    "/api/auth/github/callback",
+    "/auth/login",
+    "/auth/register",
+    "/auth/linkedin",
+    "/auth/linkedin/callback",
+    "/auth/github",
+    "/auth/github/callback",
+    "/auth/verify",
     "/health",
   ],
 };
