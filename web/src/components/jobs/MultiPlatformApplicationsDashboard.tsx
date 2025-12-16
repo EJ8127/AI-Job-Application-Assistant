@@ -51,6 +51,7 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
@@ -214,6 +215,9 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
     suggestion: ImportSuggestion | null;
   }>({ open: false, suggestion: null });
 
+  // AI analyzing state
+  const [aiAnalyzing, setAiAnalyzing] = useState<string | null>(null);
+
 
   const [formData, setFormData] = useState({
     title: "",
@@ -375,6 +379,58 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
     });
     setFormErrors({});
     setAddDialog({ open: true, suggestion });
+  };
+
+  // AI analyze email handler
+  const handleAIAnalyze = async (emailId: string) => {
+    setAiAnalyzing(emailId);
+    try {
+      const result = await gmailApi.extractJobDataWithAI(emailId);
+
+      if (result.success && result.extractedData) {
+        toast.success("AI successfully extracted job details");
+
+        // Update the suggestion in state with AI-extracted data
+        setSuggestions(prev => prev.map(s => {
+          if (s.emailId === emailId) {
+            return {
+              ...s,
+              platform: result.extractedData!.platform || s.platform,
+              extractedData: {
+                ...s.extractedData,
+                title: result.extractedData!.title || s.extractedData.title,
+                company: result.extractedData!.company || s.extractedData.company,
+                location: result.extractedData!.location || s.extractedData.location,
+              },
+            };
+          }
+          return s;
+        }));
+
+        // Also update viewEmailDialog if it's showing this email
+        if (viewEmailDialog.suggestion?.emailId === emailId) {
+          setViewEmailDialog(prev => ({
+            ...prev,
+            suggestion: prev.suggestion ? {
+              ...prev.suggestion,
+              platform: result.extractedData!.platform || prev.suggestion.platform,
+              extractedData: {
+                ...prev.suggestion.extractedData,
+                title: result.extractedData!.title || prev.suggestion.extractedData.title,
+                company: result.extractedData!.company || prev.suggestion.extractedData.company,
+                location: result.extractedData!.location || prev.suggestion.extractedData.location,
+              },
+            } : null,
+          }));
+        }
+      } else {
+        toast.error(result.error || "AI couldn't detect job details. Please enter manually.");
+      }
+    } catch (error) {
+      toast.error("AI couldn't detect job details. Please enter manually.");
+    } finally {
+      setAiAnalyzing(null);
+    }
   };
 
 
@@ -845,6 +901,26 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
                         <Plus className="h-4 w-4 mr-2" />
                         Add Application
                       </Button>
+                      {(!suggestion.extractedData?.title || !suggestion.extractedData?.company) && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleAIAnalyze(suggestion.emailId)}
+                          disabled={aiAnalyzing === suggestion.emailId}
+                        >
+                          {aiAnalyzing === suggestion.emailId ? (
+                            <>
+                              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                              Analyzing...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="h-4 w-4 mr-2" />
+                              AI Analyze
+                            </>
+                          )}
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
@@ -1187,18 +1263,37 @@ export default function MultiPlatformApplicationsDashboard({ onApplicationAdded 
 
               {/* Hint */}
               <p className="text-xs text-muted-foreground">
-                If the position or company wasn&apos;t detected correctly, you can manually enter them when adding the application.
+                If the position or company wasn&apos;t detected correctly, try AI analysis or manually enter them when adding the application.
               </p>
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button
               variant="outline"
               onClick={() => setViewEmailDialog({ open: false, suggestion: null })}
             >
               Close
             </Button>
+            {viewEmailDialog.suggestion && (!viewEmailDialog.suggestion.extractedData?.title || !viewEmailDialog.suggestion.extractedData?.company) && (
+              <Button
+                variant="secondary"
+                onClick={() => viewEmailDialog.suggestion && handleAIAnalyze(viewEmailDialog.suggestion.emailId)}
+                disabled={aiAnalyzing === viewEmailDialog.suggestion?.emailId}
+              >
+                {aiAnalyzing === viewEmailDialog.suggestion?.emailId ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    AI Analyze
+                  </>
+                )}
+              </Button>
+            )}
             <Button
               onClick={() => {
                 if (viewEmailDialog.suggestion) {
