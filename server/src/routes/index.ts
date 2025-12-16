@@ -60,6 +60,7 @@ router.use('/certifications', certificationRoutes);
 router.use('/special-projects', specialProjectRoutes);
 router.use('/resumes', resumeRoutes);
 router.use('/resume-templates', resumeTemplateRoutes);
+router.use("/platform-applications", platformApplicationsRoutes);
 
 
 router.use("/job-opportunities", jobOpportunityRoutes);
