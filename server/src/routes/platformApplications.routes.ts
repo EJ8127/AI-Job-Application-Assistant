@@ -1,6 +1,6 @@
 /**
  * Platform Applications Routes
- * 
+ *
  * API routes for multi-platform application tracking
  */
 
@@ -12,11 +12,16 @@ import {
   getImportSuggestions,
   manualImportApplication,
   getPlatformStats,
+  detectPlatformEmails,
   findJobDuplicates,
   markJobAsDuplicate,
   unmarkJobAsDuplicate,
   getConsolidatedJob,
   scanForDuplicates,
+  createApplication,
+  exportApplications,
+  getApplicationGaps,
+  getByPlatform,
 } from "../controllers/platformApplications.controller";
 
 const router = Router();
@@ -25,7 +30,42 @@ const router = Router();
 router.use(authMiddleware);
 
 // ============================================================================
-// APPLICATION IMPORT ROUTES
+// APPLICATION CREATION & MANAGEMENT ROUTES
+// ============================================================================
+
+/**
+ * Create a new application manually (without email)
+ * POST /api/platform-applications/create
+ * Body: { title, company, platform, location?, industry?, jobType?, postingUrl?, applicationDate?, description?, personalNotes? }
+ */
+router.post("/create", createApplication);
+
+/**
+ * Get platform statistics
+ * GET /api/platform-applications/stats
+ */
+router.get("/stats", getPlatformStats);
+
+/**
+ * Get applications grouped by platform
+ * GET /api/platform-applications/by-platform
+ */
+router.get("/by-platform", getByPlatform);
+
+/**
+ * Export all applications (JSON or CSV)
+ * GET /api/platform-applications/export?format=json|csv
+ */
+router.get("/export", exportApplications);
+
+/**
+ * Identify gaps in application history
+ * GET /api/platform-applications/gaps
+ */
+router.get("/gaps", getApplicationGaps);
+
+// ============================================================================
+// EMAIL IMPORT ROUTES
 // ============================================================================
 
 /**
@@ -42,23 +82,23 @@ router.post("/import/:emailId", importApplicationFromEmail);
 router.post("/batch-import", batchImportApplications);
 
 /**
- * Get suggested applications to import
+ * Get suggested applications to import from emails
  * GET /api/platform-applications/suggestions?limit=10
  */
 router.get("/suggestions", getImportSuggestions);
 
 /**
- * Manually import an application with custom data
+ * Manually import an application from email with custom data
  * POST /api/platform-applications/manual-import/:emailId
- * Body: { title?, company?, location?, industry?, jobType? }
+ * Body: { title?, company?, location?, industry?, jobType?, platform? }
  */
 router.post("/manual-import/:emailId", manualImportApplication);
 
 /**
- * Get platform statistics
- * GET /api/platform-applications/stats
+ * Detect platform applications from emails
+ * POST /api/platform-applications/detect
  */
-router.get("/stats", getPlatformStats);
+router.post("/detect", detectPlatformEmails);
 
 // ============================================================================
 // DUPLICATE DETECTION & MANAGEMENT ROUTES

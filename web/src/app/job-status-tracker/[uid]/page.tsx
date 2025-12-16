@@ -4,15 +4,20 @@ import { SideBar } from "@/components/app-sidebar"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { useAuth } from '@/contexts/AuthContext';
 import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState, useCallback } from "react";
 import JobApplicationPipeline from "@/components/jobs/jobPipeline";
 import MultiPlatformApplicationsDashboard from "@/components/jobs/MultiPlatformApplicationsDashboard";
 
-export default function profile() {
+export default function JobStatusTrackerPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const params = useParams();
   const urlUid = params.uid as string;
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const handleApplicationAdded = useCallback(() => {
+    setRefreshTrigger(prev => prev + 1);
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -50,9 +55,9 @@ export default function profile() {
       <main className="w-full">
         <SidebarTrigger />
         <div className="container mx-auto  px-4 space-y-6">
-          <JobApplicationPipeline />
+          <JobApplicationPipeline refreshTrigger={refreshTrigger} />
           {/* Multi-platform email import + dedupe dashboard */}
-        <MultiPlatformApplicationsDashboard />
+          <MultiPlatformApplicationsDashboard onApplicationAdded={handleApplicationAdded} />
         </div>
       </main>
     </SidebarProvider>

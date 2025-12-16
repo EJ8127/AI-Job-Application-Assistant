@@ -1,8 +1,8 @@
 /**
  * Platform Detection Service
- * 
+ *
  * Detects which job platform an email is from based on sender, subject, and body patterns.
- * Supports: LinkedIn, Indeed, Glassdoor, Huntr, ZipRecruiter, and generic company sites.
+ * Supports: LinkedIn, Indeed, Glassdoor, ZipRecruiter, and generic ATS systems.
  */
 
 import { prisma } from "../db";
@@ -20,115 +20,141 @@ export interface ExtractedJobData {
   location: string | null;
   platformJobId: string | null;
   applicationUrl: string | null;
-  externalTrackingId: string | null;
-  platformSpecificData: Record<string, any>;
+  platformSpecificData: Record<string, unknown>;
 }
 
 /**
- * Platform-specific regex patterns for extracting job data
+ * Known platform sender patterns
  */
-const PLATFORM_EXTRACTORS: Record<
-  string,
-  {
-    title?: RegExp;
-    company?: RegExp;
-    location?: RegExp;
-    jobId?: RegExp;
-    url?: RegExp;
-    trackingId?: RegExp;
-  }
-> = {
-  linkedin: {
-    title: /(?:for|to)\s+([^at]+?)\s+(?:at|·)/i,
-    company: /(?:at|to)\s+([^\n·]+?)(?:\s+·|\n|$)/i,
-    location: /·\s*([^·\n]+(?:,\s*[A-Z]{2})?)/i,
-    jobId: /linkedin\.com\/jobs\/view\/(\d+)/i,
-    url: /https?:\/\/(?:www\.)?linkedin\.com\/jobs\/view\/\d+/i,
-  },
-  indeed: {
-    title: /job[:\s]+([^\n]+?)(?:\s+at|\n)/i,
-    company: /(?:at|with)\s+([^\n]+?)(?:\s+in|\n|$)/i,
-    location: /in\s+([^,\n]+,\s*[A-Z]{2})/i,
-    jobId: /indeed\.com\/viewjob\?jk=([a-zA-Z0-9]+)/i,
-    url: /https?:\/\/(?:www\.)?indeed\.com\/viewjob\?jk=[a-zA-Z0-9]+/i,
-  },
-  glassdoor: {
-    title: /position[:\s]+([^\n]+?)(?:\s+at|\n)/i,
-    company: /(?:at|with)\s+([^\n]+?)(?:\n|$)/i,
-    jobId: /glassdoor\.com\/job\/([a-zA-Z0-9-]+)/i,
-    url: /https?:\/\/(?:www\.)?glassdoor\.com\/job\/[a-zA-Z0-9-]+/i,
-  },
-  huntr: {
-    title: /Job submitted:\s*([^\n]+)/i,
-    company: /Company:\s*([^\n]+)/i,
-    location: /Location:\s*([^\n]+)/i,
-    trackingId: /Job ID:\s*([a-zA-Z0-9-]+)/i,
-  },
-  ziprecruiter: {
-    title: /Applied to:\s+([^\n]+)/i,
-    company: /at\s+([^\n]+?)(?:\s+in|\n|$)/i,
-    jobId: /ziprecruiter\.com\/jobs\/([a-zA-Z0-9-]+)/i,
-    url: /https?:\/\/(?:www\.)?ziprecruiter\.com\/jobs\/[a-zA-Z0-9-]+/i,
-  },
+const PLATFORM_SENDERS: Record<string, string[]> = {
+  linkedin: [
+    "jobs-noreply@linkedin.com",
+    "jobs@linkedin.com",
+    "@linkedin.com",
+  ],
+  indeed: [
+    "indeed@indeed.com",
+    "no-reply@indeed.com",
+    "indeedapply@indeed.com",
+    "@indeed.com",
+  ],
+  glassdoor: ["noreply@glassdoor.com", "@glassdoor.com"],
+  ziprecruiter: ["noreply@ziprecruiter.com", "@ziprecruiter.com"],
+  // ATS systems
+  greenhouse: ["@greenhouse.io", "no-reply@greenhouse.io"],
+  lever: ["@hire.lever.co", "notifications@hire.lever.co"],
+  workday: ["@myworkday.com", "@wd3.myworkdaysite.com"],
+  icims: ["@icims.com"],
+  taleo: ["@taleo.net"],
 };
 
 /**
- * Detect which platform an email is from
+ * Application confirmation keywords by platform
+ */
+const APPLICATION_KEYWORDS: Record<string, string[]> = {
+  linkedin: [
+    "your application was sent",
+    "application was sent to",
+    "you applied to",
+    "applied on linkedin",
+  ],
+  indeed: [
+    "your application has been submitted",
+    "you applied to",
+    "application submitted",
+    "thank you for applying",
+  ],
+  glassdoor: ["application submitted", "thank you for applying"],
+  ziprecruiter: ["you applied to", "application sent"],
+  greenhouse: [
+    "application received",
+    "we received your application",
+    "thank you for applying",
+  ],
+  lever: ["application received", "we received your application"],
+  workday: ["application submitted", "application received"],
+  generic: [
+    "thank you for applying",
+    "we received your application",
+    "application received",
+    "application submitted",
+    "application confirmation",
+  ],
+};
+
+/**
+ * Detect which platform an email is from using hardcoded patterns
  */
 export async function detectPlatform(
   sender: string,
   subject: string,
   bodyPreview: string
 ): Promise<PlatformDetectionResult> {
-  // Get all active patterns from database
-  const patterns = await prisma.platform_email_patterns.findMany({
-    where: { is_active: true },
-    orderBy: { priority: "asc" },
-  });
+  const lowerSender = sender.toLowerCase();
+  const lowerSubject = subject.toLowerCase();
+  const lowerBody = bodyPreview.toLowerCase();
 
-  const platformScores: Map<string, number> = new Map();
   const matchedPatterns: string[] = [];
-
-  // Check each pattern
-  for (const pattern of patterns) {
-    let content = "";
-    switch (pattern.pattern_type) {
-      case "sender":
-        content = sender.toLowerCase();
-        break;
-      case "subject":
-        content = subject.toLowerCase();
-        break;
-      case "body":
-        content = bodyPreview.toLowerCase();
-        break;
-    }
-
-    if (content.includes(pattern.pattern.toLowerCase())) {
-      const currentScore = platformScores.get(pattern.platform) || 0;
-      platformScores.set(pattern.platform, currentScore + pattern.priority);
-      matchedPatterns.push(
-        `${pattern.platform}:${pattern.pattern_type}:${pattern.pattern}`
-      );
-    }
-  }
-
-  // Find platform with highest score
   let detectedPlatform: string | null = null;
-  let maxScore = 0;
+  let confidence = 0;
 
-  for (const [platform, score] of platformScores.entries()) {
-    if (score > maxScore) {
-      maxScore = score;
-      detectedPlatform = platform;
+  // Check sender against known platforms
+  for (const [platform, patterns] of Object.entries(PLATFORM_SENDERS)) {
+    for (const pattern of patterns) {
+      if (lowerSender.includes(pattern.toLowerCase())) {
+        detectedPlatform = platform;
+        matchedPatterns.push(`sender:${pattern}`);
+        confidence = 0.9; // High confidence from sender match
+        break;
+      }
+    }
+    if (detectedPlatform) break;
+  }
+
+  // Check for application keywords
+  let isApplicationEmail = false;
+
+  if (detectedPlatform && APPLICATION_KEYWORDS[detectedPlatform]) {
+    for (const keyword of APPLICATION_KEYWORDS[detectedPlatform]) {
+      if (lowerSubject.includes(keyword) || lowerBody.includes(keyword)) {
+        isApplicationEmail = true;
+        matchedPatterns.push(`keyword:${keyword}`);
+        confidence = Math.min(confidence + 0.1, 1.0);
+        break;
+      }
     }
   }
 
-  // Calculate confidence (normalize score)
-  const confidence = Math.min(maxScore / 3, 1.0); // Max score of 3+ = 100% confidence
+  // Also check generic keywords if platform-specific didn't match
+  if (!isApplicationEmail) {
+    for (const keyword of APPLICATION_KEYWORDS.generic) {
+      if (lowerSubject.includes(keyword) || lowerBody.includes(keyword)) {
+        isApplicationEmail = true;
+        matchedPatterns.push(`keyword:${keyword}`);
+        break;
+      }
+    }
+  }
 
-  // Check if this is an application confirmation email
-  const isApplicationEmail = checkIfApplicationEmail(subject, bodyPreview);
+  // If no platform detected from sender, try to detect from content
+  if (!detectedPlatform && isApplicationEmail) {
+    if (lowerBody.includes("linkedin") || lowerSubject.includes("linkedin")) {
+      detectedPlatform = "linkedin";
+      matchedPatterns.push("content:linkedin");
+      confidence = 0.7;
+    } else if (
+      lowerBody.includes("indeed") ||
+      lowerSubject.includes("indeed")
+    ) {
+      detectedPlatform = "indeed";
+      matchedPatterns.push("content:indeed");
+      confidence = 0.7;
+    } else if (lowerBody.includes("glassdoor")) {
+      detectedPlatform = "glassdoor";
+      matchedPatterns.push("content:glassdoor");
+      confidence = 0.7;
+    }
+  }
 
   return {
     platform: detectedPlatform,
@@ -139,28 +165,175 @@ export async function detectPlatform(
 }
 
 /**
- * Check if email is an application confirmation
+ * Extract job details from LinkedIn email
+ * Format: "Your application was sent to [Company]"
+ * Body: "[Company]\n[Job Title]\n[Company] · [Location] ([Type])"
  */
-function checkIfApplicationEmail(subject: string, body: string): boolean {
-  const applicationKeywords = [
-    "application was sent",
-    "application sent",
-    "applied to",
-    "application submitted",
-    "thank you for applying",
-    "we received your application",
-    "application received",
-    "job submitted",
-    "application tracked",
+function extractLinkedInJobData(
+  subject: string,
+  body: string
+): ExtractedJobData {
+  let company: string | null = null;
+  let title: string | null = null;
+  let location: string | null = null;
+
+  // Extract company from subject: "Your application was sent to [Company]"
+  const subjectMatch = subject.match(/application was sent to\s+(.+)/i);
+  if (subjectMatch) {
+    company = subjectMatch[1].trim();
+  }
+
+  // Parse body - LinkedIn format:
+  // Line 1: Company name (repeated)
+  // Line 2: Job title
+  // Line 3: Company · Location (Type)
+  const lines = body
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Look for line with format "Company · Location (Type)" or "Company · Location"
+    const locationMatch = line.match(/^(.+?)\s*·\s*(.+?)(?:\s*\(.*\))?$/);
+    if (locationMatch) {
+      if (!company) company = locationMatch[1].trim();
+      location = locationMatch[2].trim();
+
+      // Job title is usually the line before
+      if (i > 0 && !title) {
+        const prevLine = lines[i - 1];
+        // Skip if previous line is same as company
+        if (prevLine.toLowerCase() !== company?.toLowerCase()) {
+          title = prevLine;
+        } else if (i > 1) {
+          // Try line before that
+          title = lines[i - 2];
+        }
+      }
+      break;
+    }
+  }
+
+  // Extract LinkedIn job ID from body if present
+  const jobIdMatch = body.match(/linkedin\.com\/jobs\/view\/(\d+)/i);
+  const platformJobId = jobIdMatch ? jobIdMatch[1] : null;
+
+  return {
+    title,
+    company,
+    location,
+    platformJobId,
+    applicationUrl: platformJobId
+      ? `https://www.linkedin.com/jobs/view/${platformJobId}`
+      : null,
+    platformSpecificData: {
+      extractedFrom: "linkedin",
+      rawSubject: subject,
+    },
+  };
+}
+
+/**
+ * Extract job details from Indeed email
+ */
+function extractIndeedJobData(subject: string, body: string): ExtractedJobData {
+  let company: string | null = null;
+  let title: string | null = null;
+  let location: string | null = null;
+
+  // Indeed format varies, but typically:
+  // Subject: "Your application to [Job Title] at [Company]" or "You applied to [Company]"
+  const subjectMatch1 = subject.match(/application to\s+(.+?)\s+at\s+(.+)/i);
+  const subjectMatch2 = subject.match(/you applied to\s+(.+)/i);
+
+  if (subjectMatch1) {
+    title = subjectMatch1[1].trim();
+    company = subjectMatch1[2].trim();
+  } else if (subjectMatch2) {
+    company = subjectMatch2[1].trim();
+  }
+
+  // Try to extract from body
+  const locationMatch = body.match(
+    /(?:location|in)\s*[:\s]\s*([^,\n]+,\s*[A-Z]{2})/i
+  );
+  if (locationMatch) {
+    location = locationMatch[1].trim();
+  }
+
+  // Indeed job ID
+  const jobIdMatch = body.match(/indeed\.com\/viewjob\?jk=([a-zA-Z0-9]+)/i);
+
+  return {
+    title,
+    company,
+    location,
+    platformJobId: jobIdMatch ? jobIdMatch[1] : null,
+    applicationUrl: jobIdMatch
+      ? `https://www.indeed.com/viewjob?jk=${jobIdMatch[1]}`
+      : null,
+    platformSpecificData: {
+      extractedFrom: "indeed",
+    },
+  };
+}
+
+/**
+ * Extract job details from ATS emails (Greenhouse, Lever, Workday, etc.)
+ */
+function extractATSJobData(
+  platform: string,
+  subject: string,
+  _body: string
+): ExtractedJobData {
+  let company: string | null = null;
+  let title: string | null = null;
+
+  // Common patterns for ATS confirmation emails
+  const patterns = [
+    /application received\s*[-–]\s*(.+?)\s+at\s+(.+)/i,
+    /thank you for applying to\s+(.+?)\s+at\s+(.+)/i,
+    /thank you for applying to\s+(.+)/i,
+    /(.+?)\s*[-–]\s*application received/i,
+    /your application for\s+(.+?)\s+at\s+(.+)/i,
+    /your application for\s+(.+)/i,
   ];
 
-  const lowerSubject = subject.toLowerCase();
-  const lowerBody = body.toLowerCase();
+  for (const pattern of patterns) {
+    const match = subject.match(pattern);
+    if (match) {
+      if (match[2]) {
+        title = match[1].trim();
+        company = match[2].trim();
+      } else if (match[1]) {
+        const text = match[1].trim();
+        // If it looks like a company name (short, no job-related words)
+        if (
+          text.length < 30 &&
+          !/engineer|developer|manager|analyst|designer/i.test(text)
+        ) {
+          company = text;
+        } else {
+          title = text;
+        }
+      }
+      break;
+    }
+  }
 
-  return applicationKeywords.some(
-    (keyword) =>
-      lowerSubject.includes(keyword) || lowerBody.includes(keyword)
-  );
+  return {
+    title,
+    company,
+    location: null,
+    platformJobId: null,
+    applicationUrl: null,
+    platformSpecificData: {
+      extractedFrom: platform,
+      atsType: platform,
+    },
+  };
 }
 
 /**
@@ -172,69 +345,25 @@ export async function extractJobDataFromEmail(
   bodyPreview: string,
   fullBody?: string
 ): Promise<ExtractedJobData> {
-  const extractor = PLATFORM_EXTRACTORS[platform];
-  if (!extractor) {
-    return {
-      title: null,
-      company: null,
-      location: null,
-      platformJobId: null,
-      applicationUrl: null,
-      externalTrackingId: null,
-      platformSpecificData: {},
-    };
+  const body = fullBody || bodyPreview;
+
+  switch (platform) {
+    case "linkedin":
+      return extractLinkedInJobData(subject, body);
+    case "indeed":
+      return extractIndeedJobData(subject, body);
+    case "glassdoor":
+    case "ziprecruiter":
+      return extractIndeedJobData(subject, body);
+    case "greenhouse":
+    case "lever":
+    case "workday":
+    case "icims":
+    case "taleo":
+      return extractATSJobData(platform, subject, body);
+    default:
+      return extractATSJobData("generic", subject, body);
   }
-
-  const searchText = fullBody || bodyPreview;
-
-  // Extract each field using platform-specific regex
-  const title = extractor.title
-    ? searchText.match(extractor.title)?.[1]?.trim() || null
-    : null;
-
-  const company = extractor.company
-    ? searchText.match(extractor.company)?.[1]?.trim() || null
-    : null;
-
-  const location = extractor.location
-    ? searchText.match(extractor.location)?.[1]?.trim() || null
-    : null;
-
-  const platformJobId = extractor.jobId
-    ? searchText.match(extractor.jobId)?.[1]?.trim() || null
-    : null;
-
-  const applicationUrl = extractor.url
-    ? searchText.match(extractor.url)?.[0]?.trim() || null
-    : null;
-
-  const externalTrackingId = extractor.trackingId
-    ? searchText.match(extractor.trackingId)?.[1]?.trim() || null
-    : null;
-
-  // Also try to extract from subject line
-  const subjectTitle =
-    !title && extractor.title
-      ? subject.match(extractor.title)?.[1]?.trim() || null
-      : null;
-  const subjectCompany =
-    !company && extractor.company
-      ? subject.match(extractor.company)?.[1]?.trim() || null
-      : null;
-
-  return {
-    title: title || subjectTitle,
-    company: company || subjectCompany,
-    location,
-    platformJobId,
-    applicationUrl,
-    externalTrackingId,
-    platformSpecificData: {
-      extractedFrom: platform,
-      hasJobId: !!platformJobId,
-      hasUrl: !!applicationUrl,
-    },
-  };
 }
 
 /**
@@ -251,16 +380,27 @@ export async function processEmailForPlatformApplication(
   extractedData: ExtractedJobData | null;
 }> {
   // Detect platform
-  const detection = await detectPlatform(sender, subject, bodyPreview || snippet);
+  const detection = await detectPlatform(
+    sender,
+    subject,
+    bodyPreview || snippet
+  );
 
-  // If not an application email or no platform detected, return early
-  if (!detection.isApplicationEmail || !detection.platform) {
+  // If not an application email, just update detection status and return
+  if (!detection.isApplicationEmail) {
+    await prisma.trackedEmail.update({
+      where: { id: emailId },
+      data: {
+        platform_detected: detection.platform,
+        application_detected: false,
+      },
+    });
     return { detection, extractedData: null };
   }
 
   // Extract job data
   const extractedData = await extractJobDataFromEmail(
-    detection.platform,
+    detection.platform || "generic",
     subject,
     snippet,
     bodyPreview
@@ -271,8 +411,8 @@ export async function processEmailForPlatformApplication(
     where: { id: emailId },
     data: {
       platform_detected: detection.platform,
-      application_detected: detection.isApplicationEmail,
-      extracted_job_data: extractedData as any,
+      application_detected: true,
+      extracted_job_data: extractedData as object,
     },
   });
 
@@ -280,23 +420,58 @@ export async function processEmailForPlatformApplication(
 }
 
 /**
- * Add a new pattern for platform detection (admin function)
+ * Batch process unprocessed emails for platform detection
  */
-export async function addPlatformPattern(
-  platform: string,
-  patternType: "sender" | "subject" | "body",
-  pattern: string,
-  priority: number = 1
-): Promise<void> {
-  await prisma.platform_email_patterns.create({
-    data: {
-      platform,
-      pattern_type: patternType,
-      pattern,
-      priority,
-      is_active: true,
-    },
+export async function batchProcessEmailsForPlatformDetection(
+  userId: string,
+  limit: number = 50
+): Promise<{
+  processed: number;
+  applicationEmails: number;
+  platforms: Record<string, number>;
+}> {
+  const integration = await prisma.gmailIntegration.findUnique({
+    where: { userId },
   });
+
+  if (!integration) {
+    throw new Error("Gmail integration not found");
+  }
+
+  // Get unprocessed emails (platform_detected is still null)
+  const emails = await prisma.trackedEmail.findMany({
+    where: {
+      gmailIntegrationId: integration.id,
+      platform_detected: null, // Not yet checked
+    },
+    take: limit,
+    orderBy: { receivedAt: "desc" },
+  });
+
+  let applicationEmails = 0;
+  const platforms: Record<string, number> = {};
+
+  for (const email of emails) {
+    const result = await processEmailForPlatformApplication(
+      email.id,
+      email.sender,
+      email.subject,
+      email.snippet || "",
+      email.bodyPreview || undefined
+    );
+
+    if (result.detection.isApplicationEmail) {
+      applicationEmails++;
+      const platform = result.detection.platform || "other";
+      platforms[platform] = (platforms[platform] || 0) + 1;
+    }
+  }
+
+  return {
+    processed: emails.length,
+    applicationEmails,
+    platforms,
+  };
 }
 
 /**
@@ -324,11 +499,13 @@ export async function getUserPlatformStats(
   });
 
   const stats: Record<string, number> = {};
-  emails.forEach((group: { platform_detected: string | null; _count: { id: number } }) => {
-    if (group.platform_detected) {
-      stats[group.platform_detected] = group._count.id;
+  emails.forEach(
+    (group: { platform_detected: string | null; _count: { id: number } }) => {
+      if (group.platform_detected) {
+        stats[group.platform_detected] = group._count.id;
+      }
     }
-  });
+  );
 
   return stats;
 }

@@ -44,6 +44,7 @@ import scheduledApplicationRoutes from './scheduledApplication.routes';
 import jobLocationRoutes from './jobLocation.routes';
 import responseTimeRoutes from './responseTime.routes';
 import successOptimizationRoutes from './successOptimization.routes';
+import platformApplicationsRoutes from './platformApplications.routes';
 
 const router = Router();
 
@@ -105,6 +106,9 @@ router.use("/response-time", responseTimeRoutes);
 
 // Success Optimization routes (UC-119)
 router.use("/success-optimization", successOptimizationRoutes);
+
+// Platform Applications routes (UC-125)
+router.use("/platform-applications", platformApplicationsRoutes);
 
 export default router;
 

@@ -8,13 +8,17 @@
  * - Manage application consolidation
  */
 
-import { Request, Response } from "express";
+import { Response } from "express";
 import {
   processEmailForApplicationImport,
   batchProcessPlatformEmails,
   getApplicationImportSuggestions,
   manuallyImportJobFromEmail,
   getUserPlatformApplicationStats,
+  createManualApplication,
+  getApplicationsForExport,
+  identifyApplicationGaps,
+  getApplicationsByPlatform,
 } from "../services/platformApplicationService";
 import {
   findPotentialDuplicates,
@@ -23,19 +27,20 @@ import {
   getConsolidatedJobView,
   scanAllJobsForDuplicates,
 } from "../services/applicationDeduplicationService";
-import { getUserPlatformStats } from "../services/platformDetectionService";
+import { batchProcessEmailsForPlatformDetection } from "../services/platformDetectionService";
+import { AuthRequest } from "../middleware/auth.middleware";
 
 /**
  * POST /api/platform-applications/import/:emailId
  * Import a job application from a platform email
  */
 export async function importApplicationFromEmail(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
     const { emailId } = req.params;
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
 
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -62,11 +67,11 @@ export async function importApplicationFromEmail(
  * Batch import applications from platform emails
  */
 export async function batchImportApplications(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
     const { limit = 20 } = req.body;
 
     if (!userId) {
@@ -94,11 +99,11 @@ export async function batchImportApplications(
  * Get suggested applications to import
  */
 export async function getImportSuggestions(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
     const limit = parseInt(req.query.limit as string) || 10;
 
     if (!userId) {
@@ -127,12 +132,12 @@ export async function getImportSuggestions(
  * Manually import a job with overrides
  */
 export async function manualImportApplication(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
     const { emailId } = req.params;
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
     const overrides = req.body;
 
     if (!userId) {
@@ -164,31 +169,58 @@ export async function manualImportApplication(
  * Get platform application statistics
  */
 export async function getPlatformStats(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
 
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
 
-    const [applicationStats, platformStats] = await Promise.all([
-      getUserPlatformApplicationStats(userId),
-      getUserPlatformStats(userId),
-    ]);
+    const stats = await getUserPlatformApplicationStats(userId);
 
     res.status(200).json({
       success: true,
-      applications: applicationStats,
-      emailDetections: platformStats,
+      stats,
     });
   } catch (error: any) {
     console.error("[Get Platform Stats Error]", error);
     res.status(500).json({
       error: "Failed to get platform statistics",
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * POST /api/platform-applications/detect
+ * Scan emails for platform application detection
+ */
+export async function detectPlatformEmails(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const result = await batchProcessEmailsForPlatformDetection(userId);
+
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error: any) {
+    console.error("[Detect Platform Emails Error]", error);
+    res.status(500).json({
+      error: "Failed to detect platform emails",
       message: error.message,
     });
   }
@@ -203,12 +235,12 @@ export async function getPlatformStats(
  * Find potential duplicates for a job
  */
 export async function findJobDuplicates(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
     const { jobId } = req.params;
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
 
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -236,7 +268,7 @@ export async function findJobDuplicates(
  * Mark a job as duplicate
  */
 export async function markJobAsDuplicate(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
@@ -276,7 +308,7 @@ export async function markJobAsDuplicate(
  * Unmark a job as duplicate
  */
 export async function unmarkJobAsDuplicate(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
@@ -302,7 +334,7 @@ export async function unmarkJobAsDuplicate(
  * Get consolidated view of a job with all duplicates
  */
 export async function getConsolidatedJob(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
@@ -328,11 +360,11 @@ export async function getConsolidatedJob(
  * Scan all user's jobs for potential duplicates
  */
 export async function scanForDuplicates(
-  req: Request,
+  req: AuthRequest,
   res: Response
 ): Promise<void> {
   try {
-    const userId = (req as any).user?.uid;
+    const userId = req.userId;
 
     if (!userId) {
       res.status(401).json({ error: "Unauthorized" });
@@ -349,6 +381,197 @@ export async function scanForDuplicates(
     console.error("[Scan Duplicates Error]", error);
     res.status(500).json({
       error: "Failed to scan for duplicates",
+      message: error.message,
+    });
+  }
+}
+
+// ============================================================================
+// MANUAL ENTRY & EXPORT
+// ============================================================================
+
+/**
+ * POST /api/platform-applications/create
+ * Create a job application manually (without email)
+ */
+export async function createApplication(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { title, company, location, industry, jobType, platform, postingUrl, applicationDate, description, personalNotes } = req.body;
+
+    if (!title || !company || !platform) {
+      res.status(400).json({
+        error: "Missing required fields: title, company, platform",
+      });
+      return;
+    }
+
+    const result = await createManualApplication(userId, {
+      title,
+      company,
+      location,
+      industry,
+      jobType,
+      platform,
+      postingUrl,
+      applicationDate: applicationDate ? new Date(applicationDate) : undefined,
+      description,
+      personalNotes,
+    });
+
+    res.status(201).json({
+      success: true,
+      ...result,
+    });
+  } catch (error: any) {
+    console.error("[Create Application Error]", error);
+    res.status(500).json({
+      error: "Failed to create application",
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * GET /api/platform-applications/export
+ * Export all applications as JSON or CSV
+ */
+export async function exportApplications(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.userId;
+    const format = (req.query.format as string) || "json";
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const data = await getApplicationsForExport(userId);
+
+    if (format === "csv") {
+      // Generate CSV
+      const headers = [
+        "ID",
+        "Title",
+        "Company",
+        "Location",
+        "Platform",
+        "Status",
+        "Application Date",
+        "Industry",
+        "Job Type",
+        "Posting URL",
+        "Is Duplicate",
+        "Created At",
+      ];
+
+      const rows = data.applications.map((app) => [
+        app.id,
+        `"${app.title.replace(/"/g, '""')}"`,
+        `"${app.company.replace(/"/g, '""')}"`,
+        app.location ? `"${app.location.replace(/"/g, '""')}"` : "",
+        app.platform || "",
+        app.status || "",
+        app.applicationDate ? app.applicationDate.toISOString().split("T")[0] : "",
+        app.industry,
+        app.jobType,
+        app.postingUrl || "",
+        app.isDuplicate ? "Yes" : "No",
+        app.createdAt ? app.createdAt.toISOString() : "",
+      ]);
+
+      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="applications-export-${new Date().toISOString().split("T")[0]}.csv"`
+      );
+      res.send(csv);
+    } else {
+      res.status(200).json({
+        success: true,
+        ...data,
+      });
+    }
+  } catch (error: any) {
+    console.error("[Export Applications Error]", error);
+    res.status(500).json({
+      error: "Failed to export applications",
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * GET /api/platform-applications/gaps
+ * Identify gaps in application history
+ */
+export async function getApplicationGaps(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const gaps = await identifyApplicationGaps(userId);
+
+    res.status(200).json({
+      success: true,
+      ...gaps,
+    });
+  } catch (error: any) {
+    console.error("[Get Application Gaps Error]", error);
+    res.status(500).json({
+      error: "Failed to get application gaps",
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * GET /api/platform-applications/by-platform
+ * Get applications grouped by platform with status breakdown
+ */
+export async function getByPlatform(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const data = await getApplicationsByPlatform(userId);
+
+    res.status(200).json({
+      success: true,
+      ...data,
+    });
+  } catch (error: any) {
+    console.error("[Get By Platform Error]", error);
+    res.status(500).json({
+      error: "Failed to get applications by platform",
       message: error.message,
     });
   }
