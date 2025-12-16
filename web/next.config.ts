@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   images: {
@@ -28,4 +29,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry configuration options (UC-133)
+const sentryWebpackPluginOptions = {
+  silent: true, // Suppresses source map uploading logs during build
+  org: "jobbuddy",
+  project: "javascript-nextjs",
+};
+
+export default withSentryConfig(nextConfig, sentryWebpackPluginOptions);

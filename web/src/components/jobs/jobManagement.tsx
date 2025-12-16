@@ -19,6 +19,7 @@ import { ApplicationQualityScore } from './ApplicationQualityScore';
 import { Job, ApplicationHistoryEntry } from '@/types/jobs.types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import analytics from '@/lib/analytics';
 import {
   Tooltip,
   TooltipContent,
@@ -634,7 +635,10 @@ const [exportingComparison, setExportingComparison] = useState(false);
 
       // Create the job and get the response with the new job ID
       const newJob = await createJobOpportunity(jobData) as Job;
-      
+
+      // Track job saved event
+      analytics.jobSaved(newJob.id, newJob.title, newJob.company);
+
       // Now create the initial application history entry
       await createApplicationHistory({
         jobId: newJob.id, // Use the ID from the newly created job
@@ -694,13 +698,16 @@ const [exportingComparison, setExportingComparison] = useState(false);
   const viewJobDetails = (jobId: string) => {
   setSelectedJobId(jobId);
   setViewMode('detail');
-  
+
   // Update URL with job ID
   router.push(`/jobs/${user?.uid}?jobId=${jobId}`, { scroll: false });
-  
+
   // Trigger company research and news when viewing job details
   const job = jobs.find(j => j.id === jobId);
   if (job) {
+    // Track job viewed event
+    analytics.jobViewed(job.id, job.title, job.company);
+
     setHistoryEntries([]);
     loadCompanyResearch(job.company, jobId);
     loadCompanyNews(job.company, jobId);

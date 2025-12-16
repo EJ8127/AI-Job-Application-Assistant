@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import express, { Application, Request, Response, NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -9,6 +10,17 @@ import { initializeFirebaseAdmin } from "./config/firebase";
 import { env } from "./config/environment";
 
 const app: Application = express();
+
+// Initialize Sentry for error tracking (UC-133)
+// Must be initialized after importing env to ensure .env is loaded
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    tracesSampleRate: 1.0,
+    environment: process.env.NODE_ENV || 'development',
+  });
+  console.log('✓ Sentry initialized for error tracking');
+}
 
 initializeFirebaseAdmin();
 
@@ -51,8 +63,15 @@ app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: "Route not found" });
 });
 
+// Global error handler with Sentry integration (UC-133)
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err.stack);
+
+  // Capture exception in Sentry if configured
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(err);
+  }
+
   res.status(500).json({ error: "Internal server error" });
 });
 
