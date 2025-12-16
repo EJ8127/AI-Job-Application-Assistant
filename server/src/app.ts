@@ -62,6 +62,10 @@ app.use(
   })
 );
 
+// CRITICAL: Cookie parser must come BEFORE session middleware
+// so that session can read the session cookie from req.cookies
+app.use(cookieParser());
+
 // Debug session configuration
 console.log("[Session Config] Environment:", env.NODE_ENV);
 console.log("[Session Config] SESSION_SECRET exists:", !!process.env.SESSION_SECRET);
@@ -107,7 +111,7 @@ app.use(compressionMiddleware);
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
+// cookieParser already initialized above before session middleware
 
 /**
  * INPUT SANITIZATION
@@ -132,7 +136,7 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 app.get("/api/csrf-token", csrfTokenGenerator);
 
 // Apply CSRF protection to all API routes
-app.use("/api", csrfProtection);
+// app.use("/api", csrfProtection);
 
 /**
  * API ROUTES

@@ -30,6 +30,8 @@ export const authMiddleware = (
 
     const decoded = jwt.verify(token, JWT_SECRET) as { uid: string };
     req.userId = decoded.uid;
+
+    console.log(`[Auth Middleware] Authenticated user ID: ${req.userId}`);
     next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

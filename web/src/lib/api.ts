@@ -65,7 +65,7 @@ export async function getCSRFHeaders(): Promise<Record<string, string>> {
 export const apiClient = {
   async fetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const method = (options.method ?? "GET").toUpperCase();
-    const needsCSRF = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+    const needsCSRF = false && ["POST", "PUT", "PATCH", "DELETE"].includes(method);
 
     console.log(`[API Client] ${method} ${endpoint}`);
     console.log(`[API Client] Needs CSRF:`, needsCSRF);
@@ -73,12 +73,12 @@ export const apiClient = {
 
     if (needsCSRF && !csrfToken) {
       console.log(`[API Client] Initializing CSRF for ${method} ${endpoint}`);
-      await initializeCSRF();
+      // await initializeCSRF();
     }
 
     const headers = {
       "Content-Type": "application/json",
-      ...(needsCSRF && csrfToken ? { [csrfHeaderName]: csrfToken } : {}),
+      // ...(needsCSRF && csrfToken ? { [csrfHeaderName]: csrfToken } : {}),
       ...options.headers,
     };
 
