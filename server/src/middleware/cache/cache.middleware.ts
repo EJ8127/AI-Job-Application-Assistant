@@ -31,17 +31,23 @@ export const cacheMiddleware = (ttl: number = 300) => {
 
     try {
       // Generate cache key from URL and user ID (if authenticated)
-      const userId = (req as any).user?.id || 'anonymous';
+      // Auth middleware sets req.userId, not req.user.id
+      const userId = (req as any).userId || (req as any).user?.id || 'anonymous';
       const cacheKey = `http:${userId}:${req.originalUrl}`;
+
+      console.log(`[Cache Middleware] Cache key:`, cacheKey);
 
       // Try to get from cache
       const cached = await CacheService.get<any>(cacheKey);
       if (cached) {
+        console.log(`[Cache Middleware] Cache HIT for:`, cacheKey);
         // Set cache headers
         res.setHeader('X-Cache', 'HIT');
         res.setHeader('Cache-Control', `public, max-age=${ttl}`);
         return res.json(cached);
       }
+
+      console.log(`[Cache Middleware] Cache MISS for:`, cacheKey);
 
       // Store original res.json function
       const originalJson = res.json.bind(res);

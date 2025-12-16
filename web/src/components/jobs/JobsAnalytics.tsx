@@ -31,10 +31,24 @@ export default function JobStatisticsDashboard() {
 
   useEffect(() => {
     const loadData = async () => {
-      if (!user?.uid) return;
+      if (!user?.uid) {
+        console.log("[JobsAnalytics] No user UID, skipping load");
+        return;
+      }
+      console.log("[JobsAnalytics] Loading jobs for user:", user.uid);
       setLoading(true);
       try {
         const jobsData = await getJobOpportunitiesByUserId(user.uid) as Job[];
+        console.log("[JobsAnalytics] Jobs data received, type:", typeof jobsData, "isArray:", Array.isArray(jobsData));
+
+        // Ensure jobsData is an array before proceeding
+        if (!Array.isArray(jobsData)) {
+          console.error("[JobsAnalytics] Expected array but got:", typeof jobsData, jobsData);
+          setJobs([]);
+          setLoading(false);
+          return;
+        }
+
         const jobsWithHistory = await Promise.all(
           jobsData.map(async (job) => {
             const history = await getApplicationHistoryByJobId(job.id) as ApplicationHistoryEntry[];
@@ -72,7 +86,10 @@ export default function JobStatisticsDashboard() {
           console.error("Failed to load benchmarks:", err);
         }
       } catch (error) {
-        console.error("Failed to load jobs:", error);
+        console.error("[JobsAnalytics] Failed to load jobs:", error);
+        console.error("[JobsAnalytics] Error type:", typeof error);
+        console.error("[JobsAnalytics] Error details:", JSON.stringify(error, null, 2));
+        setJobs([]);
       } finally {
         setLoading(false);
       }
