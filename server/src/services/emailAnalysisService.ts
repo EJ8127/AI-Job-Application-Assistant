@@ -1,6 +1,125 @@
 import { prisma } from "../db";
 import { GeminiProvider } from "./llm/providers/gemini";
 
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+
+interface GoogleTokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+  token_type: string;
+  scope: string;
+}
+
+/**
+ * Refresh Gmail access token if expired
+ */
+async function refreshAccessToken(integration: { id: string; refreshToken: string }): Promise<string | null> {
+  try {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: integration.refreshToken,
+        client_id: GOOGLE_CLIENT_ID!,
+        client_secret: GOOGLE_CLIENT_SECRET!,
+      }),
+    });
+
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as GoogleTokenResponse;
+    const tokenExpiry = new Date(Date.now() + data.expires_in * 1000);
+
+    await prisma.gmailIntegration.update({
+      where: { id: integration.id },
+      data: {
+        accessToken: data.access_token,
+        tokenExpiry,
+      },
+    });
+
+    return data.access_token;
+  } catch (error) {
+    console.error("[Token Refresh Error]", error);
+    return null;
+  }
+}
+
+/**
+ * Fetch full email body from Gmail API
+ */
+async function fetchFullEmailBody(
+  gmailMessageId: string,
+  accessToken: string
+): Promise<{ textBody: string; htmlBody: string } | null> {
+  try {
+    const response = await fetch(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${gmailMessageId}?format=full`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+
+    if (!response.ok) {
+      console.error("[Gmail Fetch Error]", response.status);
+      return null;
+    }
+
+    const detail = await response.json() as {
+      payload: {
+        body?: { data?: string };
+        parts?: Array<{
+          mimeType: string;
+          body?: { data?: string };
+          parts?: Array<{ mimeType: string; body?: { data?: string } }>;
+        }>;
+      };
+    };
+
+    let textBody = "";
+    let htmlBody = "";
+
+    const extractBodies = (payload: typeof detail.payload): void => {
+      // Direct body data
+      if (payload.body?.data) {
+        const content = Buffer.from(payload.body.data, "base64").toString("utf-8");
+        textBody = content;
+        return;
+      }
+
+      // Multipart message
+      if (payload.parts) {
+        for (const part of payload.parts) {
+          if (part.mimeType === "text/plain" && part.body?.data) {
+            textBody = Buffer.from(part.body.data, "base64").toString("utf-8");
+          }
+          if (part.mimeType === "text/html" && part.body?.data) {
+            htmlBody = Buffer.from(part.body.data, "base64").toString("utf-8");
+          }
+          // Check nested parts (for multipart/alternative)
+          if (part.parts) {
+            for (const nestedPart of part.parts) {
+              if (nestedPart.mimeType === "text/plain" && nestedPart.body?.data) {
+                textBody = Buffer.from(nestedPart.body.data, "base64").toString("utf-8");
+              }
+              if (nestedPart.mimeType === "text/html" && nestedPart.body?.data) {
+                htmlBody = Buffer.from(nestedPart.body.data, "base64").toString("utf-8");
+              }
+            }
+          }
+        }
+      }
+    };
+
+    extractBodies(detail.payload);
+    return { textBody, htmlBody };
+  } catch (error) {
+    console.error("[Gmail Fetch Error]", error);
+    return null;
+  }
+}
+
 interface EmailAnalysis {
   emailType: string;
   confidence: number;
@@ -208,21 +327,26 @@ export async function extractJobDataWithAI(
       required: ["confidence"],
     };
 
-    const prompt = `Extract job application details from this email.
+    const prompt = `Extract job application details from this email. The email may contain HTML - parse it to find the information.
 
 Email Details:
 - Subject: ${subject}
 - From: ${sender}
-- Body: ${body.substring(0, 2000)}
+- Body/HTML Content: ${body.substring(0, 8000)}
 
-Extract the following information if present:
-- title: The job title/position being applied for (e.g., "Software Engineer", "Product Manager")
-- company: The company name (e.g., "Google", "Meta", "Stripe")
-- platform: The job platform used (e.g., "LinkedIn", "Indeed", "Glassdoor", "ZipRecruiter", "Greenhouse", "Lever", "Workday", or company name if direct application)
-- location: Job location if mentioned (e.g., "San Francisco, CA", "Remote")
+IMPORTANT: For LinkedIn job application emails, look for:
+- Job title is often in a link text or heading (e.g., "Full Stack Software Engineer (Remote)")
+- Company name follows the job title or is in the "at [Company]" format
+- Look for patterns like "Your application was sent to [Company]" or "[Job Title] at [Company]"
+
+Extract the following information:
+- title: The exact job title/position (e.g., "Full Stack Software Engineer (Remote)", "Senior Product Manager")
+- company: The hiring company name (e.g., "Lawrence Harvey", "Smith Arnold Partners", "Google")
+- platform: The job platform (e.g., "LinkedIn", "Indeed", "Glassdoor", "ZipRecruiter", "Greenhouse", "Lever", "Workday")
+- location: Job location if mentioned (e.g., "San Francisco, CA", "Remote", "United States")
 - confidence: Your confidence in the extraction (0.0 to 1.0)
 
-Return JSON with these fields. Use null for any field you cannot determine.`;
+Return JSON with these fields. Use null for any field you cannot determine. Be precise - extract the exact job title as written.`;
 
     const response = await llmProvider.generate<{
       title: string | null;
@@ -288,10 +412,30 @@ export async function analyzeEmailWithAI(
       return { success: false, extractedData: null, error: "Email not found" };
     }
 
-    // Use AI to extract job data
+    // Get a valid access token
+    let accessToken = integration.accessToken;
+    if (new Date() >= integration.tokenExpiry) {
+      const newToken = await refreshAccessToken(integration);
+      if (!newToken) {
+        return { success: false, extractedData: null, error: "Gmail token expired. Please reconnect Gmail." };
+      }
+      accessToken = newToken;
+    }
+
+    // Fetch full email body from Gmail API (including HTML for better extraction)
+    let emailBody = email.bodyPreview || email.snippet || "";
+    const fullEmailData = await fetchFullEmailBody(email.gmailMessageId, accessToken);
+
+    if (fullEmailData) {
+      // Prefer HTML body for AI analysis as it contains more structured data
+      // The AI can parse HTML to find job titles, company names, etc.
+      emailBody = fullEmailData.htmlBody || fullEmailData.textBody || emailBody;
+    }
+
+    // Use AI to extract job data with full email body
     const aiResult = await extractJobDataWithAI(
       email.subject,
-      email.bodyPreview || email.snippet || "",
+      emailBody,
       email.sender
     );
 
