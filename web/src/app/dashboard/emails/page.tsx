@@ -19,7 +19,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Mail,
   RefreshCw,
@@ -129,16 +128,17 @@ export function EmailsPageContent() {
     }
   }, [user, authLoading]);
 
-  const loadData = async () => {
+  const loadData = async (filterOverride?: string) => {
     try {
       setLoading(true);
       const status = await gmailApi.getStatus();
       setConnected(status.connected);
       setIntegration(status.integration);
 
+      const currentFilter = filterOverride !== undefined ? filterOverride : filter;
       if (status.connected) {
         const emailsData = await gmailApi.getEmails({
-          type: filter !== "all" ? filter : undefined,
+          type: currentFilter !== "all" ? currentFilter : undefined,
         });
         setEmails(emailsData.emails);
 
@@ -295,19 +295,6 @@ export function EmailsPageContent() {
       toast.success("Email archived");
     } catch (error) {
       toast.error("Failed to archive email");
-    }
-  };
-
-  const handleUpdateSettings = async (settings: {
-    scanningEnabled?: boolean;
-    scanFrequency?: string;
-  }) => {
-    try {
-      await gmailApi.updateSettings(settings);
-      setIntegration((prev) => (prev ? { ...prev, ...settings } : null));
-      toast.success("Settings updated");
-    } catch (error) {
-      toast.error("Failed to update settings");
     }
   };
 
@@ -494,41 +481,11 @@ export function EmailsPageContent() {
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label>Enable Email Scanning</Label>
+                      <Label>Connected Account</Label>
                       <p className="text-sm text-muted-foreground">
-                        Automatically scan for job-related emails
+                        {integration?.email}
                       </p>
                     </div>
-                    <Checkbox
-                      checked={integration?.scanningEnabled ?? true}
-                      onCheckedChange={(checked: boolean) =>
-                        handleUpdateSettings({ scanningEnabled: checked })
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Scan Frequency</Label>
-                      <p className="text-sm text-muted-foreground">
-                        How often to check for new emails
-                      </p>
-                    </div>
-                    <Select
-                      value={integration?.scanFrequency ?? "daily"}
-                      onValueChange={(value) =>
-                        handleUpdateSettings({ scanFrequency: value })
-                      }
-                    >
-                      <SelectTrigger className="w-32">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="hourly">Hourly</SelectItem>
-                        <SelectItem value="daily">Daily</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="manual">Manual Only</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                   <div className="pt-4 border-t">
                     <Button
@@ -548,7 +505,7 @@ export function EmailsPageContent() {
                 value={filter}
                 onValueChange={(value) => {
                   setFilter(value);
-                  loadData();
+                  loadData(value);
                 }}
               >
                 <SelectTrigger className="w-48">

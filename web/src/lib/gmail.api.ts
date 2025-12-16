@@ -161,6 +161,10 @@ export const gmailApi = {
     );
   },
 
+  resetPlatformDetection: async (): Promise<{ message: string; emailsReset: number }> => {
+    return gmailFetch("/gmail/reset-detection", { method: "POST" });
+  },
+
   getEmails: async (params?: {
     jobId?: string;
     type?: string;
@@ -205,6 +209,19 @@ export const gmailApi = {
 
   getStatusSuggestion: async (emailId: string): Promise<{ suggestion: StatusSuggestion | null }> => {
     return gmailFetch(`/gmail/emails/${emailId}/suggestion`, { method: "GET" });
+  },
+
+  extractJobDataWithAI: async (emailId: string): Promise<{
+    success: boolean;
+    extractedData: {
+      title: string | null;
+      company: string | null;
+      platform: string | null;
+      location: string | null;
+    } | null;
+    error?: string;
+  }> => {
+    return gmailFetch(`/gmail/emails/${emailId}/ai-extract`, { method: "POST" });
   },
 };
 

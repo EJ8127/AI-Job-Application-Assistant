@@ -1,0 +1,72 @@
+{
+  "title": "Welcome to Your ATS - Getting Started Guide",
+  "sections": [
+    {
+      "title": "1. Complete Your Profile",
+      "content": "Start by building a comprehensive profile that showcases your experience and skills.\n\n**What to include:**\n- Work experience with detailed descriptions and achievements\n- Education history with relevant coursework\n- Technical and soft skills\n- Certifications and special projects\n- Portfolio links and GitHub profile\n\n**Pro tip:** Use action verbs and quantify your achievements with metrics wherever possible.",
+      "order": 1
+    },
+    {
+      "title": "2. Upload or Create Your Resume",
+      "content": "Your resume is your first impression. Make it count!\n\n**Options:**\n- Upload an existing resume (PDF or DOCX)\n- Use our resume templates to create a new one\n- Customize templates to match your personal brand\n\n**Best practices:**\n- Keep it concise (1-2 pages for most positions)\n- Tailor your resume for each application\n- Use our AI-powered resume analyzer for suggestions\n- Regularly update with new skills and experiences",
+      "order": 2
+    },
+    {
+      "title": "3. Track Job Opportunities",
+      "content": "Stay organized by tracking all your job applications in one place.\n\n**How to use the job tracker:**\n- Add job postings you're interested in\n- Set application deadlines and reminders\n- Track application status (Applied, Interview, Offer, etc.)\n- Add notes about each opportunity\n- Upload job descriptions for AI matching\n\n**Stay proactive:** Set up follow-up reminders for each application.",
+      "order": 3
+    },
+    {
+      "title": "4. Leverage AI Features",
+      "content": "Take advantage of our AI-powered tools to enhance your job search.\n\n**Available AI features:**\n- Resume optimization suggestions\n- Cover letter generation\n- Job match analysis\n- Interview preparation tips\n- Salary negotiation guidance\n\n**Getting the most from AI:**\n- Provide detailed context for better suggestions\n- Review and personalize all AI-generated content\n- Use AI as a starting point, not the final product",
+      "order": 4
+    },
+    {
+      "title": "5. Prepare for Interviews",
+      "content": "Use our interview preparation tools to practice and gain confidence.\n\n**Interview prep features:**\n- Common interview questions by role and industry\n- STAR method templates for behavioral questions\n- Technical interview practice\n- Mock interview scheduler\n- Interview feedback tracking\n\n**Remember:** Practice makes perfect. Use our question bank regularly.",
+      "order": 5
+    },
+    {
+      "title": "6. Build Your Professional Network",
+      "content": "Networking is crucial for career success. Track your professional relationships.\n\n**Networking features:**\n- Professional contacts management\n- Referral request tracking\n- Networking event planning\n- Relationship maintenance reminders\n- Contact interaction history\n\n**Networking tip:** Most jobs are filled through referrals. Build genuine relationships.",
+      "order": 6
+    },
+    {
+      "title": "7. Set Goals and Track Progress",
+      "content": "Stay motivated by setting goals and monitoring your progress.\n\n**What to track:**\n- Applications submitted per week\n- Response rates and interview conversion\n- Skills to develop\n- Networking goals\n- Timeline milestones\n\n**Success metrics:** Review your dashboard weekly to stay on track.",
+      "order": 7
+    }
+  ],
+  "tips": [
+    "Update your profile weekly with new skills and experiences",
+    "Apply to 10-15 well-matched positions per week rather than mass applying",
+    "Follow up with employers 1 week after applying and 3 days after interviews",
+    "Tailor your resume and cover letter for each application",
+    "Practice interview questions regularly, not just before interviews",
+    "Keep detailed notes on each company and position",
+    "Build genuine relationships, not just transactional networking",
+    "Celebrate small wins - every interview is progress!"
+  ],
+  "faqs": [
+    {
+      "question": "How often should I update my resume?",
+      "answer": "Update your resume every time you learn a new skill, complete a significant project, or achieve a measurable result. At minimum, review and update quarterly."
+    },
+    {
+      "question": "Should I apply to jobs I'm not 100% qualified for?",
+      "answer": "Yes! If you meet 60-70% of the requirements, you should apply. Job descriptions often list \"nice to have\" skills alongside required ones. Focus on demonstrating how your transferable skills apply."
+    },
+    {
+      "question": "How long should I wait before following up on an application?",
+      "answer": "Wait 1-2 weeks after applying, then send a polite follow-up email. After an interview, send a thank-you email within 24 hours and follow up after 3-5 days if you haven't heard back."
+    },
+    {
+      "question": "How can I stand out in a competitive job market?",
+      "answer": "Build a portfolio of projects, contribute to open source, maintain an active professional network, get referrals, tailor your applications, and demonstrate genuine interest in each company."
+    },
+    {
+      "question": "What should I do if I'm not getting interviews?",
+      "answer": "Review your resume with our AI analyzer, expand your search criteria, apply to more positions, get referrals, improve your LinkedIn profile, and consider whether you need to develop additional skills."
+    }
+  ]
+}

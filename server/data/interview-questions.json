@@ -1,0 +1,160 @@
+{
+  "behavioral": [
+    {
+      "question": "Tell me about a time when you had to deal with a difficult team member.",
+      "category": "Teamwork",
+      "tips": "Use the STAR method: Situation, Task, Action, Result. Focus on how you resolved the conflict professionally."
+    },
+    {
+      "question": "Describe a situation where you had to meet a tight deadline.",
+      "category": "Time Management",
+      "tips": "Highlight your prioritization skills, communication with stakeholders, and how you managed stress."
+    },
+    {
+      "question": "Give an example of a time when you failed. What did you learn?",
+      "category": "Growth Mindset",
+      "tips": "Choose a genuine failure, explain what went wrong, and emphasize the lessons learned and improvements made."
+    },
+    {
+      "question": "How do you handle disagreements with your manager?",
+      "category": "Communication",
+      "tips": "Show respect, willingness to understand different perspectives, and ability to find common ground."
+    },
+    {
+      "question": "Tell me about a time you went above and beyond your job responsibilities.",
+      "category": "Initiative",
+      "tips": "Demonstrate proactive problem-solving and commitment to team/company success."
+    },
+    {
+      "question": "Describe a situation where you had to adapt to significant changes.",
+      "category": "Adaptability",
+      "tips": "Show flexibility, positive attitude, and ability to thrive during change."
+    },
+    {
+      "question": "Give an example of a complex problem you solved.",
+      "category": "Problem Solving",
+      "tips": "Break down your approach, explain your thought process, and highlight the impact of your solution."
+    },
+    {
+      "question": "Tell me about a time you had to persuade someone to see things your way.",
+      "category": "Influence",
+      "tips": "Demonstrate empathy, data-driven arguments, and win-win outcomes."
+    },
+    {
+      "question": "Describe a situation where you received constructive criticism.",
+      "category": "Feedback",
+      "tips": "Show openness to feedback, self-awareness, and commitment to improvement."
+    },
+    {
+      "question": "How have you handled a situation with competing priorities?",
+      "category": "Prioritization",
+      "tips": "Explain your prioritization framework, stakeholder communication, and decision-making process."
+    }
+  ],
+  "technical": [
+    {
+      "question": "Explain the difference between == and === in JavaScript.",
+      "category": "JavaScript",
+      "tips": "== does type coercion, === checks both value and type. Provide examples."
+    },
+    {
+      "question": "What is the difference between SQL and NoSQL databases?",
+      "category": "Databases",
+      "tips": "Discuss structure, scalability, use cases, and ACID vs BASE properties."
+    },
+    {
+      "question": "Explain what REST API is and its principles.",
+      "category": "APIs",
+      "tips": "Cover statelessness, client-server architecture, HTTP methods, and resource-based URLs."
+    },
+    {
+      "question": "What is the purpose of Docker and containerization?",
+      "category": "DevOps",
+      "tips": "Discuss consistency, isolation, portability, and microservices architecture."
+    },
+    {
+      "question": "Explain the concept of Big O notation.",
+      "category": "Algorithms",
+      "tips": "Define time and space complexity, provide examples (O(1), O(n), O(log n), O(n²))."
+    },
+    {
+      "question": "What are React hooks and why are they useful?",
+      "category": "React",
+      "tips": "Explain useState, useEffect, custom hooks, and benefits over class components."
+    },
+    {
+      "question": "Describe the difference between authentication and authorization.",
+      "category": "Security",
+      "tips": "Authentication verifies identity, authorization determines access. Discuss JWT, OAuth."
+    },
+    {
+      "question": "What is CI/CD and why is it important?",
+      "category": "DevOps",
+      "tips": "Explain automated testing, continuous integration, deployment pipelines, and benefits."
+    },
+    {
+      "question": "Explain the concept of asynchronous programming.",
+      "category": "Programming",
+      "tips": "Discuss callbacks, promises, async/await, and when to use async patterns."
+    },
+    {
+      "question": "What is the difference between monolithic and microservices architecture?",
+      "category": "Architecture",
+      "tips": "Compare scalability, deployment, complexity, and when to use each approach."
+    }
+  ],
+  "systemDesign": [
+    {
+      "question": "Design a URL shortening service like bit.ly.",
+      "category": "System Design",
+      "tips": "Discuss hashing, database schema, scalability, caching, and analytics."
+    },
+    {
+      "question": "How would you design a rate limiting system?",
+      "category": "System Design",
+      "tips": "Cover token bucket, sliding window algorithms, distributed systems, and Redis."
+    },
+    {
+      "question": "Design a notification system for a social media platform.",
+      "category": "System Design",
+      "tips": "Discuss push notifications, queues, fan-out strategies, and real-time updates."
+    },
+    {
+      "question": "How would you design a caching system?",
+      "category": "System Design",
+      "tips": "Explain cache eviction policies (LRU, LFU), cache invalidation, and distributed caching."
+    },
+    {
+      "question": "Design a search autocomplete system.",
+      "category": "System Design",
+      "tips": "Discuss trie data structure, caching popular queries, and latency optimization."
+    }
+  ],
+  "situational": [
+    {
+      "question": "You discover a critical bug in production right before a major launch. What do you do?",
+      "category": "Crisis Management",
+      "tips": "Assess severity, communicate with stakeholders, consider rollback, and create action plan."
+    },
+    {
+      "question": "Your team is behind schedule on a project. How do you get back on track?",
+      "category": "Project Management",
+      "tips": "Analyze blockers, re-prioritize features, increase communication, consider asking for help."
+    },
+    {
+      "question": "You disagree with a technical decision made by a senior engineer. What do you do?",
+      "category": "Communication",
+      "tips": "Present data, be respectful, suggest alternatives, and ultimately support team decisions."
+    },
+    {
+      "question": "A stakeholder wants a feature that would compromise security. How do you respond?",
+      "category": "Ethics",
+      "tips": "Explain security risks, propose secure alternatives, escalate if necessary."
+    },
+    {
+      "question": "You receive vague requirements for a project. How do you proceed?",
+      "category": "Clarification",
+      "tips": "Ask clarifying questions, create prototypes, iterate with stakeholders."
+    }
+  ]
+}

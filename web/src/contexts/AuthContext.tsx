@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../lib/firebase/firebaseConfig';
+import { identifyUser, resetUser } from '@/lib/analytics';
 
 interface AuthContextType {
   user: User | null;
@@ -19,6 +20,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
       setLoading(false);
+
+      // Track user identification for analytics
+      if (user) {
+        identifyUser(user.uid, {
+          email: user.email,
+          displayName: user.displayName,
+        });
+      } else {
+        resetUser();
+      }
     });
 
     return unsubscribe;

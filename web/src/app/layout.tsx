@@ -2,6 +2,8 @@ import { Toaster } from "sonner";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from '@/contexts/AuthContext';
+import { AnalyticsProvider } from '@/components/providers/AnalyticsProvider';
+import CookieConsent from '@/components/analytics/CookieConsent';
 import "./globals.css";
 
 const geistSans = Geist({
@@ -38,8 +40,11 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AuthProvider>
-          {children}
-          <Toaster richColors position="top-right" />
+          <AnalyticsProvider>
+            {children}
+            <Toaster richColors position="top-right" />
+            <CookieConsent />
+          </AnalyticsProvider>
         </AuthProvider>
       </body>
     </html>

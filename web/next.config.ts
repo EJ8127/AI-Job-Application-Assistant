@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
 
 /**
  * Next.js Configuration
@@ -11,8 +12,8 @@ import type { NextConfig } from "next";
  */
 
 // Bundle analyzer (optional - enable with ANALYZE=true)
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
+const withBundleAnalyzer = require("@next/bundle-analyzer")({
+  enabled: process.env.ANALYZE === "true",
 });
 
 const nextConfig: NextConfig = {
@@ -32,7 +33,7 @@ const nextConfig: NextConfig = {
         hostname: "media.licdn.com",
       },
     ],
-    formats: ['image/avif', 'image/webp'], // Modern formats for better compression
+    formats: ["image/avif", "image/webp"], // Modern formats for better compression
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
   },
@@ -51,7 +52,7 @@ const nextConfig: NextConfig = {
 
   // Experimental features for better performance
   experimental: {
-    optimizePackageImports: ['lucide-react', 'recharts', 'date-fns'],
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
   },
 
   typescript: {
@@ -67,20 +68,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/:path*',
+        source: "/:path*",
         headers: [
           {
-            key: 'X-DNS-Prefetch-Control',
-            value: 'on'
+            key: "X-DNS-Prefetch-Control",
+            value: "on",
           },
         ],
       },
       {
-        source: '/static/:path*',
+        source: "/static/:path*",
         headers: [
           {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
           },
         ],
       },
@@ -88,4 +89,17 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBundleAnalyzer(nextConfig);
+// Sentry configuration options (UC-133)
+const sentryWebpackPluginOptions = {
+  silent: true, // Suppresses source map uploading logs during build
+  org: "jobbuddy",
+  project: "javascript-nextjs",
+};
+
+// Compose plugins: Bundle Analyzer → Sentry
+const configWithPlugins = withSentryConfig(
+  withBundleAnalyzer(nextConfig),
+  sentryWebpackPluginOptions
+);
+
+export default configWithPlugins;
