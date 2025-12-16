@@ -427,9 +427,9 @@ export async function analyzeEmailWithAI(
     const fullEmailData = await fetchFullEmailBody(email.gmailMessageId, accessToken);
 
     if (fullEmailData) {
-      // Prefer HTML body for AI analysis as it contains more structured data
-      // The AI can parse HTML to find job titles, company names, etc.
-      emailBody = fullEmailData.htmlBody || fullEmailData.textBody || emailBody;
+      // Prefer plain text body as it's cleaner and easier for AI to parse
+      // HTML from platforms like LinkedIn contains too much CSS/styling noise
+      emailBody = fullEmailData.textBody || fullEmailData.htmlBody || emailBody;
     }
 
     // Use AI to extract job data with full email body
